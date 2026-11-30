@@ -166,10 +166,6 @@ otp_inputs: &otp_inputs
     identifier: captcha_token
     type: CUSTOM
     required: true
-  - ref: SELECT_LOGIN_ID
-    identifier: login_id_select
-    type: CUSTOM
-    required: false
 
 # Anchor for password's required inputs
 password_inputs: &password_inputs
