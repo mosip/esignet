@@ -26,6 +26,7 @@ func TestDisplayResultRendersEnvNotReady(t *testing.T) {
 }
 
 func TestWriteRendersReport(t *testing.T) {
+	t.Setenv("MOSIP_ESIGNET_BASE_URL", "")
 	results := []result.ModuleResult{
 		{
 			Module: "oidcc-server", Result: "PASSED", Status: "FINISHED",
@@ -121,6 +122,7 @@ func TestWriteRendersReport(t *testing.T) {
 
 // A two-plan run keeps them apart: one section and one config panel each, both names in the header.
 func TestWriteSeparatesPlans(t *testing.T) {
+	t.Setenv("MOSIP_ESIGNET_BASE_URL", "")
 	const (
 		oidcc = "oidcc-test-plan"
 		fapi  = "fapi2-security-profile-final-test-plan"
