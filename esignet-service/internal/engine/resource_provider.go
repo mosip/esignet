@@ -63,6 +63,80 @@ func (p *resourceProvider) ValidatePermissions(
 	return invalid, nil
 }
 
+// GetResourceServerByPermissions resolves the resource server a token binds to. A non-empty
+// resourceIdentifier is resolved by identifier only. Otherwise the requested permissions are matched
+// against each resource server's configured scopes. Only the requested permissions that some
+// resource server defines take part; the rest are left for ValidatePermissions to report. There is
+// no default resource server: the client must send `resource` or request permissions some
+// resource server defines.
+//
+//   - No requested permission is defined anywhere: resource_server_not_found.
+//   - Exactly one resource server defines all of the defined permissions: bind to it.
+//   - More than one does (a shared scope), or none does (the permissions span resource servers):
+//     ambiguous.
+func (p *resourceProvider) GetResourceServerByPermissions(ctx context.Context,
+	resourceIdentifier string, permissions []string,
+) (*providers.ResourceServer, *common.ServiceError) {
+	if resourceIdentifier != "" {
+		return p.GetResourceServerByIdentifier(ctx, resourceIdentifier)
+	}
+
+	known := p.definedPermissions(permissions)
+	if len(known) == 0 {
+		return nil, clientError("resource_server_not_found", nil)
+	}
+
+	var matched *config.ResourceServerConfig
+	for i := range p.cfg.ResourceServers {
+		rs := &p.cfg.ResourceServers[i]
+		if !hasAllScopes(rs, known) {
+			continue
+		}
+		if matched != nil {
+			return nil, ambiguousPermissions()
+		}
+		matched = rs
+	}
+	if matched == nil {
+		return nil, ambiguousPermissions()
+	}
+	return toProviderResourceServer(matched), nil
+}
+
+// definedPermissions returns the distinct permissions that at least one configured resource server
+// defines as a scope, in request order.
+func (p *resourceProvider) definedPermissions(permissions []string) []string {
+	known := make([]string, 0, len(permissions))
+	seen := make(map[string]struct{}, len(permissions))
+	for _, permission := range permissions {
+		if _, dup := seen[permission]; dup {
+			continue
+		}
+		seen[permission] = struct{}{}
+		for i := range p.cfg.ResourceServers {
+			if _, ok := p.cfg.ResourceServers[i].Scopes[permission]; ok {
+				known = append(known, permission)
+				break
+			}
+		}
+	}
+	return known
+}
+
+func hasAllScopes(rs *config.ResourceServerConfig, permissions []string) bool {
+	for _, permission := range permissions {
+		if _, ok := rs.Scopes[permission]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
+func ambiguousPermissions() *common.ServiceError {
+	ambiguous := common.ErrorAmbiguousPermissions
+	return &ambiguous
+}
+
 func toProviderResourceServer(rs *config.ResourceServerConfig) *providers.ResourceServer {
 	return &providers.ResourceServer{
 		ID:         rs.ID,

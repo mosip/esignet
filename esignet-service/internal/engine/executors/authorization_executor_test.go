@@ -46,6 +46,16 @@ func (s *stubResourceServerProvider) GetResourceServerByIdentifier(
 	return s.rs, nil
 }
 
+func (s *stubResourceServerProvider) GetResourceServerByPermissions(
+	_ context.Context, identifier string, _ []string,
+) (*providers.ResourceServer, *common.ServiceError) {
+	s.gotIdentifiers = append(s.gotIdentifiers, identifier)
+	if s.getErr != nil {
+		return nil, s.getErr
+	}
+	return s.rs, nil
+}
+
 func (s *stubResourceServerProvider) GetResourceServer(
 	_ context.Context, _ string,
 ) (*providers.ResourceServer, *common.ServiceError) {

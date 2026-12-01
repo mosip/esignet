@@ -134,24 +134,23 @@ oauth:
 	ts.Require().EqualValues(120, cfg.OAuth.AuthorizationCode.ValidityPeriod)
 }
 
-func (ts *AppConfigTestSuite) TestLoadAppConfigRejectsMultipleDefaultResourceServers() {
+// The removed `default` key fails startup, so a stale deployment.yaml is noticed rather than
+// silently losing its fallback resource server.
+func (ts *AppConfigTestSuite) TestLoadAppConfigRejectsResourceServerDefaultKey() {
 	dir := ts.chdirTemp()
 	ts.writeDeploymentYAML(dir, minimalDeploymentYAML+`
 resource_servers:
   - id: rs-1
     identifier: "https://rs-1.example.com"
-    default: true
-  - id: rs-2
-    identifier: "https://rs-2.example.com"
     default: true
 `)
 
 	_, err := LoadAppConfig()
 	ts.Require().Error(err)
-	ts.Require().ErrorContains(err, "multiple resource servers marked default")
+	ts.Require().ErrorContains(err, "field default not found")
 }
 
-func (ts *AppConfigTestSuite) TestLoadAppConfigAcceptsSingleDefaultResourceServer() {
+func (ts *AppConfigTestSuite) TestLoadAppConfigAcceptsResourceServers() {
 	dir := ts.chdirTemp()
 	ts.writeDeploymentYAML(dir, minimalDeploymentYAML+`
 resource_servers:
@@ -159,7 +158,6 @@ resource_servers:
     identifier: "https://rs-1.example.com"
   - id: rs-2
     identifier: "https://rs-2.example.com"
-    default: true
 `)
 
 	cfg, err := LoadAppConfig()
@@ -168,11 +166,7 @@ resource_servers:
 }
 
 func TestResourceServerByIdentifier(t *testing.T) {
-	withDefault := []ResourceServerConfig{
-		{ID: "rs-default", Identifier: "https://default.example.com", Default: true},
-		{ID: "rs-other", Identifier: "https://other.example.com"},
-	}
-	noDefault := []ResourceServerConfig{
+	servers := []ResourceServerConfig{
 		{ID: "rs-1", Identifier: "https://rs-1.example.com"},
 		{ID: "rs-2", Identifier: "https://rs-2.example.com"},
 	}
@@ -185,10 +179,9 @@ func TestResourceServerByIdentifier(t *testing.T) {
 	}{
 		{name: "no resource servers configured, empty identifier", servers: nil, identifier: "", wantID: ""},
 		{name: "no resource servers configured, non-empty identifier", servers: nil, identifier: "https://rs-1.example.com", wantID: ""},
-		{name: "configured but none marked default, empty identifier", servers: noDefault, identifier: "", wantID: ""},
-		{name: "configured but none marked default, known identifier", servers: noDefault, identifier: "https://rs-2.example.com", wantID: "rs-2"},
-		{name: "default configured, empty identifier resolves default", servers: withDefault, identifier: "", wantID: "rs-default"},
-		{name: "default configured, unknown identifier", servers: withDefault, identifier: "https://unknown.example.com", wantID: ""},
+		{name: "configured, empty identifier resolves nothing", servers: servers, identifier: "", wantID: ""},
+		{name: "configured, known identifier", servers: servers, identifier: "https://rs-2.example.com", wantID: "rs-2"},
+		{name: "configured, unknown identifier", servers: servers, identifier: "https://unknown.example.com", wantID: ""},
 	}
 
 	for _, c := range cases {
@@ -272,24 +265,17 @@ func TestValidateResourceServers(t *testing.T) {
 	}{
 		{name: "empty is valid"},
 		{
-			name: "single default is valid",
-			servers: []ResourceServerConfig{
-				{ID: "rs-1", Identifier: "https://rs-1.example.com", Default: true},
-			},
-		},
-		{
-			name: "no default is valid",
+			name: "single resource server is valid",
 			servers: []ResourceServerConfig{
 				{ID: "rs-1", Identifier: "https://rs-1.example.com"},
 			},
 		},
 		{
-			name: "duplicate default rejected",
+			name: "shared scope is valid",
 			servers: []ResourceServerConfig{
-				{ID: "rs-1", Identifier: "https://rs-1.example.com", Default: true},
-				{ID: "rs-2", Identifier: "https://rs-2.example.com", Default: true},
+				{ID: "rs-1", Identifier: "https://rs-1.example.com", Scopes: map[string]string{"read": "Read"}},
+				{ID: "rs-2", Identifier: "https://rs-2.example.com", Scopes: map[string]string{"read": "Read"}},
 			},
-			wantErr: "multiple resource servers marked default",
 		},
 		{
 			name: "duplicate id rejected",
@@ -347,6 +333,21 @@ func TestValidateResourceServers(t *testing.T) {
 			require.ErrorContains(t, err, c.wantErr)
 		})
 	}
+}
+
+func TestSharedResourceServerScopes(t *testing.T) {
+	servers := []ResourceServerConfig{
+		{ID: "rs-a", Scopes: map[string]string{"read": "Read", "write": "Write"}},
+		{ID: "rs-b", Scopes: map[string]string{"read": "Read", "admin": "Admin"}},
+		{ID: "rs-c", Scopes: map[string]string{"read": "Read", "admin": "Admin", "pay": "Pay"}},
+	}
+	require.Equal(t, map[string][]string{
+		"read":  {"rs-a", "rs-b", "rs-c"},
+		"admin": {"rs-b", "rs-c"},
+	}, sharedResourceServerScopes(servers))
+
+	require.Empty(t, sharedResourceServerScopes(servers[:1]))
+	require.Empty(t, sharedResourceServerScopes(nil))
 }
 
 func (ts *AppConfigTestSuite) TestApplyDefaultsAuthorizationCodeValidityPeriod() {
@@ -918,12 +919,12 @@ func (ts *AppConfigTestSuite) TestApplyEnvOverridesResourceServersJSON() {
 		{ID: "from-yaml", Identifier: "https://from-yaml.example.com"},
 	}}
 	t.Setenv("MOSIP_ESIGNET_RESOURCE_SERVERS_JSON",
-		`[{"id":"rs-1","identifier":"https://rs-1.example.com","default":true,"scopes":{"read":"Read"}}]`)
+		`[{"id":"rs-1","identifier":"https://rs-1.example.com","scopes":{"read":"Read"}}]`)
 
 	ts.Require().NoError(ApplyEnvOverrides(cfg))
 
 	ts.Require().Equal([]ResourceServerConfig{
-		{ID: "rs-1", Identifier: "https://rs-1.example.com", Default: true, Scopes: map[string]string{"read": "Read"}},
+		{ID: "rs-1", Identifier: "https://rs-1.example.com", Scopes: map[string]string{"read": "Read"}},
 	}, cfg.ResourceServers)
 }
 
@@ -935,16 +936,26 @@ func (ts *AppConfigTestSuite) TestApplyEnvOverridesResourceServersJSONInvalidJSO
 	ts.Require().Error(ApplyEnvOverrides(cfg))
 }
 
-func (ts *AppConfigTestSuite) TestApplyEnvOverridesResourceServersJSONAmbiguousDefaultRejected() {
+// The removed `default` key (or any other unknown key) fails startup instead of being silently
+// ignored, matching how deployment.yaml is parsed.
+func (ts *AppConfigTestSuite) TestApplyEnvOverridesResourceServersJSONUnknownFieldRejected() {
 	t := ts.T()
 	cfg := &AppConfig{}
 	t.Setenv("MOSIP_ESIGNET_RESOURCE_SERVERS_JSON",
-		`[{"id":"rs-1","identifier":"https://rs-1.example.com","default":true},`+
-			`{"id":"rs-2","identifier":"https://rs-2.example.com","default":true}]`)
+		`[{"id":"rs-1","identifier":"https://rs-1.example.com","default":true}]`)
 
 	err := ApplyEnvOverrides(cfg)
 	ts.Require().Error(err)
-	ts.Require().ErrorContains(err, "multiple resource servers marked default")
+	ts.Require().ErrorContains(err, `unknown field "default"`)
+}
+
+func (ts *AppConfigTestSuite) TestApplyEnvOverridesResourceServersJSONTrailingDataRejected() {
+	t := ts.T()
+	cfg := &AppConfig{}
+	t.Setenv("MOSIP_ESIGNET_RESOURCE_SERVERS_JSON",
+		`[{"id":"rs-1","identifier":"https://rs-1.example.com"}] []`)
+
+	ts.Require().ErrorContains(ApplyEnvOverrides(cfg), "unexpected data after the JSON array")
 }
 
 func (ts *AppConfigTestSuite) TestApplyEnvOverridesResourceServersJSONUnsetLeavesYAMLValue() {

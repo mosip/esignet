@@ -56,7 +56,8 @@ SIGNING_CERT=$KEY_DIR/signing.crt
 : "${SIGNING_KEY_PATH:=./$SIGNING_KEY}"
 : "${DOCKER_IMAGE:=esignet:latest}"
 : "${GOLANGCI_LINT_VERSION:=latest}"
-: "${THUNDER_BRANCH:=1.1.x}"
+: "${THUNDER_BRANCH:=5734}"
+: "${THUNDER_REPO:=https://github.com/anushasunkada/thunder.git}"
 : "${RACE:=1}"   # set RACE=0 if no C toolchain (go test -race needs gcc on Windows)
 # Local builds default to a static, cgo-free binary, which drops the PKCS11
 # (HSM) keystore backend down to a stub that errors at startup — use
@@ -64,7 +65,7 @@ SIGNING_CERT=$KEY_DIR/signing.crt
 # build with real PKCS11/HSM support (what docker-build does implicitly,
 # since it never sets CGO_ENABLED and the build image has a C toolchain).
 : "${CGO_ENABLED:=0}"
-THUNDER_MODULE=github.com/thunder-id/thunderid/backend 
+: "${THUNDER_MODULE:=github.com/anushasunkada/thunder/backend}"
 
 need() {
   command -v "$1" >/dev/null 2>&1 || { echo "make.sh: '$1' not found on PATH (required for this target)"; exit 1; }
@@ -157,9 +158,9 @@ target_update_thunder() { ## Update thunder replace directive to latest commit o
   # THUNDER_BRANCH may name a branch or a tag; try both. An annotated tag
   # resolves to two ls-remote rows (the tag object and a "^{}" peeled row
   # for the commit it points at) — take the peeled one when present.
-  sha="$(git ls-remote https://github.com/thunder-id/thunderid.git "refs/heads/$THUNDER_BRANCH" | awk '{print $1}')"
+  sha="$(git ls-remote "$THUNDER_REPO" "refs/heads/$THUNDER_BRANCH" | awk '{print $1}')"
   if [ -z "$sha" ]; then
-    sha="$(git ls-remote https://github.com/thunder-id/thunderid.git "refs/tags/$THUNDER_BRANCH" "refs/tags/$THUNDER_BRANCH^{}" | awk '{print $1}' | tail -1)"
+    sha="$(git ls-remote "$THUNDER_REPO" "refs/tags/$THUNDER_BRANCH" "refs/tags/$THUNDER_BRANCH^{}" | awk '{print $1}' | tail -1)"
   fi
   if [ -z "$sha" ]; then echo "error: branch or tag '$THUNDER_BRANCH' not found"; exit 1; fi
   # Resolve the exact SHA we just fetched (the Makefile resolved the branch
