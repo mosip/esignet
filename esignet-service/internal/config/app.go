@@ -255,6 +255,17 @@ type VerifiedPresentationConfig struct {
 	UserCodeTTLSeconds int `yaml:"user_code_ttl_seconds" json:"user_code_ttl_seconds"`
 	// UserCodeMaxAttempts is the number of wrong user code submissions after which the request fails.
 	UserCodeMaxAttempts int `yaml:"user_code_max_attempts" json:"user_code_max_attempts"`
+	// LDPVC configures the ldp_vc (W3C JSON-LD) presentation verifier.
+	LDPVC LDPVCConfig `yaml:"ldp_vc" json:"ldp_vc"`
+}
+
+// LDPVCConfig configures the ldp_vc presentation verifier.
+type LDPVCConfig struct {
+	// TrustedIssuers are the issuer IDs (DIDs) whose credentials are accepted. When empty, every
+	// ldp_vc credential is rejected.
+	TrustedIssuers []string `yaml:"trusted_issuers" json:"trusted_issuers"`
+	// ContextsDir holds extra pinned JSON-LD contexts (an index.json plus the files it names).
+	ContextsDir string `yaml:"contexts_dir" json:"contexts_dir"`
 }
 
 // LoadAppConfig loads the application configuration from the default data directory.

@@ -8,151 +8,110 @@ package engine
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/mosip/esignet/internal/config"
+	"github.com/mosip/esignet/internal/engine/vc/ldp"
 
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
-// TODO: remove this file (and vc_verifier_provider_test.go) once a real SD-JWT VC verifier is
-// available, and register that verifier in NewVCVerifierProviders' place in cmd/esignet/main.go
-// (thunderidengine.WithVCVerifierProviders). Everything here is a stand-in for local development.
+// ldpCredentialSubjectClaim is the credential member the verified ldp_vc claims are returned under,
+// so DCQL claim paths address them from the credential root (e.g. ["credentialSubject", "uin"]).
+const ldpCredentialSubjectClaim = "credentialSubject"
 
-// FormatSDJWTVC is the credential format identifier for SD-JWT VC.
-const FormatSDJWTVC = "dc+sd-jwt"
-
-// NewVCVerifierProviders returns the VC verifier providers keyed by credential format.
-func NewVCVerifierProviders(cfg *config.AppConfig) map[string]providers.VCVerifierProvider {
-	return map[string]providers.VCVerifierProvider{
-		FormatSDJWTVC: newDummySDJWTVCVerifier(cfg),
-	}
+// ldpPresentationVerifier is the part of *ldp.Verifier the provider uses.
+type ldpPresentationVerifier interface {
+	VerifyPresentation(ctx context.Context, raw []byte, challenge, domain string) (*ldp.PresentationResult, error)
 }
 
-// dummySDJWTVCVerifier is a placeholder SD-JWT VC verifier.
-// TODO: it decodes the presentation WITHOUT verifying the issuer signature, issuer trust,
-// key binding (nonce/audience) or disclosure digests. Replace with a real implementation
-// before use outside local development.
-type dummySDJWTVCVerifier struct {
-	cfg *config.AppConfig
+type ldpVCVerifierProvider struct {
+	verifier ldpPresentationVerifier
 }
 
-func newDummySDJWTVCVerifier(cfg *config.AppConfig) *dummySDJWTVCVerifier {
-	return &dummySDJWTVCVerifier{cfg: cfg}
-}
+var _ providers.VCVerifierProvider = (*ldpVCVerifierProvider)(nil)
 
-// VPFormatParams returns the signature algorithms advertised for the issuer-signed and key binding JWTs.
-func (v *dummySDJWTVCVerifier) VPFormatParams() map[string]interface{} {
-	return map[string]interface{}{
-		"sd-jwt_alg_values": []string{"ES256", "EdDSA"},
-		"kb-jwt_alg_values": []string{"ES256", "EdDSA"},
-	}
-}
-
-// Verify decodes an SD-JWT VC presentation (<issuer-jwt>~<disclosure>~...~[<kb-jwt>]) and returns
-// the issuer-signed claims merged with the named disclosures. No cryptographic checks are done.
-func (v *dummySDJWTVCVerifier) Verify(_ context.Context, presentation json.RawMessage,
-	params providers.VCVerifierParams) (providers.VerifiedCredential, error) {
-	var sdJWT string
-	if err := json.Unmarshal(presentation, &sdJWT); err != nil || sdJWT == "" {
-		return providers.VerifiedCredential{}, errors.New("sd-jwt presentation must be a non-empty JSON string")
-	}
-
-	parts := strings.Split(sdJWT, "~")
-	claims, err := decodeJWTPayload(parts[0])
+// NewVCVerifierProviders returns the VC verifier providers to register with the engine, keyed by
+// OpenID4VP credential format. They add to, or replace, the engine's built-in verifiers.
+func NewVCVerifierProviders(cfg *config.AppConfig) (map[string]providers.VCVerifierProvider, error) {
+	ldpVerifier, err := newLDPVCVerifierProvider(cfg.VPConfig.LDPVC)
 	if err != nil {
-		return providers.VerifiedCredential{}, fmt.Errorf("invalid issuer-signed jwt: %w", err)
+		return nil, err
 	}
-	// Middle parts are disclosures; the last part is the (possibly empty) key binding JWT.
-	for _, d := range parts[1 : len(parts)-1] {
-		if d == "" {
-			continue
-		}
-		name, value, ok, err := decodeDisclosure(d)
-		if err != nil {
-			return providers.VerifiedCredential{}, err
-		}
-		if ok {
-			claims[name] = value
-		}
-	}
-	delete(claims, "_sd")
-	delete(claims, "_sd_alg")
+	return map[string]providers.VCVerifierProvider{ldp.FormatLDPVC: ldpVerifier}, nil
+}
 
-	subject, err := resolveSubjectClaim(claims, params.SubjectClaim)
+// newLDPVCVerifierProvider builds the ldp_vc verifier. It accepts credentials of the configured
+// trusted issuers only, so with none configured it rejects every credential.
+func newLDPVCVerifierProvider(cfg config.LDPVCConfig) (*ldpVCVerifierProvider, error) {
+	v, err := ldp.New(ldp.Config{
+		ContextsDir:    cfg.ContextsDir,
+		TrustedIssuers: cfg.TrustedIssuers,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("build ldp_vc verifier: %w", err)
+	}
+	return &ldpVCVerifierProvider{verifier: v}, nil
+}
+
+// ldpProofTypes and ldpCryptosuites are the proof types and Data Integrity cryptosuites the ldp_vc
+// verifier checks, advertised to wallets in vp_formats_supported.
+var (
+	ldpProofTypes = []string{
+		"DataIntegrityProof", "Ed25519Signature2018", "Ed25519Signature2020",
+		"EcdsaSecp256k1Signature2019", "JsonWebSignature2020",
+	}
+	ldpCryptosuites = []string{"eddsa-rdfc-2022", "ecdsa-rdfc-2019"}
+)
+
+// VPFormatParams returns the ldp_vc vp_formats_supported parameters (OpenID4VP Appendix B.1.3).
+func (p *ldpVCVerifierProvider) VPFormatParams() map[string]interface{} {
+	return map[string]interface{}{
+		"proof_type_values":  ldpProofTypes,
+		"cryptosuite_values": ldpCryptosuites,
+	}
+}
+
+// Verify verifies an ldp_vc presentation bound to params.Nonce (proof challenge) and
+// params.Audience (proof domain). The holder binding and issuer trust are always enforced, so
+// params.EnforceTrustedIssuer changes nothing. The subject is the claim at params.SubjectClaim when
+// set, else the holder DID.
+func (p *ldpVCVerifierProvider) Verify(ctx context.Context, presentation json.RawMessage,
+	params providers.VCVerifierParams) (providers.VerifiedCredential, error) {
+	res, err := p.verifier.VerifyPresentation(ctx, presentation, params.Nonce, params.Audience)
 	if err != nil {
 		return providers.VerifiedCredential{}, err
 	}
-	issuer, _ := claims["iss"].(string)
-	vct, _ := claims["vct"].(string)
 
+	claims := map[string]any{ldpCredentialSubjectClaim: res.Claims}
+	subject := res.Holder
+	if params.SubjectClaim != "" {
+		if subject, err = stringClaimAt(claims, params.SubjectClaim); err != nil {
+			return providers.VerifiedCredential{}, err
+		}
+	}
 	return providers.VerifiedCredential{
-		Format:  FormatSDJWTVC,
-		Issuer:  issuer,
-		Type:    []string{vct},
+		Format:  res.Format,
 		Subject: subject,
 		Claims:  claims,
 	}, nil
 }
 
-func decodeJWTPayload(jwt string) (map[string]interface{}, error) {
-	segs := strings.Split(jwt, ".")
-	if len(segs) != 3 {
-		return nil, errors.New("expected three jwt segments")
-	}
-	raw, err := base64.RawURLEncoding.DecodeString(segs[1])
-	if err != nil {
-		return nil, err
-	}
-	claims := map[string]interface{}{}
-	if err := json.Unmarshal(raw, &claims); err != nil {
-		return nil, err
-	}
-	return claims, nil
-}
-
-// decodeDisclosure decodes a [salt, name, value] disclosure. Array-element disclosures
-// ([salt, value]) are skipped (ok=false).
-func decodeDisclosure(d string) (name string, value interface{}, ok bool, err error) {
-	raw, err := base64.RawURLEncoding.DecodeString(d)
-	if err != nil {
-		return "", nil, false, fmt.Errorf("invalid disclosure encoding: %w", err)
-	}
-	var arr []interface{}
-	if err := json.Unmarshal(raw, &arr); err != nil {
-		return "", nil, false, fmt.Errorf("invalid disclosure: %w", err)
-	}
-	if len(arr) != 3 {
-		return "", nil, false, nil
-	}
-	name, isStr := arr[1].(string)
-	if !isStr {
-		return "", nil, false, errors.New("invalid disclosure: claim name must be a string")
-	}
-	return name, arr[2], true, nil
-}
-
-// resolveSubjectClaim returns the string at the dotted path subjectClaim, or "sub" when unset.
-func resolveSubjectClaim(claims map[string]interface{}, subjectClaim string) (string, error) {
-	if subjectClaim == "" {
-		sub, _ := claims["sub"].(string)
-		return sub, nil
-	}
-	var cur interface{} = claims
-	for _, key := range strings.Split(subjectClaim, ".") {
-		m, ok := cur.(map[string]interface{})
+// stringClaimAt returns the non-empty string at the dotted claim path in claims.
+func stringClaimAt(claims map[string]any, path string) (string, error) {
+	var value any = claims
+	for segment := range strings.SplitSeq(path, ".") {
+		obj, ok := value.(map[string]any)
 		if !ok {
-			return "", fmt.Errorf("subject claim %q not found", subjectClaim)
+			return "", fmt.Errorf("ldp_vc: credential missing subject claim %s", path)
 		}
-		cur = m[key]
+		value = obj[segment]
 	}
-	s, ok := cur.(string)
+	s, ok := value.(string)
 	if !ok || s == "" {
-		return "", fmt.Errorf("subject claim %q not found", subjectClaim)
+		return "", fmt.Errorf("ldp_vc: credential missing subject claim %s", path)
 	}
 	return s, nil
 }
