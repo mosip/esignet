@@ -56,8 +56,8 @@ SIGNING_CERT=$KEY_DIR/signing.crt
 : "${SIGNING_KEY_PATH:=./$SIGNING_KEY}"
 : "${DOCKER_IMAGE:=esignet:latest}"
 : "${GOLANGCI_LINT_VERSION:=latest}"
-: "${THUNDER_BRANCH:=5734}"
-: "${THUNDER_REPO:=https://github.com/anushasunkada/thunder.git}"
+: "${THUNDER_BRANCH:=fix/issue-5734}"
+: "${THUNDER_REPO:=https://github.com/thunder-id/thunderid.git}"
 : "${RACE:=1}"   # set RACE=0 if no C toolchain (go test -race needs gcc on Windows)
 # Local builds default to a static, cgo-free binary, which drops the PKCS11
 # (HSM) keystore backend down to a stub that errors at startup — use
@@ -65,7 +65,7 @@ SIGNING_CERT=$KEY_DIR/signing.crt
 # build with real PKCS11/HSM support (what docker-build does implicitly,
 # since it never sets CGO_ENABLED and the build image has a C toolchain).
 : "${CGO_ENABLED:=0}"
-: "${THUNDER_MODULE:=github.com/anushasunkada/thunder/backend}"
+: "${THUNDER_MODULE:=github.com/thunder-id/thunderid/backend}"
 
 need() {
   command -v "$1" >/dev/null 2>&1 || { echo "make.sh: '$1' not found on PATH (required for this target)"; exit 1; }
