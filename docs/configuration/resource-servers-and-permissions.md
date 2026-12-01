@@ -29,9 +29,8 @@ scopes:
 
 ```yaml
 resource_servers:
-  - id: esignet-default
+  - id: esignet-payments
     identifier: "https://esignet.example.com/resource"
-    default: true
     scopes:
       payment:pay: "Make payments on the user's behalf"
   - id: vci-credential
@@ -44,8 +43,10 @@ resource_servers:
 |---|---|
 | `id` | Internal identifier for this resource server. Used for lookups after a request has already resolved to it; never sent by a client. Must be unique across the list. |
 | `identifier` | The RFC 8707 `resource` request-parameter value **and** the access token's `aud` claim. Must be an absolute URI (e.g. `https://...`) — a bare `id`-style slug will be rejected by the OAuth layer as `invalid_target`. Must be unique across the list. |
-| `default` | Whether this resource server is used when a request carries permission scopes but **no** `resource` parameter. At most one entry may set this to `true` — see [§4](#4-startup-validation-fail-loudly-on-ambiguous-config). |
-| `scopes` | Map of permission-scope name → human-readable description (shown on the consent screen). A scope only exists, from the OAuth layer's point of view, if it's listed here on some resource server. |
+| `scopes` | Map of permission-scope name → human-readable description (shown on the consent screen). A scope only exists, from the OAuth layer's point of view, if it's listed here on some resource server. Also used to pick the resource server when the client sends no `resource` parameter (§3). |
+
+There is no `default` field. Earlier versions had one; it was removed, and a config that still sets
+it fails to start (see [§9](#9-troubleshooting)).
 
 `identifier` (and any other string value in this file) can reference an environment variable with
 plain `${VAR}` syntax, since the whole file is expanded via `os.ExpandEnv` before parsing — see the
@@ -57,31 +58,42 @@ only: bash-style `${VAR:-default}` is not supported and will silently expand to 
 1. **Client sends `resource=<identifier>`** (RFC 8707): the request binds to the resource server
    whose `identifier` matches exactly. If no entry matches, the request is rejected with
    `invalid_target`.
-2. **Client omits `resource`**: the request binds to whichever resource server has `default: true`.
-   If none is configured as default, and the request carries any permission scope, it's rejected
-   with `invalid_target`.
+2. **Client omits `resource`**: the resource server is picked from the requested permission
+   scopes. Only scopes listed on some resource server count; scopes listed nowhere are ignored for
+   this step.
+   - If exactly one resource server lists **all** of the counted scopes, the request binds to it.
+   - If more than one does (a scope shared between resource servers), or none does (the scopes are
+     split across resource servers), the request is rejected with `invalid_scope` as ambiguous. The
+     client must send `resource=`.
+   - If none of the requested scopes is listed on any resource server, no resource server is
+     bound and the request is rejected with `invalid_target`.
 3. Once bound, any requested permission scope **not** listed in that resource server's `scopes`
-   map is silently dropped (not rejected) before the flow even starts — it never reaches the
-   consent screen or the token.
+   map is dropped (not rejected) — it never reaches the consent screen or the token.
 
-There is no way to auto-select a resource server by matching the requested scope against multiple
-resource servers' `scopes` maps — the underlying OAuth engine never passes the requested scopes
-into resource-server resolution, only the `resource` parameter (or its absence). If a deployment
-has more than one resource server, clients that want the non-default one **must** send `resource=`
-explicitly; there's no server-side way to infer it from `scope=` alone.
+Example, with `rs-a` listing `read write` and `rs-b` listing `read admin`, and no `resource=`:
+
+| Requested scopes | Result |
+|---|---|
+| `read write` | binds to `rs-a` |
+| `read admin` | binds to `rs-b` |
+| `read write typo` | binds to `rs-a`; `typo` is dropped |
+| `read` | rejected: both list `read` |
+| `write admin` | rejected: no single resource server lists both |
+| `typo` | rejected: no resource server lists it |
+
+At startup, esignet-service logs a warning for every scope listed on more than one resource
+server, since requests for only that scope always need `resource=`.
 
 ## 4. Startup validation: fail loudly on ambiguous config
 
 `deployment.yaml` is rejected at startup (the process will not come up) if:
 
-- more than one resource server has `default: true`, or
-- two entries share the same `id`, or
-- two entries share the same `identifier`.
+- two entries share the same `id`,
+- two entries share the same `identifier`,
+- an `identifier` is not an absolute URI, or
+- an entry has a key that isn't listed in §2 (for example the removed `default`).
 
-This is intentional: an ambiguous default resource server used to fail *silently* — permission
-scopes for the "wrong" default were quietly dropped, so no consent purpose was ever shown for
-them, with no error anywhere. Fixing the config is required; there is no fallback behavior for an
-ambiguous set of defaults.
+A scope listed on more than one resource server is allowed. It only logs a warning (§3).
 
 ## 5. Per-client scope gating
 
@@ -129,7 +141,7 @@ authentication flow, in order:
    (defense against a stale stored-consent record granting a permission the user, or the client, no
    longer holds) and embeds the result in a signed internal assertion.
 4. **Token issuance** — the assertion's permission set becomes the authorization code's scopes; at
-   `/token`, the resource server is re-resolved (same rules as §3) to set the access token's `aud`,
+   `/token`, the resource server is resolved again (same rules as §3) to set the access token's `aud`,
    and the final scope set is downscoped against it one more time.
 
 The upshot: a permission scope only survives to the final `scope` claim if it was requested, valid
@@ -143,12 +155,12 @@ The whole `resource_servers` list can be replaced (not merged) at deploy time vi
 as the YAML:
 
 ```
-MOSIP_ESIGNET_RESOURCE_SERVERS_JSON='[{"id":"vci-credential","identifier":"https://esignet.example.com/v1/esignet/vci/credential","default":true,"scopes":{"mosip_identity_vc_ldp":"Issue a Verifiable Credential"}}]'
+MOSIP_ESIGNET_RESOURCE_SERVERS_JSON='[{"id":"vci-credential","identifier":"https://esignet.example.com/v1/esignet/vci/credential","scopes":{"mosip_identity_vc_ldp":"Issue a Verifiable Credential"}}]'
 ```
 
 When set, it fully replaces whatever `resource_servers:` is in `deployment.yaml` (the file's value
-is not merged with it), and is subject to the same validation as §4 — an ambiguous JSON override
-fails startup the same way an ambiguous YAML config does.
+is not merged with it), and is subject to the same validation as §4. Unknown keys, including the
+removed `default`, fail startup the same way they do in YAML.
 
 Leave the env var unset (or empty) to use the value from `deployment.yaml` as-is.
 
@@ -169,37 +181,38 @@ resource server entry:
 resource_servers:
   - id: vci-credential
     identifier: "${MOSIP_ESIGNET_HOST}/v1/esignet/vci/credential"
-    default: true
     scopes:
       mosip_identity_vc_ldp: "Issue a Verifiable Credential"
 ```
 
-If VCI wallet clients cannot be relied on to send `resource=` explicitly (most OID4VCI wallets
-don't), mark the VCI resource server `default: true` so it resolves automatically — this
-reproduces the old scope→URL lookup behavior with no client-side changes. If you also need other,
-non-VCI resource servers configured, only one resource server total can be `default`; the rest
-require clients to pass `resource=` explicitly (§3). You must also register
+Wallets that don't send `resource=` (most OID4VCI wallets don't) still resolve to this resource
+server, because it is the only one that lists the credential scopes (§3). This reproduces the old
+scope→URL lookup with no client-side changes. Keep each credential scope on exactly one resource
+server; a scope listed on two would need `resource=` from the client. You must also register
 `allowed_authorization_scopes` for each client that should be able to request a credential scope
 (§5) — the legacy config had no per-client equivalent of this gate.
 
 ## 9. Troubleshooting
 
-**Server won't start, error mentions `resource_servers`**: two entries are marked `default: true`,
-or share an `id`/`identifier`. Fix `deployment.yaml` (or the `MOSIP_ESIGNET_RESOURCE_SERVERS_JSON`
-override, if set) so at most one is default and all `id`/`identifier` values are unique.
+**Server won't start, error mentions `resource_servers` or `MOSIP_ESIGNET_RESOURCE_SERVERS_JSON`**:
+two entries share an `id`/`identifier`, an `identifier` isn't an absolute URI, or an entry has an
+unknown key. `field default not found` (YAML) or `unknown field "default"` (JSON) means the config
+still uses the removed `default` flag: delete it. Requests without `resource=` are now matched by
+scope (§3). Check that each scope those clients request is listed on exactly one resource server.
 
 **Consent screen never shows a permissions purpose / token has no scope for a permission scope you
 requested**: check, in order —
 
 1. Did the request resolve the resource server you expected? If you didn't send `resource=`, it
-   resolved to whichever entry is `default: true` — not necessarily the one whose `scopes` map
-   contains the scope you requested (§3).
+   was picked from the requested scopes (§3). A scope listed on more than one resource server, or
+   scopes split across resource servers, cannot be resolved that way.
 2. Is the scope actually listed under that resource server's `scopes` map?
 3. Does the requesting client have `additionalConfig.allowed_authorization_scopes` including that
    scope (§5)?
 4. Was `prompt=consent` (or no prior stored consent) present, so the consent step actually ran
    rather than being skipped by a matching stored-consent hash?
 
-**Access token has `aud: ""`**: the request carried a permission scope but no resource server
-could be resolved — no `resource=` was sent, and no resource server is configured `default: true`.
-Either configure a default, or have the client send `resource=` explicitly.
+**Request rejected with `invalid_scope` saying the permissions are ambiguous**: no `resource=` was
+sent, and either more than one resource server lists all of the requested scopes or none lists all
+of them (§3). The startup log names each scope listed on more than one resource server. Have the
+client send `resource=`, or move the scope so only one resource server lists it.

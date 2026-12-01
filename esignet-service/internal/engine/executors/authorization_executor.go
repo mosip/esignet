@@ -102,8 +102,8 @@ func (e *authorizationExecutor) Execute(ctx *providers.NodeContext) (*providers.
 
 // resolveResourceServerID determines the internal ID of the single resource server the requested
 // permission scopes are evaluated against, using the identifier the OAuth layer seeds in
-// RuntimeData. An empty identifier asks the provider to resolve the deployment's configured
-// default resource server. Returns ok=false when none can be resolved.
+// RuntimeData. An empty identifier does not resolve to any resource server (there is no fallback
+// to a default). Returns ok=false when none can be resolved.
 func (e *authorizationExecutor) resolveResourceServerID(ctx *providers.NodeContext) (string, bool) {
 	if e.resourceSvc == nil {
 		return "", false

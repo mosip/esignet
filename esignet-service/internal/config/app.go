@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -142,28 +143,30 @@ type PProfConfig struct {
 // image) via the MOSIP_ESIGNET_RESOURCE_SERVERS_JSON env var, set to a JSON array matching this
 // shape, e.g.:
 //
-//	[{"id":"esignet-default","identifier":"https://esignet.example.com/resource","default":true,"scopes":{"payment:pay":"Make payments"}}]
+//	[{"id":"esignet-payments","identifier":"https://esignet.example.com/resource","scopes":{"payment:pay":"Make payments"}}]
 //
-// When set, it fully replaces (not merges with) the deployment.yaml value and is subject to the
-// same validateResourceServers checks (at most one default, no duplicate id/identifier).
+// When set, it fully replaces (not merges with) the deployment.yaml value, unknown keys are
+// rejected as they are in deployment.yaml, and it is subject to the same validateResourceServers
+// checks (no duplicate id/identifier, absolute identifiers).
+//
+// There is no default resource server: a request without a `resource` parameter is bound by
+// matching its permission scopes against Scopes (see engine.GetResourceServerByPermissions).
 type ResourceServerConfig struct {
 	ID         string            `yaml:"id"         json:"id"`
 	Identifier string            `yaml:"identifier" json:"identifier"`
-	Default    bool              `yaml:"default"     json:"default"`
-	Scopes     map[string]string `yaml:"scopes"      json:"scopes"`
+	Scopes     map[string]string `yaml:"scopes"     json:"scopes"`
 }
 
-// ResourceServerByIdentifier returns the resource server registered under identifier. An empty
-// identifier resolves to the resource server marked Default, or nil if none is configured.
+// ResourceServerByIdentifier returns the resource server registered under identifier, or nil if
+// none matches. An empty identifier always returns nil: there is no fallback to the resource
+// server marked Default.
 func (c *AppConfig) ResourceServerByIdentifier(identifier string) *ResourceServerConfig {
+	if identifier == "" {
+		return nil
+	}
+
 	for i := range c.ResourceServers {
 		rs := &c.ResourceServers[i]
-		if identifier == "" {
-			if rs.Default {
-				return rs
-			}
-			continue
-		}
 		if rs.Identifier == identifier {
 			return rs
 		}
@@ -261,14 +264,12 @@ func LoadAppConfig() (*AppConfig, error) {
 	return &cfg, nil
 }
 
-// validateResourceServers rejects an ambiguous resource_servers configuration: at most one entry
-// may be marked default (an empty `resource` request parameter cannot otherwise resolve which one
-// to bind to), no two entries may share an id or identifier, and every identifier must be an
-// absolute URI (it becomes the access token's `aud` claim).
+// validateResourceServers rejects an ambiguous resource_servers configuration: no two entries may
+// share an id or identifier, and every identifier must be an absolute URI (it becomes the access
+// token's `aud` claim).
 func validateResourceServers(resourceServers []ResourceServerConfig) error {
 	seenIDs := make(map[string]bool, len(resourceServers))
 	seenIdentifiers := make(map[string]bool, len(resourceServers))
-	defaultID := ""
 	for _, rs := range resourceServers {
 		if seenIDs[rs.ID] {
 			return fmt.Errorf("duplicate resource server id %q", rs.ID)
@@ -282,13 +283,6 @@ func validateResourceServers(resourceServers []ResourceServerConfig) error {
 
 		if !isAbsoluteURI(rs.Identifier) {
 			return fmt.Errorf("resource server %q: identifier %q must be an absolute URI", rs.ID, rs.Identifier)
-		}
-
-		if rs.Default {
-			if defaultID != "" {
-				return fmt.Errorf("multiple resource servers marked default: %q and %q", defaultID, rs.ID)
-			}
-			defaultID = rs.ID
 		}
 	}
 	return nil
@@ -676,15 +670,59 @@ func ApplyEnvOverrides(cfg *AppConfig) error {
 	}
 	if v := os.Getenv("MOSIP_ESIGNET_RESOURCE_SERVERS_JSON"); v != "" {
 		var resourceServers []ResourceServerConfig
-		if err := json.Unmarshal([]byte(v), &resourceServers); err != nil {
+		decoder := json.NewDecoder(strings.NewReader(v))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&resourceServers); err != nil {
 			return fmt.Errorf("invalid MOSIP_ESIGNET_RESOURCE_SERVERS_JSON: %w", err)
+		}
+		if decoder.More() {
+			return fmt.Errorf("invalid MOSIP_ESIGNET_RESOURCE_SERVERS_JSON: unexpected data after the JSON array")
 		}
 		if err := validateResourceServers(resourceServers); err != nil {
 			return fmt.Errorf("invalid MOSIP_ESIGNET_RESOURCE_SERVERS_JSON: %w", err)
 		}
 		cfg.ResourceServers = resourceServers
 	}
+	warnSharedResourceServerScopes(cfg.ResourceServers)
 	return nil
+}
+
+// sharedResourceServerScopes returns each scope defined on more than one resource server, mapped to
+// the ids of those resource servers in configuration order.
+func sharedResourceServerScopes(resourceServers []ResourceServerConfig) map[string][]string {
+	owners := make(map[string][]string)
+	for _, rs := range resourceServers {
+		for scope := range rs.Scopes {
+			owners[scope] = append(owners[scope], rs.ID)
+		}
+	}
+	for scope, ids := range owners {
+		if len(ids) < 2 {
+			delete(owners, scope)
+		}
+	}
+	return owners
+}
+
+// warnSharedResourceServerScopes logs each scope defined on more than one resource server. Such a
+// configuration is allowed, but a request without a `resource` parameter whose permissions every
+// one of those resource servers defines is rejected as ambiguous, so clients requesting it must
+// send `resource`.
+func warnSharedResourceServerScopes(resourceServers []ResourceServerConfig) {
+	shared := sharedResourceServerScopes(resourceServers)
+	scopes := make([]string, 0, len(shared))
+	for scope := range shared {
+		scopes = append(scopes, scope)
+	}
+	sort.Strings(scopes)
+	for _, scope := range scopes {
+		applog.GetLogger().Warn(context.Background(),
+			"scope is defined on more than one resource server; requests for it without a "+
+				"resource parameter can be rejected as ambiguous",
+			applog.String("scope", scope),
+			applog.String("resourceServers", strings.Join(shared[scope], ",")),
+		)
+	}
 }
 
 // normalizeAllowedAudiences trims, removes empty values, and deduplicates the
