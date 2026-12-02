@@ -61,7 +61,7 @@ func (p *consentProvider) ResolveConsent(ctx context.Context, _, appID string, _
 	essentialAttributes, optionalAttributes, authorizedPermissions []string,
 	_ *providers.AttributesResponse, forceReprompt bool,
 	runtimeMetadata map[string][]string) (
-	*providers.ConsentPromptData, *common.ServiceError) {
+	*providers.ConsentResolution, *common.ServiceError) {
 
 	clientID := runtimeMetadata[runtimeKeyClientID][0]
 	consentRecord, err := p.consentSvc.FetchRecord(ctx, clientID, userID)
@@ -110,7 +110,7 @@ func (p *consentProvider) ResolveConsent(ctx context.Context, _, appID string, _
 
 	if consentRecord.Hash == hash {
 		p.logger.Debug(ctx, "Requested consent and stored consent match, skip consent prompt")
-		return nil, nil
+		return &providers.ConsentResolution{Consent: buildStoredConsent(appID, consentRecord)}, nil
 	}
 
 	return p.buildPrompt(appID, req, essentialAttributes, optionalAttributes,
@@ -242,10 +242,10 @@ func (p *consentProvider) RecordConsent(ctx context.Context, _, appID, userID st
 	return buildRecord(consentRecord.ID, appID, filteredDecisions), nil
 }
 
-// buildPrompt constructs the consent prompt for the requested attributes and permissions. It
-// returns nil when, after filtering, there is nothing to prompt for.
+// buildPrompt constructs the consent resolution prompting for the requested attributes and
+// permissions. It returns nil when, after filtering, there is nothing to prompt for.
 func (p *consentProvider) buildPrompt(appID string, req *requestedConsent, essentialAttributes,
-	optionalAttributes, authorizedPermissions, availableAttributes []string) *providers.ConsentPromptData {
+	optionalAttributes, authorizedPermissions, availableAttributes []string) *providers.ConsentResolution {
 	purposes := make([]providers.ConsentPurposePrompt, 0, 2)
 
 	essential, optional := classifyAttributes(req, essentialAttributes, optionalAttributes, availableAttributes)
@@ -272,7 +272,7 @@ func (p *consentProvider) buildPrompt(appID string, req *requestedConsent, essen
 	if len(purposes) == 0 {
 		return nil
 	}
-	return &providers.ConsentPromptData{Purposes: purposes}
+	return &providers.ConsentResolution{Prompt: &providers.ConsentPrompt{Purposes: purposes}}
 }
 
 // toPromptElements maps element names to prompt elements.
@@ -405,6 +405,27 @@ func buildRecord(id, appID string, decisions *providers.ConsentDecisions) *provi
 		Status:   providers.ConsentStatusActive,
 		Purposes: purposes,
 	}
+}
+
+// buildStoredConsent constructs the consent Record from a persisted consent record, approving its
+// accepted claims and permitted scopes under the attributes and permissions purposes.
+func buildStoredConsent(appID string, record *consentmgmt.ConsentRecord) *providers.Consent {
+	return buildRecord(record.ID, appID, &providers.ConsentDecisions{
+		Approved: true,
+		Purposes: []providers.PurposeDecision{
+			{PurposeName: attributesPurpose + appID, Approved: true, Elements: approvedElements(record.AcceptedClaims)},
+			{PurposeName: permissionsPurpose + appID, Approved: true, Elements: approvedElements(record.PermittedScopes)},
+		},
+	})
+}
+
+// approvedElements maps element names to approved element decisions.
+func approvedElements(names []string) []providers.ElementDecision {
+	elements := make([]providers.ElementDecision, 0, len(names))
+	for _, n := range names {
+		elements = append(elements, providers.ElementDecision{Name: n, Approved: true})
+	}
+	return elements
 }
 
 // namespaceFromPurposeName derives the consent namespace from a purpose name's prefix, mirroring
