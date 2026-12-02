@@ -241,6 +241,6 @@ scope_claims:
 #       payment:pay: "Make payments on the user's behalf"
 resource_servers:
   - id: vci-credential
-    identifier: "${INJI_HOST}/v1/certify/issuance/credential"
+    identifier: "${INJI_CERTIFY_HOST}/v1/certify/issuance/credential"
     scopes:
       mosip_identity_vc_ldp: "Issue a Verifiable Credential"

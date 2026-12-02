@@ -73,6 +73,8 @@
 #      configMapKeyRef:
 #        name: esignet-global
 #        key: mosip-esignet-host
+#  - name: INJI_CERTIFY_HOST
+#    value: https://inji-certify.collab.mosip.net
 #  - name: MOSIP_SIGNUP_HOST
 #    valueFrom:
 #      configMapKeyRef:
