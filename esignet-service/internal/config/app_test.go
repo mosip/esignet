@@ -623,6 +623,33 @@ func (ts *AppConfigTestSuite) TestApplyDefaultsTTLGuards() {
 	ts.Require().EqualValues(defaultFlowCacheTTLSecs, cfg.FlowCacheTTLSecs)
 }
 
+func (ts *AppConfigTestSuite) TestApplyDefaultsOpenID4VP() {
+	t := ts.T()
+	t.Setenv("DATA_DIR", "/srv/esignet/data")
+
+	cfg := &AppConfig{}
+	applyDefaults(cfg)
+
+	ts.Require().Equal(filepath.Join("/srv/esignet/data", "vc-trust-anchors"), cfg.VPConfig.TrustAnchorDir)
+	ts.Require().EqualValues(defaultVCTrustAnchorCacheTTLSecs, cfg.VPConfig.TrustAnchorCacheTTLSecs)
+	ts.Require().EqualValues(defaultVerifierClientConfigCacheTTLSecs, cfg.VPConfig.VerifierClientConfigCacheTTLSecs)
+}
+
+func (ts *AppConfigTestSuite) TestApplyDefaultsOpenID4VPEnvOverrides() {
+	t := ts.T()
+	t.Setenv("MOSIP_ESIGNET_VC_TRUST_ANCHOR_DIR", "/mnt/trust-anchors")
+	t.Setenv("MOSIP_ESIGNET_VC_TRUST_ANCHOR_CACHE_TTL_SECS", "172800")
+
+	cfg := &AppConfig{VPConfig: VerifiedPresentationConfig{
+		TrustAnchorDir: "/from/yaml", VerifierClientConfigCacheTTLSecs: 60,
+	}}
+	applyDefaults(cfg)
+
+	ts.Require().Equal("/mnt/trust-anchors", cfg.VPConfig.TrustAnchorDir, "env wins over yaml")
+	ts.Require().EqualValues(172800, cfg.VPConfig.TrustAnchorCacheTTLSecs)
+	ts.Require().EqualValues(60, cfg.VPConfig.VerifierClientConfigCacheTTLSecs, "positive yaml value preserved")
+}
+
 func (ts *AppConfigTestSuite) TestApplyHTTPClientDefaults() {
 	cfg := &HTTPClientConfig{
 		TimeoutSecs:     15,

@@ -10,7 +10,9 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"net/http/pprof"
 	"os"
@@ -42,6 +44,7 @@ import (
 	"github.com/mosip/esignet/internal/metrics"
 	"github.com/mosip/esignet/internal/persistence"
 	"github.com/mosip/esignet/internal/security"
+	"github.com/mosip/esignet/internal/verifierclient"
 )
 
 func main() {
@@ -148,6 +151,14 @@ func main() {
 
 	resourceProvider := engine.NewResourceProvider(appCfg)
 
+	// Linked-wallet (OpenID4VP) login: wallets are verifier_client_config rows, and their trusted
+	// issuer CAs are <sha256-thumbprint>.pem files in VPConfig.TrustAnchorDir. The same files seed
+	// the engine's trust anchors, so there is one source of truth.
+	trustAnchorStore := verifierclient.NewTrustAnchorStore(appCfg.VPConfig.TrustAnchorDir,
+		time.Duration(appCfg.VPConfig.TrustAnchorCacheTTLSecs)*time.Second)
+	openID4VPConfig := config.GetEngineOpenID4VPConfig(appCfg)
+	openID4VPConfig.TrustedAnchors = loadEngineTrustAnchors(trustAnchorStore, appCfg.VPConfig.TrustAnchorDir, logger)
+
 	_ = thunderidengine.New(mux,
 		thunderidengine.WithLogConfig(engineconfig.LogConfig{Level: logLevel, Format: "json"}),
 		thunderidengine.WithServerHome(appCfg.DataDir),
@@ -175,8 +186,9 @@ func main() {
 		thunderidengine.WithAttestationProvider(engine.NewAttestationProvider(appCfg)),
 		thunderidengine.WithCaptchaValidationProvider(engine.NewCaptchaProvider(&appCfg.CaptchaConfig, commonHTTPClient)),
 		thunderidengine.WithRuntimeCryptoProvider(engine.NewRuntimeCryptoProvider(appCfg, keyMgrSvc, sigSvc, cryptoSvc, authnProvider)),
-		thunderidengine.WithOpenID4VPConfig(*config.GetEngineOpenID4VPConfig(appCfg)),
-		thunderidengine.WithVerifierClientConfigProvider(engine.NewVerifierClientConfigProvider(appCfg)),
+		thunderidengine.WithOpenID4VPConfig(*openID4VPConfig),
+		thunderidengine.WithVerifierClientConfigProvider(
+			engine.NewVerifierClientConfigProvider(sqlxConn, trustAnchorStore, runtimeStore, appCfg)),
 		thunderidengine.WithOriginConfig(originConfig),
 	)
 
@@ -227,6 +239,30 @@ func main() {
 		logger.Warn(context.Background(), "metrics server graceful shutdown timed out, closing forcibly", applog.Error(err))
 		_ = metricsSrv.Close()
 	}
+}
+
+// loadEngineTrustAnchors lists the trusted issuer CA files in dir as engine trust anchors. The
+// OpenID4VP verifier is always registered, so a missing directory only disables trusted-issuer
+// verification (logged); an invalid CA file fails startup, since a row referencing it could never
+// load.
+func loadEngineTrustAnchors(store *verifierclient.TrustAnchorStore, dir string,
+	logger *applog.Logger) []engineconfig.TrustedAnchorEntry {
+	anchors, err := store.EngineTrustedAnchors()
+	if errors.Is(err, fs.ErrNotExist) {
+		logger.Warn(context.Background(), "trusted issuer CA directory not found; "+
+			"wallet logins that enforce trusted issuers will be rejected", applog.String("dir", dir))
+		return nil
+	}
+	if err != nil {
+		logger.Fatal("failed to load trusted issuer CA files", applog.String("dir", dir), applog.Error(err))
+	}
+	if len(anchors) == 0 {
+		logger.Warn(context.Background(), "no trusted issuer CA files found; "+
+			"wallet logins that enforce trusted issuers will be rejected", applog.String("dir", dir))
+	}
+	logger.Info(context.Background(), "trusted issuer CA files loaded",
+		applog.String("dir", dir), applog.Int("count", len(anchors)))
+	return anchors
 }
 
 // startMetricsServer starts a private metrics listener — not routed through
