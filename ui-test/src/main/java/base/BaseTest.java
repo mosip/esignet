@@ -690,11 +690,15 @@ public class BaseTest extends AdminTestUtil {
 	}
 
 	public static void pushReportsToS3(String lang) {
-		String timestamp = new SimpleDateFormat("yyyy-MM-dd-HH-mm").format(new Date());
-		String name = getEnvName() + "-" + lang + "-" + timestamp + "-T-" + ExtentReportManager.getTotalCount() + "-P-"
-				+ ExtentReportManager.getPassedCount() + "-F-" + ExtentReportManager.getFailedCount() + "-S-"
-				+ ExtentReportManager.getSkippedCount() + "-KI-" + ExtentReportManager.getKnownIssueCount() + ".html";
-		String newFileName = "EsignetUi-" + name;
+		String timestamp = new SimpleDateFormat("yyyy-MM-dd_HH-mm").format(new Date());
+		String variant = EsignetConfigManager.getproperty("pluginToExecute");
+		if ("mosip".equalsIgnoreCase(variant)) {
+			variant = "mosipid";
+		}
+		String newFileName = "mosip-" + getEnvName() + "-eSignetUI-" + variant + "-" + timestamp + "-report_T-"
+				+ ExtentReportManager.getTotalCount() + "_P-" + ExtentReportManager.getPassedCount() + "_S-"
+				+ ExtentReportManager.getSkippedCount() + "_F-" + ExtentReportManager.getFailedCount() + "_I-0_KI-"
+				+ ExtentReportManager.getKnownIssueCount() + ".html";
 		File originalReportFile = new File(System.getProperty("user.dir") + "/test-output/ExtentReport.html");
 		File newReportFile = new File(System.getProperty("user.dir") + "/test-output/" + newFileName);
 
