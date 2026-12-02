@@ -175,6 +175,8 @@ func main() {
 		thunderidengine.WithAttestationProvider(engine.NewAttestationProvider(appCfg)),
 		thunderidengine.WithCaptchaValidationProvider(engine.NewCaptchaProvider(&appCfg.CaptchaConfig, commonHTTPClient)),
 		thunderidengine.WithRuntimeCryptoProvider(engine.NewRuntimeCryptoProvider(appCfg, keyMgrSvc, sigSvc, cryptoSvc, authnProvider)),
+		thunderidengine.WithOpenID4VPConfig(*config.GetEngineOpenID4VPConfig(appCfg)),
+		thunderidengine.WithVerifierClientConfigProvider(engine.NewVerifierClientConfigProvider(appCfg)),
 		thunderidengine.WithOriginConfig(originConfig),
 	)
 

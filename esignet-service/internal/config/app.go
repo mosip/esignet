@@ -126,6 +126,7 @@ type AppConfig struct {
 	SupportedEncAlgorithms     []string                         `yaml:"supported_enc_algorithms"`
 	AllowedOriginRegex         string                           `yaml:"allowed_origin_regex"`
 	PProfConfig                PProfConfig                      `yaml:"-"`
+	VPConfig                   VerifiedPresentationConfig       `yaml:"verified_presentation"`
 }
 
 // PProfConfig defines application pprof configuration
@@ -241,6 +242,21 @@ type InboundHTTPServerConfig struct {
 	IdleTimeoutSecs       int `yaml:"idle_timeout_secs"`
 }
 
+// VerifiedPresentationConfig defines the OpenID4VP configuration for the engine. sss
+type VerifiedPresentationConfig struct {
+	RequestValiditySeconds     int `yaml:"request_validity_seconds" json:"request_validity_seconds"`
+	StateTTLSeconds            int `yaml:"state_ttl_seconds" json:"state_ttl_seconds"`
+	LeewaySeconds              int `yaml:"leeway_seconds" json:"leeway_seconds"`
+	KeyBindingMaxAgeSeconds    int `yaml:"key_binding_max_age_seconds" json:"key_binding_max_age_seconds"`     //nolint:lll
+	ResultTokenValiditySeconds int `yaml:"result_token_validity_seconds" json:"result_token_validity_seconds"` //nolint:lll
+	// ResponseCodeTTLSeconds is how long the response_code issued on the wallet redirect can be exchanged.
+	ResponseCodeTTLSeconds int `yaml:"response_code_ttl_seconds" json:"response_code_ttl_seconds"`
+	// UserCodeTTLSeconds is how long a user code shown on the wallet device can be confirmed.
+	UserCodeTTLSeconds int `yaml:"user_code_ttl_seconds" json:"user_code_ttl_seconds"`
+	// UserCodeMaxAttempts is the number of wrong user code submissions after which the request fails.
+	UserCodeMaxAttempts int `yaml:"user_code_max_attempts" json:"user_code_max_attempts"`
+}
+
 // LoadAppConfig loads the application configuration from the default data directory.
 func LoadAppConfig() (*AppConfig, error) {
 	path := filepath.Join(defaultDataDir, appConfigFileName)
@@ -262,6 +278,29 @@ func LoadAppConfig() (*AppConfig, error) {
 		return nil, fmt.Errorf("resource_servers: %w", err)
 	}
 	return &cfg, nil
+}
+
+// GetEngineOpenID4VPConfig returns the OpenID4VP configuration for the engine.
+func GetEngineOpenID4VPConfig(cfg *AppConfig) *engineconfig.OpenID4VPConfig {
+	enforceKeyBinding := true
+	return &engineconfig.OpenID4VPConfig{
+		SigningKeyID:               OIDCServiceAppID,
+		ResultRedirectURI:          cfg.Server.PublicURL + "/user-code",
+		RequestAudience:            "https://self-issued.me/v2",
+		ResponseEncValues:          []string{"A128GCM", "A256GCM"},
+		RequestValiditySeconds:     0,
+		StateTTLSeconds:            0,
+		LeewaySeconds:              0,
+		KeyBindingMaxAgeSeconds:    0,
+		ResultTokenValiditySeconds: 0,
+		ResponseCodeTTLSeconds:     0,
+		UserCodeTTLSeconds:         0,
+		UserCodeMaxAttempts:        0,
+		RegistrationCertFile:       "",
+		EnforceTrustedIssuer:       false,
+		EnforceKeyBinding:          &enforceKeyBinding,
+		TrustedAnchors:             []engineconfig.TrustedAnchorEntry{},
+	}
 }
 
 // validateResourceServers rejects an ambiguous resource_servers configuration: no two entries may
