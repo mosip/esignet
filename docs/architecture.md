@@ -65,7 +65,7 @@ A flow is a state machine of nodes:
 
 - **START / END** – flow entry and exit points.
 - **PROMPT** – renders a UI screen, described as a tree of components (blocks, text, text/OTP inputs, consent widgets, custom elements) with i18n keys resolved by the i18n provider.
-- **TASK_EXECUTION** – invokes a named executor (built into the engine, e.g. `CredentialsAuthExecutor`, `AuthAssertExecutor`, `ConsentExecutor`; or MOSIP-specific, e.g. `eSignetOtpExecutor`, `eSignetAuthorizationExecutor`) and branches on `onSuccess` / `onIncomplete`.
+- **TASK_EXECUTION** – invokes a named executor (built into the engine, e.g. `CredentialsAuthExecutor`, `AuthAssertExecutor`, `ConsentExecutor`, `OpenID4VPVerifyExecutor`; or MOSIP-specific, e.g. `eSignetOtpExecutor`, `eSignetAuthorizationExecutor`) and branches on `onSuccess` / `onIncomplete`.
 
 `flow-esignet.yaml` implements a multi-ACR login: a mode selector branches into OTP, password, biometric, or KBI sub-flows (each collecting a UIN/mobile/email identifier plus a CAPTCHA; OTP-send nodes are capped at 3 attempts before the step fails), converging on `authorization_check` → `consent_check` (looping back to the consent screen if incomplete) → `auth_assert` → `end`. A CAPTCHA interceptor is applied selectively to OTP-send and credential/KBI-auth nodes.
 

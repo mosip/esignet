@@ -47,6 +47,7 @@ Supported `acr_values`:
 - `mosip:idp:acr:password` — static password
 - `mosip:idp:acr:biometrics` — biometric capture via MOSIP SBI device
 - `mosip:idp:acr:knowledge` — Knowledge-Based Identity (full name + date of birth)
+- `mosip:idp:acr:linked-wallet` — verifiable credential presented from the user's wallet over OpenID4VP (QR code / deep link)
 
 Notes:
 - The `redirect_uri` provided must be an absolute, fully qualified URL. The registered URI may use `*` or `**` as standalone path-segment wildcards; wildcards in the scheme, host, or partial path segments are not supported.
@@ -303,5 +304,5 @@ The following documents what changed, what is new, and what is confirmed unchang
 | JWKS endpoint path | `/.well-known/jwks.json` | `/oauth2/jwks` — also accessible at `/.well-known/jwks.json` via reverse proxy in production |
 | PAR endpoint path | `/oauth/par` | `/oauth2/par` |
 | Default token signing algorithm | RS256 (typical Java default) | **PS256** (RSASSA-PSS with SHA-256). Supported set: PS256, ES256, ES256K, EdDSA. RS256 is available in the underlying library but excluded from the server's default supported signing algorithms. |
-| Supported ACR values | 7 values including `static-code`, `linked-wallet`, `id-token` | 4 values active in the default flow: `generated-code`, `password`, `biometrics`, `knowledge` |
+| Supported ACR values | 7 values including `static-code`, `linked-wallet`, `id-token` | 5 values active in the default flow: `generated-code`, `password`, `biometrics`, `knowledge`, `linked-wallet` (now OpenID4VP) |
 | `phone` claim name | `phone` | `phone_number` (corrected to the OIDC standard claim name) |
