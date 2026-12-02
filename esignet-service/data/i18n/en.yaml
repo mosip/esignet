@@ -1054,6 +1054,12 @@ system:
   "flows.executor.errors.openid4vp_not_configured_desc": The OpenID4VP verifier service has not been configured
   "flows.executor.errors.openid4vp_verification_failed": OpenID4VP presentation verification failed
   "flows.executor.errors.openid4vp_verification_failed_desc": The OpenID4VP presentation verification failed
+  "flows.executor.errors.openid4vp_definition_not_configured": "OpenID4VP presentation definition is not configured"
+  "flows.executor.errors.openid4vp_definition_not_configured_desc": "The OpenID4VP node is missing the presentation_definition_id property"
+  "flows.executor.errors.openid4vp_invalid_user_code": "Invalid user code"
+  "flows.executor.errors.openid4vp_invalid_user_code_desc": "The code does not match the code shown on your wallet device"
+  "flows.executor.errors.openid4vp_user_code_rejected": "User code confirmation failed"
+  "flows.executor.errors.openid4vp_user_code_rejected_desc": "The user code expired or too many wrong codes were entered. Start again"
   "flows.executor.errors.ou_creation_failed": Organization unit creation failed
   "flows.executor.errors.ou_creation_failed_desc": An error occurred while creating the organization unit
   "flows.executor.errors.ou_creation_prereq_failed": Prerequisites validation failed for OU creation
@@ -1234,6 +1240,7 @@ button:
   login_password: Login with Password
   login_biometrics: Login with Biometrics
   login_kbi: Login with KBI
+  login_wallet: "Login with Wallet"
   login_id_uin: UIN/VID
   login_id_mobile: Mobile Number
   login_id_email: Email
@@ -1250,6 +1257,12 @@ otp:
 
 biometric:
   title: Provide your biometrics
+
+wallet:
+  title: "Login with Wallet"
+  scan_instruction: "Scan the QR code with your wallet app and share your credential"
+  user_code_label: "Enter the code shown in your wallet app"
+  refresh_status: "Refresh status"
 
 consent:
   title: "is requesting access to the following:"

@@ -1054,6 +1054,12 @@ system:
   "flows.executor.errors.openid4vp_not_configured_desc": El servicio verificador OpenID4VP no ha sido configurado
   "flows.executor.errors.openid4vp_verification_failed": Error en la verificación de presentación OpenID4VP
   "flows.executor.errors.openid4vp_verification_failed_desc": La verificación de la presentación OpenID4VP falló
+  "flows.executor.errors.openid4vp_definition_not_configured": "La definición de presentación OpenID4VP no está configurada"
+  "flows.executor.errors.openid4vp_definition_not_configured_desc": "Al nodo OpenID4VP le falta la propiedad presentation_definition_id"
+  "flows.executor.errors.openid4vp_invalid_user_code": "Código de usuario no válido"
+  "flows.executor.errors.openid4vp_invalid_user_code_desc": "El código no coincide con el que se muestra en su dispositivo de billetera"
+  "flows.executor.errors.openid4vp_user_code_rejected": "Falló la confirmación del código de usuario"
+  "flows.executor.errors.openid4vp_user_code_rejected_desc": "El código de usuario caducó o se introdujeron demasiados códigos incorrectos. Vuelva a empezar"
   "flows.executor.errors.ou_creation_failed": Error en la creación de la unidad organizacional
   "flows.executor.errors.ou_creation_failed_desc": Se produjo un error al crear la unidad organizacional
   "flows.executor.errors.ou_creation_prereq_failed": Error en la validación de requisitos previos para la creación de UO
@@ -1234,6 +1240,7 @@ button:
   login_password: Iniciar sesión con contraseña
   login_biometrics: Iniciar sesión con biometría
   login_kbi: Iniciar sesión con KBI
+  login_wallet: "Iniciar sesión con billetera"
   login_id_uin: UIN/VID
   login_id_mobile: Número de teléfono
   login_id_email: Correo electrónico
@@ -1250,6 +1257,12 @@ otp:
 
 biometric:
   title: Proporcione sus datos biométricos
+
+wallet:
+  title: "Iniciar sesión con billetera"
+  scan_instruction: "Escanee el código QR con su aplicación de billetera y comparta su credencial"
+  user_code_label: "Introduzca el código que aparece en su aplicación de billetera"
+  refresh_status: "Actualizar estado"
 
 consent:
   title: "solicita acceso a lo siguiente:"

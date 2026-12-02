@@ -331,6 +331,11 @@ nodes:
               label: "{{t(button:login_kbi)}}"
               classes: left-align-button
               startIcon: "/images/kbi_icon.svg"
+            - <<: *trigger_button
+              id: acr_wallet
+              label: "{{t(button:login_wallet)}}"
+              classes: left-align-button
+              startIcon: "/images/wallet_icon.svg"
     prompts:
       - action:
           ref: acr_otp
@@ -344,12 +349,16 @@ nodes:
       - action:
           ref: acr_kbi
           nextNode: prompt_kbi_details
+      - action:
+          ref: acr_wallet
+          nextNode: openid4vp_verify
     properties:
       authMethodMapping:
         "mosip:idp:acr:generated-code": acr_otp
         "mosip:idp:acr:password": acr_password
         "mosip:idp:acr:biometrics": acr_bio
         "mosip:idp:acr:knowledge": acr_kbi
+        "mosip:idp:acr:linked-wallet": acr_wallet
 
   - id: prompt_uin_otp
     type: PROMPT
@@ -966,6 +975,79 @@ nodes:
           required: true
     onSuccess: authorization_check
     onIncomplete: prompt_kbi_details
+
+  # Linked-wallet (OpenID4VP) login. The engine's OpenID4VPVerifyExecutor initiates a presentation
+  # request on first entry and returns the QR / deep-link data in additionalData
+  # (openid4vpClientId, openid4vpRequestUri, openid4vpWalletUri); each later entry polls the result.
+  # While the wallet has not answered it returns INCOMPLETE with no inputs, so onIncomplete is
+  # required: without it the engine rejects the empty view with a server error.
+  # presentation_definition_id is the verifier ID passed to the VCVerifierClientConfigProvider
+  # (internal/engine/verifier_client_config_provider.go); keep it in step with that config.
+  # Going BACK keeps the pending request in runtime data, so choosing the wallet again resumes it.
+  - id: openid4vp_verify
+    type: TASK_EXECUTION
+    properties:
+      presentation_definition_id: esignet-linked-wallet
+      require_user_code_confirmation: true
+    executor:
+      name: OpenID4VPVerifyExecutor
+    onSuccess: authorization_check
+    onIncomplete: prompt_wallet
+
+  # Wait view for the wallet step. The UI renders OPENID4VP_QR from additionalData and re-submits
+  # action_wallet_poll to poll. When the presentation finished on another device the executor
+  # sets additionalData.openid4vpUserCodeRequired=true and asks for user_code, which the user
+  # reads off the wallet and submits with action_wallet_confirm.
+  - id: prompt_wallet
+    type: PROMPT
+    meta:
+      components:
+        - *heading_details
+        - id: block_wallet
+          type: BLOCK
+          category: BLOCK
+          resourceType: ELEMENT
+          components:
+            - <<: *page_title
+              label: "{{t(wallet:title)}}"
+            - id: text_wallet_instruction
+              type: TEXT
+              label: "{{t(wallet:scan_instruction)}}"
+              variant: BODY_1
+              category: DISPLAY
+              resourceType: ELEMENT
+            - id: OPENID4VP_QR
+              ref: openid4vp_qr
+              type: CUSTOM
+              category: MISCELLANEOUS
+              resourceType: ELEMENT
+            - id: user_code_input
+              ref: user_code
+              type: OTP_INPUT
+              label: "{{t(wallet:user_code_label)}}"
+              category: FIELD
+              required: false
+            - <<: *submit_button
+              id: action_wallet_confirm
+              label: "{{t(button:verify)}}"
+            - <<: *trigger_button
+              id: action_wallet_poll
+              label: "{{t(wallet:refresh_status)}}"
+    prompts:
+      - inputs:
+          - ref: user_code_input
+            identifier: user_code
+            type: OTP_INPUT
+            required: true
+        action:
+          ref: action_wallet_confirm
+          nextNode: openid4vp_verify
+      - action:
+          ref: action_wallet_poll
+          nextNode: openid4vp_verify
+      - action:
+          ref: BACK_BUTTON
+          nextNode: prompt_acr
 
   - id: authorization_check
     type: TASK_EXECUTION
