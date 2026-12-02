@@ -11,6 +11,7 @@ import ModalPopup from '../common/ModalPopup';
 import { IMAGES } from '../constants/publicAssets';
 import configService from '../services/configService';
 import redirectOnError from '../helpers/redirectOnError';
+import { buildRedirectUrl } from '../helpers/utils';
 
 export default function Consent({
   authService,
@@ -327,7 +328,7 @@ export default function Consent({
         code: response.code,
         ...(issuer ? { iss: issuer } : {}), // only add if truthy
       });
-      window.location.replace(`${response.redirectUri}?${params.toString()}`);
+      window.location.replace(buildRedirectUrl(response.redirectUri, params));
     } catch (error) {
       redirectOnError('authorization_failed_msg', error.message);
     }
