@@ -273,4 +273,41 @@ describe('ConsentPage', () => {
       );
     });
   });
+
+  it('error redirect keeps the query already in the redirect URI', async () => {
+    const testOAuthHash = { transactionId: 'abc123' };
+    const encodedHash = Buffer.from(JSON.stringify(testOAuthHash)).toString(
+      'base64'
+    );
+    const mockUrlInfo = `state=mockState#${encodedHash}`;
+
+    setupCommonMocks({
+      urlInfo: mockUrlInfo,
+      hash: JSON.stringify(testOAuthHash),
+      searchParams: { key: 'mockKey' },
+      errorCode: 'server_error',
+    });
+
+    jest
+      .spyOn(utils, 'decodeHash')
+      .mockReturnValue(JSON.stringify(testOAuthHash));
+    jest.spyOn(utils, 'getOauthDetailsHash').mockResolvedValue('hashed-value');
+
+    openIDConnectService.mockImplementation(() => ({
+      getRedirectUri: () => 'https://client.example/cb?foo=bar',
+    }));
+    authService.mockImplementation(() => ({
+      resume: jest.fn().mockResolvedValue({ errors: [] }),
+    }));
+
+    render(<ConsentPage />);
+
+    await waitFor(() => {
+      expect(window.location.replace).toHaveBeenCalled();
+    });
+    const url = new URL(window.location.replace.mock.calls.at(-1)[0]);
+    expect(url.searchParams.get('foo')).toBe('bar');
+    expect(url.searchParams.get('state')).toBe('mockState');
+    expect(url.searchParams.get('error')).toBeTruthy();
+  });
 });
