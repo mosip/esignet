@@ -26,6 +26,7 @@ func TestDisplayResultRendersEnvNotReady(t *testing.T) {
 }
 
 func TestWriteRendersReport(t *testing.T) {
+	t.Setenv("MOSIP_ESIGNET_BASE_URL", "")
 	results := []result.ModuleResult{
 		{
 			Module: "oidcc-server", Result: "PASSED", Status: "FINISHED",
@@ -108,10 +109,10 @@ func TestWriteRendersReport(t *testing.T) {
 			t.Errorf("report should not contain suite plumbing %q", notWant)
 		}
 	}
-	// The unique filename names the surfaces and encodes the counts, and a matching .json sidecar exists.
-	// f counts the errored module too: 1 passed + 2 not passed + 1 skipped + 1 known = 5.
-	if base := filepath.Base(path); !strings.HasPrefix(base, "conformance_mosip_") || !strings.Contains(base, "t-5_p-1_f-2_sk-1_ki-1") {
-		t.Errorf("filename = %s, want conformance_mosip_<ts>_t-5_p-1_f-2_sk-1_ki-1", base)
+	// The unique filename follows the automation-sheet convention and a matching .json sidecar exists.
+	// F is the failed bucket and I contains the harness-error bucket.
+	if base := filepath.Base(path); !strings.HasPrefix(base, "mosip-unknown-esignet-mosipid-") || !strings.Contains(base, "full-report_T-5_P-1_S-1_F-1_I-1_KI-1") {
+		t.Errorf("filename = %s, want mosip-unknown-esignet-mosipid-<ts>-full-report_T-5_P-1_S-1_F-1_I-1_KI-1", base)
 	}
 	jsons, _ := filepath.Glob(filepath.Join(dir, "*.json"))
 	if len(jsons) == 0 {
@@ -121,6 +122,7 @@ func TestWriteRendersReport(t *testing.T) {
 
 // A two-plan run keeps them apart: one section and one config panel each, both names in the header.
 func TestWriteSeparatesPlans(t *testing.T) {
+	t.Setenv("MOSIP_ESIGNET_BASE_URL", "")
 	const (
 		oidcc = "oidcc-test-plan"
 		fapi  = "fapi2-security-profile-final-test-plan"
@@ -161,10 +163,10 @@ func TestWriteSeparatesPlans(t *testing.T) {
 	if strings.Contains(html, "End-to-end (create client → userinfo claims) — ") {
 		t.Error("e2e section was labelled with a plan")
 	}
-	// The filename names the surfaces in the report, not the plans: two plan
-	// names would not fit, and the header already carries them.
-	if base := filepath.Base(path); !strings.HasPrefix(base, "conformance_e2e_mock_") {
-		t.Errorf("filename = %s, want it to start with conformance_e2e_mock_", base)
+	// The filename follows the automation-sheet convention; the header already
+	// carries both plan names.
+	if base := filepath.Base(path); !strings.HasPrefix(base, "mosip-unknown-esignet-mock-") {
+		t.Errorf("filename = %s, want it to start with mosip-unknown-esignet-mock-", base)
 	}
 
 	// The sidecar keeps both plan configs, keyed by plan.

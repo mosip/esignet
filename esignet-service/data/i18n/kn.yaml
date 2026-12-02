@@ -1054,6 +1054,12 @@ system:
   "flows.executor.errors.openid4vp_not_configured_desc": OpenID4VP ಪರಿಶೀಲಕ ಸೇವೆ ಸಂರಚಿಸಲ್ಪಟ್ಟಿಲ್ಲ
   "flows.executor.errors.openid4vp_verification_failed": OpenID4VP ಪ್ರೆಸೆಂಟೇಶನ್ ಪರಿಶೀಲನೆ ವಿಫಲವಾಗಿದೆ
   "flows.executor.errors.openid4vp_verification_failed_desc": OpenID4VP ಪ್ರೆಸೆಂಟೇಶನ್ ಪರಿಶೀಲನೆ ವಿಫಲವಾಗಿದೆ
+  "flows.executor.errors.openid4vp_definition_not_configured": "OpenID4VP ಪ್ರೆಸೆಂಟೇಶನ್ ವ್ಯಾಖ್ಯಾನವನ್ನು ಕಾನ್ಫಿಗರ್ ಮಾಡಲಾಗಿಲ್ಲ"
+  "flows.executor.errors.openid4vp_definition_not_configured_desc": "OpenID4VP ನೋಡ್‌ನಲ್ಲಿ presentation_definition_id ಗುಣಲಕ್ಷಣ ಇಲ್ಲ"
+  "flows.executor.errors.openid4vp_invalid_user_code": "ಅಮಾನ್ಯ ಬಳಕೆದಾರ ಕೋಡ್"
+  "flows.executor.errors.openid4vp_invalid_user_code_desc": "ಕೋಡ್ ನಿಮ್ಮ ವಾಲೆಟ್ ಸಾಧನದಲ್ಲಿ ತೋರಿಸಿರುವ ಕೋಡ್‌ಗೆ ಹೊಂದಿಕೆಯಾಗುತ್ತಿಲ್ಲ"
+  "flows.executor.errors.openid4vp_user_code_rejected": "ಬಳಕೆದಾರ ಕೋಡ್ ದೃಢೀಕರಣ ವಿಫಲವಾಗಿದೆ"
+  "flows.executor.errors.openid4vp_user_code_rejected_desc": "ಬಳಕೆದಾರ ಕೋಡ್ ಅವಧಿ ಮುಗಿದಿದೆ ಅಥವಾ ಹಲವು ತಪ್ಪು ಕೋಡ್‌ಗಳನ್ನು ನಮೂದಿಸಲಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಾರಂಭಿಸಿ"
   "flows.executor.errors.ou_creation_failed": ಸಂಸ್ಥಾ ಘಟಕ ರಚನೆ ವಿಫಲವಾಗಿದೆ
   "flows.executor.errors.ou_creation_failed_desc": ಸಂಸ್ಥಾ ಘಟಕ ರಚಿಸುವಾಗ ದೋಷ ಸಂಭವಿಸಿದೆ
   "flows.executor.errors.ou_creation_prereq_failed": OU ರಚನೆಗಾಗಿ ಪೂರ್ವಷರತ್ತು ಮಾನ್ಯೀಕರಣ ವಿಫಲವಾಗಿದೆ
@@ -1234,6 +1240,7 @@ button:
   login_password: ಪಾಸ್‌ವರ್ಡ್ ಮೂಲಕ ಲಾಗಿನ್ ಮಾಡಿ
   login_biometrics: ಬಯೋಮೆಟ್ರಿಕ್ಸ್ ಮೂಲಕ ಲಾಗಿನ್ ಮಾಡಿ
   login_kbi: KBI ಮೂಲಕ ಲಾಗಿನ್ ಮಾಡಿ
+  login_wallet: "ವಾಲೆಟ್ ಮೂಲಕ ಲಾಗಿನ್ ಮಾಡಿ"
   login_id_uin: ಯುಐಎನ್/ವಿಐಡಿ
   login_id_mobile: ಮೊಬೈಲ್ ಸಂಖ್ಯೆ
   login_id_email: ಇಮೇಲ್
@@ -1250,6 +1257,12 @@ otp:
 
 biometric:
   title: ನಿಮ್ಮ ಬಯೋಮೆಟ್ರಿಕ್ಸ್ ಅನ್ನು ಒದಗಿಸಿ
+
+wallet:
+  title: "ವಾಲೆಟ್ ಮೂಲಕ ಲಾಗಿನ್ ಮಾಡಿ"
+  scan_instruction: "ನಿಮ್ಮ ವಾಲೆಟ್ ಆ್ಯಪ್‌ನಿಂದ QR ಕೋಡ್ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ ಮತ್ತು ನಿಮ್ಮ ರುಜುವಾತನ್ನು ಹಂಚಿಕೊಳ್ಳಿ"
+  user_code_label: "ನಿಮ್ಮ ವಾಲೆಟ್ ಆ್ಯಪ್‌ನಲ್ಲಿ ತೋರಿಸಿರುವ ಕೋಡ್ ನಮೂದಿಸಿ"
+  refresh_status: "ಸ್ಥಿತಿಯನ್ನು ರಿಫ್ರೆಶ್ ಮಾಡಿ"
 
 consent:
   title: "ಈ ಕೆಳಗಿನ ಪ್ರವೇಶವನ್ನು ವಿನಂತಿಸುತ್ತಿದೆ:"

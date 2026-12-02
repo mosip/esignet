@@ -1054,6 +1054,12 @@ system:
   "flows.executor.errors.openid4vp_not_configured_desc": Le service de vérification OpenID4VP n'a pas été configuré
   "flows.executor.errors.openid4vp_verification_failed": Échec de la vérification de la présentation OpenID4VP
   "flows.executor.errors.openid4vp_verification_failed_desc": La vérification de la présentation OpenID4VP a échoué
+  "flows.executor.errors.openid4vp_definition_not_configured": "La définition de présentation OpenID4VP n'est pas configurée"
+  "flows.executor.errors.openid4vp_definition_not_configured_desc": "La propriété presentation_definition_id est absente du nœud OpenID4VP"
+  "flows.executor.errors.openid4vp_invalid_user_code": "Code utilisateur invalide"
+  "flows.executor.errors.openid4vp_invalid_user_code_desc": "Le code ne correspond pas à celui affiché sur votre appareil de portefeuille"
+  "flows.executor.errors.openid4vp_user_code_rejected": "La confirmation du code utilisateur a échoué"
+  "flows.executor.errors.openid4vp_user_code_rejected_desc": "Le code utilisateur a expiré ou trop de codes erronés ont été saisis. Recommencez"
   "flows.executor.errors.ou_creation_failed": Échec de la création de l'unité organisationnelle
   "flows.executor.errors.ou_creation_failed_desc": Une erreur s'est produite lors de la création de l'unité organisationnelle
   "flows.executor.errors.ou_creation_prereq_failed": Échec de la validation des prérequis pour la création de l'unité organisationnelle
@@ -1234,6 +1240,7 @@ button:
   login_password: Connexion avec mot de passe
   login_biometrics: Connexion avec biométrie
   login_kbi: Connexion avec KBI
+  login_wallet: "Connexion avec le portefeuille"
   login_id_uin: UIN/VID
   login_id_mobile: Numéro de téléphone
   login_id_email: E-mail
@@ -1250,6 +1257,12 @@ otp:
 
 biometric:
   title: Fournissez vos données biométriques
+
+wallet:
+  title: "Connexion avec le portefeuille"
+  scan_instruction: "Scannez le code QR avec votre application de portefeuille et partagez votre attestation"
+  user_code_label: "Saisissez le code affiché dans votre application de portefeuille"
+  refresh_status: "Actualiser le statut"
 
 consent:
   title: "demande l'accès aux informations suivantes :"

@@ -13,7 +13,7 @@ Variable names follow the standard eSignet Postman convention (snake_case: `base
 | File | Purpose |
 |------|---------|
 | `Go-eSignet (local).postman_environment.json` | Environment variables (`baseUrl`, audiences, credentials, runtime tokens/keys) |
-| `Go-eSignet.postman_collection.json` | The collection: client management + mock identity creation + a single FAPI2.0 (PAR + DPoP) flow covering OTP, password, and Sunbird KBI authentication + Sunbird registry CRUD |
+| `Go-eSignet.postman_collection.json` | The collection: client management + mock identity creation + a single FAPI2.0 (PAR + DPoP) flow covering OTP, password, Sunbird KBI and linked-wallet (OpenID4VP) authentication + Sunbird registry CRUD |
 
 ## Quick start
 
@@ -32,7 +32,7 @@ No external script or manually-generated key is needed: **Create client**'s pre-
 `POST/GET/PUT /client-mgmt/client`. Run **Create client** first — its pre-request script generates the RSA key and `client_id` used by the flow folder. In the **Create client** body:
 
 - `additionalConfig`: `require_pushed_authorization_requests: true` and `dpop_bound_access_tokens: true` — required for the FAPI2.0 flow folder.
-- `authContextRefs` defaults to `["mosip:idp:acr:generated-code", "mosip:idp:acr:password", "mosip:idp:acr:biometrics"]` (OTP + password branches). To exercise the Sunbird KBI branch, add `"mosip:idp:acr:knowledge"`.
+- `authContextRefs` defaults to `["mosip:idp:acr:generated-code", "mosip:idp:acr:password", "mosip:idp:acr:biometrics"]` (OTP + password branches). To exercise the Sunbird KBI branch, add `"mosip:idp:acr:knowledge"`; for the linked-wallet branch, add `"mosip:idp:acr:linked-wallet"`.
 
 If scope enforcement is enabled server-side (see `esignet-service`'s `security_config`), set `client_mgmt_token` to a valid Bearer JWT first; otherwise leave it empty. **Get Auth token** fetches one for you: it posts a `client_credentials` grant to `{{iam_url}}/auth/realms/mosip/protocol/openid-connect/token` and stores the `access_token` in `client_mgmt_token`. Set `iam_url` in the environment and fill in `client_id` / `client_secret` in that request's body — they ship blank.
 
@@ -55,12 +55,38 @@ Initiate PAR → Initiate Authorization → Flow meta → Flow execute — start
 | `mosip:idp:acr:generated-code` (OTP) | Flow execute — enter uin → Flow execute — enter OTP |
 | `mosip:idp:acr:password` | Flow execute — enter uin → Flow execute — enter password |
 | `mosip:idp:acr:knowledge` (Sunbird KBI) | Flow execute — sunbird KBI (single step; needs an identity seeded by **Sunbird Registry → Create Policy (Identity)** first) |
+| `mosip:idp:acr:linked-wallet` (OpenID4VP) | Run **Flow execute — select wallet** *instead of* select acr, then the wallet steps — see [Linked-wallet branch](#linked-wallet-branch-openid4vp) |
 
 The PAR request generates a fresh DPoP key pair (`dpop_*` variables) and reuses it for the token and userinfo DPoP proofs — DPoP applies to every branch, including Sunbird KBI. `Flow meta` is keyed by `client_id` (not a separate application id). `Flow execute — enter uin` submits a hardcoded placeholder captcha token (`test-captcha-token`) alongside `individual_id`; this only works if the server's captcha check accepts/skips it in your environment. Requires the server's Redis to be **6.2+** (PAR uses `GETDEL`).
 
 **Server requirements:** client registered with `require_pushed_authorization_requests: true` and `dpop_bound_access_tokens: true` (see Client Management above). Set `individual_id` and `otp` (OTP branch) or `individual_id` and `password` (password branch) in the environment before running.
 
 For the OTP/password branches, the server's `MOSIP_ESIGNET_AUTHN_PROVIDER` must match how the identity was seeded: `mock` (the `.env.example` default) if you seeded it with **User Mgmt → Mock → Create User**, or `mosip` with MOSIP variables configured (see `esignet-service/.env.example`) if you're testing against a real MOSIP identity system — the `mosip` provider does not use the mock identity service, so an identity seeded via User Mgmt won't authenticate against it.
+
+#### Linked-wallet branch (OpenID4VP)
+
+Flow execute — select wallet → Wallet — get request object → Wallet — submit VP response → Wallet — exchange response code → Flow execute — wallet poll → (Flow execute — wallet user code) → Flow execute — consent → …
+
+If `mosip:idp:acr:linked-wallet` is the client's **only** ACR, the engine skips the ACR screen and **Flow execute — start** already lands on the wallet step. Skip **select wallet** and run **Flow execute — wallet poll** first instead; it stores the same QR data.
+
+| Step | Plays the part of | What it checks / stores |
+|------|-------------------|-------------------------|
+| **Flow execute — select wallet** | Login UI, user picks *Wallet* (`acr_wallet`) | QR data in `data.additionalData`; stores `wallet_request_uri`, `wallet_state`, `wallet_binding`, and `wallet_deep_link` (the QR payload, also logged to the console) |
+| **Wallet — get request object** | Wallet, after scanning the QR | `GET /openid4vp/request`: signed JAR with `response_type=vp_token`, `response_uri`, `nonce`, `dcql_query`, matching `state`; stores `wallet_nonce` |
+| **Wallet — submit VP response** | Wallet, posting the presentation | `POST /openid4vp/response` with `response={{wallet_vp_response}}`; stores `wallet_response_code` from the `redirect_uri` fragment. **Skipped unless `wallet_vp_response` is set** |
+| **Wallet — decline (negative)** | Wallet, user refuses | `POST /openid4vp/response` with `error=access_denied`. **Opt-in: set `wallet_decline=true`**; the next poll must end with `FET-1079` |
+| **Wallet — exchange response code** | eSignet `/user-code` page | `POST /openid4vp/response-code`. With `wallet_binding` (same device) the request completes; clear `wallet_binding` to get a `user_code` (cross device), stored in `wallet_user_code`. Skipped unless `wallet_response_code` is set |
+| **Flow execute — wallet poll** | Login UI polling | Re-send until the flow leaves the wallet step (normally to consent); hands `action_ref` to **Flow execute — consent** |
+| **Flow execute — wallet user code** | User typing the code from the wallet | `action_wallet_confirm` with `user_code`. Skipped unless `wallet_user_code` is set |
+
+Postman cannot act as the wallet itself: the response is an SD-JWT VC with a holder key-binding JWT over `wallet_nonce`, encrypted (JWE, `direct_post.jwt`) to the key in the request object. Two ways to finish the branch:
+
+- **Test wallet / tool**: generate the encrypted response for the current request object and paste it into `wallet_vp_response`, then run the remaining steps.
+- **Real wallet**: open `wallet_deep_link` (or a QR code of it) on the wallet device and present a credential. The wallet then opens `…/user-code?state=…#response_code=…`; copy the `response_code` into `wallet_response_code` and continue from **Wallet — exchange response code**.
+
+Without either, the branch still exercises **select wallet**, **get request object**, **wallet poll** (which keeps returning the QR data) and the opt-in decline test.
+
+**Server requirements:** the client's `authContextRefs` includes `mosip:idp:acr:linked-wallet`, and the verifier configuration (`VCVerifierClientConfigProvider`) knows the `presentation_definition_id` of the flow's `openid4vp_verify` node.
 
 ### Sunbird Registry
 
@@ -116,6 +142,10 @@ Both are stored as **collection variables** (not environment) and regenerated on
 | `request_uri` | FAPI2.0 flow | Set from the PAR response |
 | `dpop_jkt`, `dpop_private_key`, `dpop_public_key` | FAPI2.0 flow | DPoP key, generated by Initiate PAR |
 | `execution_id`, `auth_id`, `challenge_token`, `action_ref`, `assertion` | Flow execute steps | Set automatically as the flow progresses |
+| `wallet_request_uri`, `wallet_state`, `wallet_binding`, `wallet_deep_link`, `wallet_nonce` | FAPI2.0 flow (linked-wallet branch) | Set by **Flow execute — select wallet** / **Wallet — get request object**. Clear `wallet_binding` to test the cross-device path |
+| `wallet_vp_response` | FAPI2.0 flow (linked-wallet branch) | Encrypted wallet response from a test wallet; **Wallet — submit VP response** is skipped while empty |
+| `wallet_response_code`, `wallet_user_code` | FAPI2.0 flow (linked-wallet branch) | Set by the wallet steps (or `wallet_response_code` pasted from a real wallet's redirect); each is cleared once used |
+| `wallet_decline` | FAPI2.0 flow (linked-wallet branch) | Set to `true` to enable **Wallet — decline (negative)** |
 | `code`, `access_token`, `id_token` | Auth callback / Exchange Code for Token | Set automatically as the flow progresses; `id_token` is not pre-declared in the environment file |
 
 `client_assertion` and `par_client_assertion` are **collection variables**, not environment variables — see [the section above](#the-two-client-assertions-collection-variables).
@@ -143,4 +173,8 @@ Both **Initiate PAR** and **Exchange Code for Token** sign their own `private_ke
 | FAPI2.0 flow fails at PAR or token | Server's Redis is older than 6.2, or the client wasn't created with `require_pushed_authorization_requests`/`dpop_bound_access_tokens` |
 | `Flow execute — sunbird KBI` fails with a "Set sunbird_*" error | Run **Sunbird Registry → Create Policy (Identity)** first to seed `sunbird_individual_id`/`sunbird_full_name`/`sunbird_dob`, and make sure `authContextRefs` on the client includes `"mosip:idp:acr:knowledge"` |
 | A `Flow execute` step returns an unexpected-input error | You ran a branch that doesn't match the ACR the server actually offered after **select acr** — check the response's `data.inputs` and run the matching branch only (see [FAPI2.0 flow](#fapi20-flow)) |
+| **Flow execute — select wallet** returns `ERROR` `FET-1076` / `FET-1077` | The flow's `openid4vp_verify` node has no `presentation_definition_id` (1076), or the verifier configuration has no entry for it (1077) |
+| **Wallet — get request object** returns 404 `EUDI-1002` | The request expired, or `wallet_request_uri` is from an earlier run — run **select wallet** again |
+| **Flow execute — wallet poll** returns `ERROR` `FET-1078` | The OpenID4VP request expired before the wallet answered — start the flow again from **Initiate PAR** |
+| **Flow execute — wallet poll** returns `ERROR` `FET-1079` after a valid presentation | The presentation was verified but the authn provider rejected the holder — check that `MOSIP_ESIGNET_AUTHN_PROVIDER` supports wallet (OpenID4VP) credentials |
 | `Flow execute — enter uin` captcha rejected | The request sends a hardcoded placeholder (`test-captcha-token`); this only passes if the server's captcha validation is disabled/mocked for your environment |

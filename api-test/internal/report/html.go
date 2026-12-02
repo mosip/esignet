@@ -129,7 +129,7 @@ type Options struct {
 	Results     []result.ModuleResult
 }
 
-// Write emits <dir>/<plan>_<provider>_<ts>_t-<n>_p-<n>_f-<n>_sk-<n>_ki-<n>.{html,json} and returns the HTML path (f includes errored, so p+f+sk+ki sums to t).
+// Write emits the automation-sheet filename and returns the HTML path.
 func Write(o Options) (string, error) {
 	dir := o.Dir
 	// Owner-only: the report and its sidecar carry the userinfo claims this
@@ -147,10 +147,17 @@ func Write(o Options) (string, error) {
 	if provider == "" {
 		provider = "na"
 	}
+	variant := provider
+	if variant == "mosip" {
+		variant = "mosipid"
+	}
 	plan := planLabel(o.Plans)
-	ts := time.Now().Format("20060102-150405")
-	// f is Summary.NotPassed, so it carries the errored modules too instead of leaving them unnamed.
-	base := fmt.Sprintf("%s_%s_%s_t-%d_p-%d_f-%d_sk-%d_ki-%d", surfaceSlug(results), provider, ts, sum.Total, sum.Passed, sum.NotPassed(), sum.Skipped, sum.Known)
+	ts := time.Now().Format("2006-01-02_15-04")
+	env := reportEnv()
+	// The sheet parser consumes the stable API testrig convention. Warning,
+	// review, and harness-error rows are represented by the shared I count.
+	ignored := sum.Warning + sum.Review + sum.Errored
+	base := fmt.Sprintf("mosip-%s-esignet-%s-%s-full-report_T-%d_P-%d_S-%d_F-%d_I-%d_KI-%d", env, variant, ts, sum.Total, sum.Passed, sum.Skipped, sum.Failed, ignored, sum.Known)
 	// Never overwrite an existing report: if a same-second run produced the same
 	// counts, add a numeric suffix so both reports are kept.
 	stem := base
@@ -229,6 +236,18 @@ func Write(o Options) (string, error) {
 		return "", fmt.Errorf("close %s: %w", htmlPath, err)
 	}
 	return htmlPath, nil
+}
+
+func reportEnv() string {
+	baseURL := os.Getenv("MOSIP_ESIGNET_BASE_URL")
+	parsed, err := url.Parse(baseURL)
+	if err == nil {
+		parts := strings.Split(parsed.Hostname(), ".")
+		if len(parts) >= 3 && parts[1] != "" {
+			return parts[1]
+		}
+	}
+	return "unknown"
 }
 
 func fileExists(p string) bool {

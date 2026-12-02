@@ -1054,6 +1054,12 @@ system:
   "flows.executor.errors.openid4vp_not_configured_desc": OpenID4VP वेरिफायर सेवा कॉन्फ़िगर नहीं की गई है
   "flows.executor.errors.openid4vp_verification_failed": OpenID4VP प्रस्तुति सत्यापन विफल
   "flows.executor.errors.openid4vp_verification_failed_desc": OpenID4VP प्रस्तुति सत्यापन विफल हो गया
+  "flows.executor.errors.openid4vp_definition_not_configured": "OpenID4VP प्रस्तुति परिभाषा कॉन्फ़िगर नहीं है"
+  "flows.executor.errors.openid4vp_definition_not_configured_desc": "OpenID4VP नोड में presentation_definition_id प्रॉपर्टी नहीं है"
+  "flows.executor.errors.openid4vp_invalid_user_code": "अमान्य उपयोगकर्ता कोड"
+  "flows.executor.errors.openid4vp_invalid_user_code_desc": "कोड आपके वॉलेट डिवाइस पर दिखाए गए कोड से मेल नहीं खाता"
+  "flows.executor.errors.openid4vp_user_code_rejected": "उपयोगकर्ता कोड की पुष्टि विफल रही"
+  "flows.executor.errors.openid4vp_user_code_rejected_desc": "उपयोगकर्ता कोड की समय सीमा समाप्त हो गई या बहुत अधिक गलत कोड दर्ज किए गए। फिर से शुरू करें"
   "flows.executor.errors.ou_creation_failed": संगठन इकाई निर्माण विफल
   "flows.executor.errors.ou_creation_failed_desc": संगठन इकाई बनाते समय एक त्रुटि हुई
   "flows.executor.errors.ou_creation_prereq_failed": OU निर्माण के लिए पूर्वापेक्षा सत्यापन विफल
@@ -1234,6 +1240,7 @@ button:
   login_password: पासवर्ड से लॉगिन करें
   login_biometrics: बायोमेट्रिक्स से लॉगिन करें
   login_kbi: केबीआई से लॉगिन करें
+  login_wallet: "वॉलेट से लॉगिन करें"
   login_id_uin: यूआईएन/वीआईडी
   login_id_mobile: मोबाइल नंबर
   login_id_email: ईमेल
@@ -1250,6 +1257,12 @@ otp:
 
 biometric:
   title: अपनी बायोमेट्रिक्स प्रदान करें
+
+wallet:
+  title: "वॉलेट से लॉगिन करें"
+  scan_instruction: "अपने वॉलेट ऐप से QR कोड स्कैन करें और अपना क्रेडेंशियल साझा करें"
+  user_code_label: "अपने वॉलेट ऐप में दिखाया गया कोड दर्ज करें"
+  refresh_status: "स्थिति रीफ़्रेश करें"
 
 consent:
   title: "निम्नलिखित तक पहुंच का अनुरोध कर रहा है:"

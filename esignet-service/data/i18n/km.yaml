@@ -1054,6 +1054,12 @@ system:
   "flows.executor.errors.openid4vp_not_configured_desc": សេវា OpenID4VP verifier មិនត្រូវបានកំណត់រចនាសម្ព័ន្ធ
   "flows.executor.errors.openid4vp_verification_failed": ការផ្ទៀងផ្ទាត់ការបង្ហាញ OpenID4VP បរាជ័យ
   "flows.executor.errors.openid4vp_verification_failed_desc": ការផ្ទៀងផ្ទាត់ការបង្ហាញ OpenID4VP បរាជ័យ
+  "flows.executor.errors.openid4vp_definition_not_configured": "និយមន័យការបង្ហាញ OpenID4VP មិនត្រូវបានកំណត់រចនាសម្ព័ន្ធ"
+  "flows.executor.errors.openid4vp_definition_not_configured_desc": "ថ្នាំង OpenID4VP ខ្វះលក្ខណៈ presentation_definition_id"
+  "flows.executor.errors.openid4vp_invalid_user_code": "កូដអ្នកប្រើមិនត្រឹមត្រូវ"
+  "flows.executor.errors.openid4vp_invalid_user_code_desc": "កូដមិនត្រូវគ្នានឹងកូដដែលបង្ហាញលើឧបករណ៍កាបូបរបស់អ្នក"
+  "flows.executor.errors.openid4vp_user_code_rejected": "ការបញ្ជាក់កូដអ្នកប្រើបរាជ័យ"
+  "flows.executor.errors.openid4vp_user_code_rejected_desc": "កូដអ្នកប្រើផុតកំណត់ ឬបានបញ្ចូលកូដខុសច្រើនដងពេក។ សូមចាប់ផ្តើមម្តងទៀត"
   "flows.executor.errors.ou_creation_failed": ការបង្កើតអង្គភាពស្ថាប័នបរាជ័យ
   "flows.executor.errors.ou_creation_failed_desc": មានកំហុសកើតឡើងក្នុងពេលបង្កើតអង្គភាពស្ថាប័ន
   "flows.executor.errors.ou_creation_prereq_failed": ការផ្ទៀងផ្ទាត់ Prerequisites បរាជ័យសម្រាប់ការបង្កើត OU
@@ -1234,6 +1240,7 @@ button:
   login_password: ចូលដោយពាក្យសម្ងាត់
   login_biometrics: ចូលដោយជីវមាត្រ
   login_kbi: ចូលដោយ KBI
+  login_wallet: "ចូលដោយកាបូប"
   login_id_uin: យូអ៊ីន/វីឌី
   login_id_mobile: លេខទូរស័ព្ទ
   login_id_email: អ៊ីមែល
@@ -1250,6 +1257,12 @@ otp:
 
 biometric:
   title: ផ្តល់ជីវមាត្ររបស់អ្នក
+
+wallet:
+  title: "ចូលដោយកាបូប"
+  scan_instruction: "ស្កេនកូដ QR ដោយកម្មវិធីកាបូបរបស់អ្នក ហើយចែករំលែកអត្តសញ្ញាណប័ណ្ណរបស់អ្នក"
+  user_code_label: "បញ្ចូលកូដដែលបង្ហាញក្នុងកម្មវិធីកាបូបរបស់អ្នក"
+  refresh_status: "ធ្វើឱ្យស្ថានភាពថ្មី"
 
 consent:
   title: "កំពុងស្នើសុំចូលប្រើព័ត៌មានដូចខាងក្រោម៖"

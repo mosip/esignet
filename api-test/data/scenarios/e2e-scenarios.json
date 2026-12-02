@@ -365,6 +365,112 @@
       "scopes": ["openid"],
       "client_lifecycle": { "deactivate": "before_authorize", "reactivate": true },
       "expect_present": ["sub"]
+    },
+    {
+      "_comment": "LINKED WALLET (OpenID4VP). The harness plays the user's wallet (internal/wallet): it fetches eSignet's signed request object, issues itself an SD-JWT VC holding the requested claims (uin = the configured individual id) from a self-signed issuer, presents it with a key-binding JWT over the request's nonce, encrypts the response (direct_post.jwt) and posts it, then plays the /user-code page. So these need a deployment whose verifier configuration does not enforce trusted issuers (or trusts the harness issuer), and whose authn provider accepts wallet credentials -- the mock provider with mock-identity-system. Each case names its own acr, so it gets a client registered with linked-wallet only: that keeps the method off the shared client, which a deployment without wallet support would refuse to register. With one acr requested, eSignet opens straight on the wallet step. Unlike the cases above, the negatives assert eSignet's error codes (FET-xxxx on /flow/execute, EUDI-xxxx on the wallet endpoints): they are the documented contract of the wallet endpoints in docs/esignet-openapi.yaml, and the only way to tell a rejected presentation from a rejected holder.",
+      "name": "wallet positive: same-device login completes to userinfo",
+      "auth_factor": "wallet",
+      "acr": ["mosip:idp:acr:linked-wallet"],
+      "scopes": ["openid"],
+      "expect_present": ["sub"]
+    },
+    {
+      "_comment": "Cross-device: the wallet ran on another device, so the /user-code page there cannot present the login browser's binding. eSignet issues a user code instead, which the user types into the login browser.",
+      "name": "wallet positive: other-device login is confirmed with the user code",
+      "auth_factor": "wallet",
+      "acr": ["mosip:idp:acr:linked-wallet"],
+      "wallet": { "device": "other" },
+      "scopes": ["openid"],
+      "expect_present": ["sub"]
+    },
+    {
+      "_comment": "The wallet identifies the holder; the claims still come from the ID system through kyc-exchange, after consent.",
+      "name": "wallet positive: profile scope releases the name claim after a wallet login",
+      "auth_factor": "wallet",
+      "acr": ["mosip:idp:acr:linked-wallet"],
+      "scopes": ["openid", "profile"],
+      "expect_present": ["sub", "name"]
+    },
+    {
+      "name": "wallet negative: the user declines in the wallet",
+      "auth_factor": "wallet",
+      "acr": ["mosip:idp:acr:linked-wallet"],
+      "wallet": { "decline": true },
+      "scopes": ["openid"],
+      "expect_login_failure": true,
+      "expect_error_contains": "FET-1079"
+    },
+    {
+      "name": "wallet negative: a wrong user code is rejected",
+      "auth_factor": "wallet",
+      "acr": ["mosip:idp:acr:linked-wallet"],
+      "wallet": { "device": "other", "user_code": "000000" },
+      "scopes": ["openid"],
+      "expect_login_failure": true,
+      "expect_error_contains": "FET-1121"
+    },
+    {
+      "_comment": "Replay protection: the key-binding JWT must be over the nonce of this request.",
+      "name": "wallet negative: a key binding over the wrong nonce is rejected",
+      "auth_factor": "wallet",
+      "acr": ["mosip:idp:acr:linked-wallet"],
+      "wallet": { "faults": { "wrong_nonce": true }, "expect_verifier_error": "EUDI-1003" },
+      "scopes": ["openid"],
+      "expect_login_failure": true,
+      "expect_error_contains": "FET-1079"
+    },
+    {
+      "_comment": "Holder binding: whoever presents must hold the key the credential was issued to (cnf.jwk).",
+      "name": "wallet negative: a key binding signed by another key is rejected",
+      "auth_factor": "wallet",
+      "acr": ["mosip:idp:acr:linked-wallet"],
+      "wallet": { "faults": { "bad_key_binding_signature": true }, "expect_verifier_error": "EUDI-1003" },
+      "scopes": ["openid"],
+      "expect_login_failure": true,
+      "expect_error_contains": "FET-1079"
+    },
+    {
+      "name": "wallet negative: a credential with a forged issuer signature is rejected",
+      "auth_factor": "wallet",
+      "acr": ["mosip:idp:acr:linked-wallet"],
+      "wallet": { "faults": { "bad_issuer_signature": true }, "expect_verifier_error": "EUDI-1003" },
+      "scopes": ["openid"],
+      "expect_login_failure": true,
+      "expect_error_contains": "FET-1079"
+    },
+    {
+      "_comment": "Data minimisation: a presentation may disclose only what the request asked for.",
+      "name": "wallet negative: disclosing an unrequested claim is rejected",
+      "auth_factor": "wallet",
+      "acr": ["mosip:idp:acr:linked-wallet"],
+      "wallet": {
+        "claims": { "given_name": "Wallet" },
+        "faults": { "extra_disclosures": ["given_name"] },
+        "expect_verifier_error": "EUDI-1003"
+      },
+      "scopes": ["openid"],
+      "expect_login_failure": true,
+      "expect_error_contains": "FET-1079"
+    },
+    {
+      "_comment": "The request asks for direct_post.jwt, so a vp_token posted in the clear must be refused rather than read.",
+      "name": "wallet negative: an unencrypted response is rejected",
+      "auth_factor": "wallet",
+      "acr": ["mosip:idp:acr:linked-wallet"],
+      "wallet": { "faults": { "unencrypted": true }, "expect_verifier_error": "EUDI-1003" },
+      "scopes": ["openid"],
+      "expect_login_failure": true,
+      "expect_error_contains": "FET-1079"
+    },
+    {
+      "_comment": "A valid presentation for someone the ID system does not know: eSignet accepts the presentation, then the authn provider rejects the holder. Separates verifying the credential from authenticating the person.",
+      "name": "wallet negative: a valid credential for an unknown individual is rejected",
+      "auth_factor": "wallet",
+      "acr": ["mosip:idp:acr:linked-wallet"],
+      "wallet": { "claims": { "uin": "0000000000" } },
+      "scopes": ["openid"],
+      "expect_login_failure": true,
+      "expect_error_contains": "FET-1079"
     }
   ]
 }

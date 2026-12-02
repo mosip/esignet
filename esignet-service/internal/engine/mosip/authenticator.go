@@ -128,6 +128,10 @@ func NewMosipAuthnProvider(cfg *config.AppConfig, clientSvc *clientmgmt.Service,
 
 func (p *mosipAuthnProvider) Authenticate(ctx context.Context, identifiers, credentials map[string]interface{},
 	metadata *providers.AuthnMetadata) (*providers.AuthnResult, *common.ServiceError) {
+	// Some engine executors pass no metadata; treat it as empty so the request fails cleanly.
+	if metadata == nil {
+		metadata = &providers.AuthnMetadata{}
+	}
 
 	individualID, ok := identifiers["username"].(string)
 	if !ok || individualID == "" {

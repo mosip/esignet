@@ -204,8 +204,8 @@ scope (§3). Check that each scope those clients request is listed on exactly on
 requested**: check, in order —
 
 1. Did the request resolve the resource server you expected? If you didn't send `resource=`, it
-   was picked from the requested scopes (§3). A scope listed on more than one resource server, or
-   scopes split across resource servers, cannot be resolved that way.
+   was picked from the requested scopes (§3). When any requested scopes are defined, exactly one
+   resource server must list all of those defined scopes.
 2. Is the scope actually listed under that resource server's `scopes` map?
 3. Does the requesting client have `additionalConfig.allowed_authorization_scopes` including that
    scope (§5)?

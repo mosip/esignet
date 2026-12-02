@@ -1225,6 +1225,468 @@
           "response": []
         },
         {
+          "name": "Flow execute — select wallet",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('select wallet 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "if (j.challengeToken) pm.environment.set('challenge_token', j.challengeToken);",
+                  "const ad = (j.data && j.data.additionalData) || {};",
+                  "if (ad.openid4vpRequestUri) {",
+                  "  pm.environment.set('wallet_request_uri', ad.openid4vpRequestUri);",
+                  "  const m = /[?&]state=([^&#]+)/.exec(ad.openid4vpRequestUri);",
+                  "  if (m) pm.environment.set('wallet_state', decodeURIComponent(m[1]));",
+                  "}",
+                  "if (ad.openid4vpBinding) pm.environment.set('wallet_binding', ad.openid4vpBinding);",
+                  "if (ad.openid4vpWalletUri) {",
+                  "  // The complete deep link the UI renders as a QR code. Open it on a device with a wallet to test end to end.",
+                  "  pm.environment.set('wallet_deep_link', ad.openid4vpWalletUri);",
+                  "  console.log('Wallet deep link (QR payload):', ad.openid4vpWalletUri);",
+                  "}",
+                  "pm.test('INCOMPLETE wallet step', () => pm.expect(j.flowStatus).to.eql('INCOMPLETE'));",
+                  "pm.test('QR data returned', () => {",
+                  "  pm.expect(ad.openid4vpRequestUri, 'openid4vpRequestUri').to.be.a('string').and.not.empty;",
+                  "  pm.expect(ad.openid4vpClientId, 'openid4vpClientId').to.be.a('string').and.not.empty;",
+                  "});",
+                  "pm.test('poll action offered', () => {",
+                  "  const refs = ((j.data && j.data.actions) || []).map(a => a.ref);",
+                  "  pm.expect(refs).to.include('action_wallet_poll');",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"executionId\": \"{{execution_id}}\",\n  \"challengeToken\": \"{{challenge_token}}\",\n  \"action\": \"acr_wallet\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/flow/execute",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "flow",
+                "execute"
+              ]
+            },
+            "description": "Linked-wallet branch (acr `mosip:idp:acr:linked-wallet`). Run this **instead of** 'Flow execute — select acr'. Starts an OpenID4VP request and stores the QR data (`wallet_request_uri`, `wallet_state`, `wallet_binding`, `wallet_deep_link`)."
+          },
+          "response": []
+        },
+        {
+          "name": "Wallet — get request object",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "if (!pm.environment.get('wallet_request_uri')) {",
+                  "  throw new Error('Run Flow execute — select wallet first.');",
+                  "}"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('request object 200', () => pm.response.to.have.status(200));",
+                  "pm.test('JAR content type', () =>",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/oauth-authz-req+jwt'));",
+                  "const parts = pm.response.text().split('.');",
+                  "pm.test('signed JWT', () => pm.expect(parts.length).to.eql(3));",
+                  "const b64 = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return s; };",
+                  "const decode = s => JSON.parse(decodeURIComponent(escape(atob(b64(s)))));",
+                  "const hdr = decode(parts[0]);",
+                  "const req = decode(parts[1]);",
+                  "console.log('Request object header:', hdr);",
+                  "console.log('Request object claims:', req);",
+                  "pm.test('typ oauth-authz-req+jwt', () => pm.expect(hdr.typ).to.eql('oauth-authz-req+jwt'));",
+                  "pm.test('response_type vp_token', () => pm.expect(req.response_type).to.eql('vp_token'));",
+                  "pm.test('response_uri is /openid4vp/response', () =>",
+                  "  pm.expect(req.response_uri).to.match(/\\/openid4vp\\/response(\\?|$)/));",
+                  "pm.test('state matches', () => pm.expect(req.state).to.eql(pm.environment.get('wallet_state')));",
+                  "pm.test('nonce present', () => pm.expect(req.nonce).to.be.a('string').and.not.empty);",
+                  "pm.test('dcql_query present', () => pm.expect(req.dcql_query).to.be.an('object'));",
+                  "pm.environment.set('wallet_nonce', req.nonce);"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{wallet_request_uri}}",
+              "host": [
+                "{{wallet_request_uri}}"
+              ]
+            },
+            "description": "What the wallet does after scanning the QR code: fetch the signed request object (DCQL query, nonce, response_uri, response encryption key)."
+          },
+          "response": []
+        },
+        {
+          "name": "Wallet — submit VP response",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "// Postman cannot build a wallet response (SD-JWT VC + key binding, JWE-encrypted to the key in the",
+                  "// request object). Produce it with a test wallet for this request object's nonce/state and paste it",
+                  "// into wallet_vp_response; otherwise this step is skipped.",
+                  "if (!pm.environment.get('wallet_vp_response')) {",
+                  "  console.log('Skipping Wallet — submit VP response: set wallet_vp_response to enable.');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('wallet response accepted 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "if (j.redirect_uri) {",
+                  "  // User-code confirmation is on: the response_code travels in the fragment.",
+                  "  const m = /[#&]response_code=([^&]+)/.exec(j.redirect_uri);",
+                  "  pm.test('response_code in redirect fragment', () => pm.expect(m).to.not.be.null);",
+                  "  if (m) pm.environment.set('wallet_response_code', decodeURIComponent(m[1]));",
+                  "}"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "state",
+                  "value": "{{wallet_state}}",
+                  "type": "text"
+                },
+                {
+                  "key": "response",
+                  "value": "{{wallet_vp_response}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/openid4vp/response",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "openid4vp",
+                "response"
+              ]
+            },
+            "description": "Wallet posts its encrypted authorization response (`direct_post.jwt`). Skipped unless `wallet_vp_response` is set."
+          },
+          "response": []
+        },
+        {
+          "name": "Wallet — decline (negative)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "// Opt-in negative test: the wallet refuses, so the login fails on the next poll.",
+                  "if (pm.environment.get('wallet_decline') !== 'true') {",
+                  "  console.log('Skipping Wallet — decline: set wallet_decline=true to enable.');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('wallet error recorded 200', () => pm.response.to.have.status(200));"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "state",
+                  "value": "{{wallet_state}}",
+                  "type": "text"
+                },
+                {
+                  "key": "error",
+                  "value": "access_denied",
+                  "type": "text"
+                },
+                {
+                  "key": "error_description",
+                  "value": "User declined to share the credential",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/openid4vp/response",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "openid4vp",
+                "response"
+              ]
+            },
+            "description": "Negative test: the wallet answers with `error=access_denied`. The next 'Flow execute — wallet poll' must end the flow with FET-1079. Skipped unless `wallet_decline` is `true`."
+          },
+          "response": []
+        },
+        {
+          "name": "Wallet — exchange response code",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "// Plays the eSignet /user-code page the wallet redirects to. Sending wallet_binding proves the",
+                  "// same browser started the login, so the request completes without a user code. Clear",
+                  "// wallet_binding to simulate the cross-device path (a user_code is issued instead).",
+                  "if (!pm.environment.get('wallet_response_code')) {",
+                  "  console.log('Skipping Wallet — exchange response code: no wallet_response_code.');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('response code exchanged 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('completed or user_code', () => pm.expect(j.completed === true || !!j.user_code).to.be.true);",
+                  "if (j.user_code) pm.environment.set('wallet_user_code', j.user_code);",
+                  "// response_code is single-use.",
+                  "pm.environment.unset('wallet_response_code');"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"state\": \"{{wallet_state}}\",\n  \"response_code\": \"{{wallet_response_code}}\",\n  \"binding\": \"{{wallet_binding}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/openid4vp/response-code",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "openid4vp",
+                "response-code"
+              ]
+            },
+            "description": "Exchange the single-use `response_code` from the wallet redirect. Skipped unless `wallet_response_code` is set (by 'Wallet — submit VP response', or pasted from a real wallet's redirect URL)."
+          },
+          "response": []
+        },
+        {
+          "name": "Flow execute — wallet poll",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('wallet poll 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "if (j.challengeToken) pm.environment.set('challenge_token', j.challengeToken);",
+                  "const ad = (j.data && j.data.additionalData) || {};",
+                  "if (ad.openid4vpRequestUri) {",
+                  "  pm.environment.set('wallet_request_uri', ad.openid4vpRequestUri);",
+                  "  const m = /[?&]state=([^&#]+)/.exec(ad.openid4vpRequestUri);",
+                  "  if (m) pm.environment.set('wallet_state', decodeURIComponent(m[1]));",
+                  "}",
+                  "if (ad.openid4vpBinding) pm.environment.set('wallet_binding', ad.openid4vpBinding);",
+                  "if (ad.openid4vpWalletUri) {",
+                  "  // The complete deep link the UI renders as a QR code. Open it on a device with a wallet to test end to end.",
+                  "  pm.environment.set('wallet_deep_link', ad.openid4vpWalletUri);",
+                  "  console.log('Wallet deep link (QR payload):', ad.openid4vpWalletUri);",
+                  "}",
+                  "if (pm.environment.get('wallet_decline') === 'true') {",
+                  "  pm.test('declined wallet ends the flow', () => {",
+                  "    pm.expect(j.flowStatus).to.eql('ERROR');",
+                  "    pm.expect(j.error.code).to.eql('FET-1079');",
+                  "  });",
+                  "} else if (ad.openid4vpUserCodeRequired === 'true') {",
+                  "  console.log('User code required: run Flow execute — wallet user code.');",
+                  "} else if (ad.openid4vpRequestUri) {",
+                  "  console.log('Still waiting for the wallet; present a credential, then poll again.');",
+                  "} else {",
+                  "  pm.test('wallet step finished', () => pm.expect(j.flowStatus).to.be.oneOf(['INCOMPLETE', 'COMPLETE']));",
+                  "}",
+                  "if (j.flowStatus === 'COMPLETE') {",
+                  "  pm.environment.set('assertion', j.assertion);",
+                  "} else if (j.flowStatus === 'INCOMPLETE' && !ad.openid4vpRequestUri && !ad.openid4vpUserCodeRequired) {",
+                  "  // Left the wallet step (normally to consent): hand the next action to 'Flow execute — consent'.",
+                  "  if (j.data && j.data.actions && j.data.actions[0]) pm.environment.set('action_ref', j.data.actions[0].ref);",
+                  "}"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"executionId\": \"{{execution_id}}\",\n  \"challengeToken\": \"{{challenge_token}}\",\n  \"action\": \"action_wallet_poll\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/flow/execute",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "flow",
+                "execute"
+              ]
+            },
+            "description": "Poll the wallet step, as the UI does while the QR code is shown. Re-send until the flow leaves the wallet step (normally to consent)."
+          },
+          "response": []
+        },
+        {
+          "name": "Flow execute — wallet user code",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "if (!pm.environment.get('wallet_user_code')) {",
+                  "  console.log('Skipping Flow execute — wallet user code: no wallet_user_code (same-device path).');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('user code submit 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "if (j.challengeToken) pm.environment.set('challenge_token', j.challengeToken);",
+                  "const ad = (j.data && j.data.additionalData) || {};",
+                  "if (ad.openid4vpRequestUri) {",
+                  "  pm.environment.set('wallet_request_uri', ad.openid4vpRequestUri);",
+                  "  const m = /[?&]state=([^&#]+)/.exec(ad.openid4vpRequestUri);",
+                  "  if (m) pm.environment.set('wallet_state', decodeURIComponent(m[1]));",
+                  "}",
+                  "if (ad.openid4vpBinding) pm.environment.set('wallet_binding', ad.openid4vpBinding);",
+                  "if (ad.openid4vpWalletUri) {",
+                  "  // The complete deep link the UI renders as a QR code. Open it on a device with a wallet to test end to end.",
+                  "  pm.environment.set('wallet_deep_link', ad.openid4vpWalletUri);",
+                  "  console.log('Wallet deep link (QR payload):', ad.openid4vpWalletUri);",
+                  "}",
+                  "pm.test('left the wallet step', () => pm.expect(ad.openid4vpUserCodeRequired).to.be.undefined);",
+                  "pm.environment.unset('wallet_user_code');",
+                  "if (j.flowStatus === 'COMPLETE') {",
+                  "  pm.environment.set('assertion', j.assertion);",
+                  "} else if (j.flowStatus === 'INCOMPLETE' && !ad.openid4vpRequestUri && !ad.openid4vpUserCodeRequired) {",
+                  "  // Left the wallet step (normally to consent): hand the next action to 'Flow execute — consent'.",
+                  "  if (j.data && j.data.actions && j.data.actions[0]) pm.environment.set('action_ref', j.data.actions[0].ref);",
+                  "}"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"executionId\": \"{{execution_id}}\",\n  \"challengeToken\": \"{{challenge_token}}\",\n  \"action\": \"action_wallet_confirm\",\n  \"inputs\": {\n    \"user_code\": \"{{wallet_user_code}}\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/flow/execute",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "flow",
+                "execute"
+              ]
+            },
+            "description": "Cross-device path: submit the user code issued by 'Wallet — exchange response code'. Skipped unless `wallet_user_code` is set."
+          },
+          "response": []
+        },
+        {
           "name": "Flow execute \u2014 consent",
           "event": [
             {
