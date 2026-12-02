@@ -17,7 +17,7 @@ Selected by `e2e.spec`, or overridden for one run with `-spec`.
 
 **Contents:** [File shape](#file-shape) · [Scenario fields](#scenario-fields) · [Filtering](#filtering) ·
 [Protocol combinations](#protocol-combinations) · [Introspection](#introspection-coverage) ·
-[Consent](#consent-coverage) · [Captcha](#captcha-coverage)
+[Consent](#consent-coverage) · [Captcha](#captcha-coverage) · [Linked wallet](#linked-wallet-coverage)
 
 ---
 
@@ -49,7 +49,9 @@ one authentication factor against it.
 | Field | Meaning |
 |---|---|
 | `name` | Shown in the report; also what `include`/`exclude` match against |
-| `auth_factor` | **Required.** `otp` \| `password` \| `bio` \| `kbi` — selects the ACR at the login step |
+| `auth_factor` | **Required.** `otp` \| `password` \| `bio` \| `kbi` \| `wallet` — selects the ACR at the login step |
+| `acr` | Replaces the file's `acr` for this scenario: its client is registered with exactly these `authContextRefs` (a client of its own, shared only with scenarios naming the same set and `client_config`), and they are sent as `acr_values`. Keeps a method only some deployments support off the shared client — see [Linked wallet](#linked-wallet-coverage) |
+| `wallet` | How the simulated wallet answers in a `wallet` scenario — see [Linked wallet](#linked-wallet-coverage) |
 | `credentials` | Overrides the base identity answers for this scenario only. Keys: `username`, `password`, `biometric`, `otp`, `fullName`, `dob`, `captchaToken` |
 | `omit_credentials` | Removes these keys (after `credentials` overrides are applied) from this scenario's answers, so no value at all is submitted. Not the same as overriding to `""` — a target that accepts any non-empty value would accept an empty string too |
 | `expect_login_failure` | Negative case: **passes when the flow is correctly rejected**, fails if a bad credential or an unhardened request is wrongly accepted. Rejection anywhere in the chain counts, not only at login. Omitted means positive — the flow must complete |
@@ -349,3 +351,72 @@ rather than per-client configuration, and it is only reachable as a flow input. 
 call with a made-up `executionId` is rejected at the execution lookup before inputs are examined, so
 a standalone "bad captcha token" API case would assert nothing. The same reasoning applies to
 consent *behaviour*: both are wired as engine providers with no REST endpoint of their own.
+
+---
+
+## Linked wallet coverage
+
+`auth_factor: "wallet"` drives the linked-wallet login (`mosip:idp:acr:linked-wallet`, OpenID4VP).
+There is no wallet app in the loop: the harness plays it ([`internal/wallet`](../internal/wallet/),
+standard library only). When `/flow/execute` shows the wallet step, the driver hands the deep link to
+the wallet, which
+
+1. fetches eSignet's signed request object (`GET` or `POST /openid4vp/request`, as the link's
+   `request_uri_method` says) and checks its `typ`, `x5c` signature, `client_id` and expiry;
+2. issues itself an SD-JWT VC (`dc+sd-jwt`) from a **self-signed issuer**, holding the claims the
+   request's DCQL query asks for — by default `uin` = `esignet.identity.individual_id`;
+3. presents it, disclosing only the requested claims, with a key-binding JWT over the request's
+   `nonce` and `client_id`;
+4. encrypts the response (`direct_post.jwt`: ECDH-ES + AES-GCM) and posts it to `/openid4vp/response`;
+5. plays the `/user-code` page: posts the `response_code` from the redirect to
+   `/openid4vp/response-code`, with the login browser's binding (same device) or without it
+   (other device, which issues a user code the driver then types in).
+
+The driver keeps polling the wallet step until the flow moves on (consent, or `COMPLETE`).
+
+```jsonc
+{ "name": "wallet positive: other-device login is confirmed with the user code",
+  "auth_factor": "wallet",
+  "acr": ["mosip:idp:acr:linked-wallet"],
+  "wallet": { "device": "other" },
+  "scopes": ["openid"], "expect_present": ["sub"] }
+```
+
+| `wallet` field | Meaning |
+|---|---|
+| `device` | `same` (default): the user comes back to the login browser, whose binding completes the login. `other`: the login browser is asked for the user code |
+| `decline` | The wallet refuses (`error=access_denied`) |
+| `user_code` | Typed instead of the issued code (`device: "other"` only) — a wrong-code case |
+| `claims` | Holder claims added to, or overriding, the default `{"uin": <individual id>}` |
+| `faults` | One protocol rule the wallet breaks: `wrong_nonce`, `wrong_audience`, `no_key_binding`, `stale_key_binding_seconds`, `bad_issuer_signature`, `bad_key_binding_signature`, `wrong_vct`, `extra_disclosures`, `omit_claims`, `wrong_credential_id`, `wrong_state`, `unencrypted` |
+| `expect_verifier_error` | The code `/openid4vp/response` must reject the presentation with (e.g. `EUDI-1003`); without it the presentation must be accepted |
+
+The wallet's checks land in the report's Validation tab as assertions (request object signature,
+presentation accepted or rejected with the expected code), and its HTTP calls sit in the trace
+between the flow calls around them.
+
+**Why each scenario names its own `acr`.** eSignet refuses to register a client with an ACR it has
+no mapping for. Adding `linked-wallet` to the file's `acr` would put it on the shared client, and a
+deployment without wallet support would then block every scenario in the file. With its own `acr`,
+a wallet scenario gets a client registered with `linked-wallet` only — and, that being the only ACR
+requested, eSignet opens straight on the wallet step.
+
+**Error codes are asserted here, unlike elsewhere.** The negatives use `expect_error_contains` with
+eSignet's codes — `FET-1079` (presentation or holder rejected), `FET-1121` (wrong user code) — and
+`expect_verifier_error` with `EUDI-1003`. These are the documented contract of the wallet endpoints
+(`docs/esignet-openapi.yaml`), and the only way to tell a rejected presentation from a rejected holder:
+*"a valid credential for an unknown individual"* is accepted by `/openid4vp/response` and then
+refused by the authn provider, which also ends in `FET-1079`.
+
+**What the target needs.**
+
+- A verifier configuration that accepts a self-issued credential: trusted-issuer checks off, or the
+  harness issuer's certificate among the trust anchors. The DCQL query decides which claims the
+  wallet presents; the subject claim (`uin` today) must hold an individual the ID system knows.
+- An authn provider that accepts wallet credentials — the `mock` provider with mock-identity-system
+  (`kyc-auth` `tokens`). So wallet scenarios ship in the `mock` file only.
+- `esignet.identity.individual_id` seeded in that mock-identity-system. The repo's compose stacks
+  (`docker-compose/init.sql`, `init-ci.sql`) seed `1774231323`; `config.mock.json` ships
+  `1774231388`, the shared deployment's identity, so for a local stack set
+  `"esignet": {"identity": {"individual_id": "1774231323"}}` in `config.local.json`.
+

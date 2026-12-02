@@ -75,4 +75,4 @@ require (
 	modernc.org/sqlite v1.53.0 // indirect
 )
 
-replace github.com/thunder-id/thunderid => github.com/anushasunkada/thunder/backend v0.0.0-20261129183622-f5f57ae526fd
+replace github.com/thunder-id/thunderid => github.com/anushasunkada/thunder/backend v0.0.0-20261202040131-69bb7aed3171

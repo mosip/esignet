@@ -85,6 +85,8 @@ func AuthFactorTokens(factor string) []string {
 		return []string{"bio", "biometric"}
 	case "kbi", "knowledge":
 		return []string{"kbi", "knowledge"}
+	case "wallet", "linked-wallet", "linked_wallet":
+		return []string{"wallet"}
 	default:
 		return []string{strings.ToLower(strings.TrimSpace(factor))}
 	}
