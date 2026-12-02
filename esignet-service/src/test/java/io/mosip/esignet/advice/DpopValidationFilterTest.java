@@ -62,8 +62,8 @@ public class DpopValidationFilterTest {
         accessToken = generateAccessTokenForUserinfo(true);
 
         when(cacheUtilService.checkAndMarkJti(anyString())).thenReturn(false);
+        ReflectionTestUtils.setField(filter, "supportedDpopSigningAlgorithms", Arrays.asList("RS256", "PS256", "ES256"));
         ReflectionTestUtils.setField(filter, "discoveryMap", Map.ofEntries(
-                Map.entry("dpop_signing_alg_values_supported", Arrays.asList("ES256", "RS256")),
                 Map.entry("pushed_authorization_request_endpoint", "http://localhost/oauth/par"),
                 Map.entry("token_endpoint", "http://localhost/oauth/token"),
                 Map.entry("userinfo_endpoint", "http://localhost/oidc/userinfo")
@@ -297,6 +297,52 @@ public class DpopValidationFilterTest {
     public void testDpopHeader_withPushedAuthorizationRequestPath_thenPass() throws Exception {
         String dpopJwt = createDpopJwtWithAllClaims("POST", "http://localhost/oauth/par", null, false);
         request.setRequestURI("/oauth/par");
+        request.addHeader("DPoP", dpopJwt);
+        request.setMethod("POST");
+        filter.doFilterInternal(request, response, filterChain);
+
+        verify(filterChain).doFilter(request, response);
+        assertEquals(200, response.getStatus());
+    }
+
+    @Test
+    public void testDpopHeader_withTokenPathAndEs256Proof_thenPass() throws Exception {
+        String dpopJwt = createDpopJwtWithAllClaims("POST", "http://localhost/oauth/token", null, false);
+        request.setRequestURI("/oauth/token");
+        request.addHeader("DPoP", dpopJwt);
+        request.setMethod("POST");
+        filter.doFilterInternal(request, response, filterChain);
+
+        verify(filterChain).doFilter(request, response);
+        assertEquals(200, response.getStatus());
+    }
+
+    @Test
+    public void testDpopHeader_withTokenPathAndAlgorithmNotSupported_thenFail() throws Exception {
+        ReflectionTestUtils.setField(filter, "supportedDpopSigningAlgorithms", Arrays.asList("RS256", "PS256"));
+        String dpopJwt = createDpopJwtWithAllClaims("POST", "http://localhost/oauth/token", null, false);
+        request.setRequestURI("/oauth/token");
+        request.addHeader("DPoP", dpopJwt);
+        request.setMethod("POST");
+        filter.doFilterInternal(request, response, filterChain);
+
+        verify(filterChain, never()).doFilter(any(), any());
+        assertEquals(400, response.getStatus());
+        assertTrue(response.getContentAsString().contains("invalid_dpop_proof"));
+    }
+
+    @Test
+    public void testDpopHeader_algorithmCheckDoesNotDependOnOpenIdDiscoveryList_thenPass() throws Exception {
+        // The OpenID discovery map lists only RS256 and PS256, but ES256 is in the
+        // shared DPoP list that both metadata documents advertise.
+        ReflectionTestUtils.setField(filter, "discoveryMap", Map.ofEntries(
+                Map.entry("dpop_signing_alg_values_supported", Arrays.asList("RS256", "PS256")),
+                Map.entry("pushed_authorization_request_endpoint", "http://localhost/oauth/par"),
+                Map.entry("token_endpoint", "http://localhost/oauth/token"),
+                Map.entry("userinfo_endpoint", "http://localhost/oidc/userinfo")
+        ));
+        String dpopJwt = createDpopJwtWithAllClaims("POST", "http://localhost/oauth/token", null, false);
+        request.setRequestURI("/oauth/token");
         request.addHeader("DPoP", dpopJwt);
         request.setMethod("POST");
         filter.doFilterInternal(request, response, filterChain);
