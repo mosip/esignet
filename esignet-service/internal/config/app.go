@@ -416,7 +416,10 @@ func applyDefaults(cfg *AppConfig) {
 	cfg.Flow.MaxVersionHistory = 1
 	cfg.Flow.AutoInferRegistration = false
 	cfg.Flow.Store = cacheType
-	cfg.Flow.Executors = []string{"CredentialsAuthExecutor", "AuthAssertExecutor", "ConsentExecutor", "AuthorizationExecutor"}
+	cfg.Flow.Executors = []string{
+		"CredentialsAuthExecutor", "AuthAssertExecutor", "ConsentExecutor", "AuthorizationExecutor",
+		"OpenID4VPVerifyExecutor", // linked-wallet login (openid4vp_verify node in flow-esignet.yaml)
+	}
 	cfg.Flow.Interceptors = []string{}
 
 	cfg.OAuth.RefreshToken.RenewOnGrant = false
@@ -434,6 +437,7 @@ func applyDefaults(cfg *AppConfig) {
 		"mosip:idp:acr:biometrics":     {},
 		"mosip:idp:acr:knowledge":      {},
 		"mosip:idp:acr:password":       {},
+		"mosip:idp:acr:linked-wallet":  {},
 	}
 	cfg.OAuth.AuthClass.Amrs = []string{}
 	cfg.OAuth.AllowWildcardRedirectURI = true

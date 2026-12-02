@@ -38,6 +38,9 @@ const (
 	credentialPassword = "password"
 	credentialPin      = "pin"
 	credentialBio      = "biometric"
+	// credentialOpenID4VP carries the verified wallet presentation from the engine's
+	// OpenID4VPVerifyExecutor (linked-wallet login).
+	credentialOpenID4VP = "openid4vp"
 
 	// identifierKeyIndividualID is the identifiers-map key that carries the individual ID.
 	identifierKeyIndividualID = "username"
@@ -77,6 +80,10 @@ func NewMockAuthnProvider(cfg *config.AppConfig, clientSvc *clientmgmt.Service, 
 
 func (p *mockAuthnProvider) Authenticate(ctx context.Context, identifiers, credentials map[string]interface{},
 	metadata *providers.AuthnMetadata) (*providers.AuthnResult, *common.ServiceError) {
+	// Some engine executors pass no metadata; treat it as empty so the request fails cleanly.
+	if metadata == nil {
+		metadata = &providers.AuthnMetadata{}
+	}
 
 	clientDtl, err := p.getApplicationAndClientID(ctx, metadata.RuntimeMetadata)
 	if err != nil {
@@ -342,11 +349,43 @@ func setChallenge(req *KycAuthRequestDto, identifiers, credentials map[string]an
 		req.Biometrics = bio
 		return true
 	}
+	// Checked before KBI: kbiChallenge treats every remaining credential as a KBI answer.
+	if vp, ok := credentials[credentialOpenID4VP]; ok {
+		token, ok := openID4VPToken(vp)
+		if !ok {
+			return false
+		}
+		req.Tokens = []string{token}
+		return true
+	}
 	if kbi, ok := kbiChallenge(credentials); ok {
 		req.Kbi = kbi
 		return true
 	}
 	return false
+}
+
+// openID4VPCredential is the part of the engine's OpenID4VP credential this provider needs. The
+// engine's own type lives in an internal package, so it is read through a JSON round-trip: its
+// fields carry no json tags and marshal under their Go names, which these fields match.
+type openID4VPCredential struct {
+	Subject     string
+	ValidatedVP string
+}
+
+// openID4VPToken returns the verified presentation (vp_token) to send to mock-identity-system as
+// the kyc-auth "tokens" factor. The holder is identified separately: the engine passes the
+// credential's subject claim as the individual ID.
+func openID4VPToken(v any) (string, bool) {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return "", false
+	}
+	var cred openID4VPCredential
+	if err := json.Unmarshal(raw, &cred); err != nil || cred.ValidatedVP == "" {
+		return "", false
+	}
+	return cred.ValidatedVP, true
 }
 
 // kbiChallenge base64url-encodes the entire credentials map as the KBI challenge
