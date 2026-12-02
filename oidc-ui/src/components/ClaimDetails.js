@@ -7,7 +7,7 @@ import ModalPopup from '../common/ModalPopup';
 import redirectOnError from '../helpers/redirectOnError';
 import { configurationKeys } from '../constants/clientConstants';
 import LoadingIndicator from '../common/LoadingIndicator';
-import { decodeHash } from '../helpers/utils';
+import { buildRedirectUrl, decodeHash } from '../helpers/utils';
 import { IMAGES } from '../constants/publicAssets';
 
 const ClaimDetails = ({
@@ -169,7 +169,7 @@ const ClaimDetails = ({
             });
 
             window.location.replace(
-              `${authCodeResponse.redirectUri}?${params.toString()}`
+              buildRedirectUrl(authCodeResponse.redirectUri, params)
             );
           }
         }

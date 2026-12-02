@@ -1,5 +1,5 @@
 import openIDConnectService from '../services/openIDConnectService';
-import { decodeHash } from './utils';
+import { buildRedirectUrl, decodeHash } from './utils';
 
 function redirectOnError(errorCode, errorDescription) {
   // Parsing the current URL into a URL object
@@ -46,7 +46,7 @@ function redirectOnError(errorCode, errorDescription) {
   window.onbeforeunload = null;
 
   // Redirecting the browser to the new URL with the constructed query parameters
-  window.location.replace(`${redirect_uri}?${params.toString()}`);
+  window.location.replace(buildRedirectUrl(redirect_uri, params));
 }
 
 export default redirectOnError;

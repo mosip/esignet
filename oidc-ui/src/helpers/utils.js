@@ -87,7 +87,34 @@ const getPollingConfig = () => {
   return { url, interval, timeout, enabled };
 };
 
+/**
+ * Adds authorization response parameters to a client's redirect URI.
+ *
+ * The registered redirect URI may already carry a query component, which
+ * must be kept (RFC 6749 section 3.1.2). Joining with a plain "?" would put
+ * a second "?" in the URL and merge `state` and `code` into the client's
+ * last query value.
+ *
+ * @param {string} redirectUri - The client's redirect URI.
+ * @param {URLSearchParams|Object} params - The parameters to add.
+ * @returns {string} The redirect URI with the parameters added.
+ */
+const buildRedirectUrl = (redirectUri, params) => {
+  const searchParams = new URLSearchParams(params);
+  let url;
+  try {
+    url = new URL(redirectUri);
+  } catch (e) {
+    // Not an absolute URL: append without dropping an existing query.
+    const separator = String(redirectUri).includes('?') ? '&' : '?';
+    return `${redirectUri}${separator}${searchParams.toString()}`;
+  }
+  searchParams.forEach((value, key) => url.searchParams.set(key, value));
+  return url.toString();
+};
+
 export {
+  buildRedirectUrl,
   encodeString,
   decodeHash,
   checkConfigProperty,
