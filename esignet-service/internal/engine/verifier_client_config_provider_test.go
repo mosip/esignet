@@ -8,152 +8,270 @@ package engine
 
 import (
 	"context"
+	"crypto/x509"
+	"database/sql"
+	"encoding/json"
 	"errors"
-	"os"
+	"fmt"
+	"strings"
 	"testing"
+	"time"
 
-	"github.com/stretchr/testify/require"
+	"github.com/stretchr/testify/suite"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	"github.com/mosip/esignet/internal/config"
+	"github.com/mosip/esignet/internal/engine/runtimestores/inmemory"
+	"github.com/mosip/esignet/internal/engine/shared"
+	vcdb "github.com/mosip/esignet/internal/verifierclient/db"
 )
 
-// fakeVerifierKeyProvider implements only GetPublicKeys; any other RuntimeCryptoProvider method panics
-// through the nil embedded interface, which flags an unexpected call.
-type fakeVerifierKeyProvider struct {
-	providers.RuntimeCryptoProvider
-	keys      []providers.PublicKeyInfo
-	err       error
-	calls     int
-	gotFilter providers.PublicKeyFilter
+// fakeVerifierClientConfigQuerier returns a fixed row/error and counts calls.
+type fakeVerifierClientConfigQuerier struct {
+	row   vcdb.VerifierClientConfig
+	err   error
+	calls int
 }
 
-func (f *fakeVerifierKeyProvider) GetPublicKeys(_ context.Context, filter providers.PublicKeyFilter) ([]providers.PublicKeyInfo, error) {
+func (f *fakeVerifierClientConfigQuerier) GetActiveVerifierClientConfig(_ context.Context, id string) (
+	vcdb.VerifierClientConfig, error) {
 	f.calls++
-	f.gotFilter = filter
-	return f.keys, f.err
+	if f.err != nil {
+		return vcdb.VerifierClientConfig{}, f.err
+	}
+	if id != f.row.ID {
+		return vcdb.VerifierClientConfig{}, sql.ErrNoRows
+	}
+	return f.row, nil
 }
 
-func TestSetDefaultOpenID4VPVerifierID(t *testing.T) {
-	const signingKeyID = "OIDC_SERVICE"
+// fakeTrustAnchorResolver resolves known thumbprints to certificates keyed by a fixed SKI.
+type fakeTrustAnchorResolver struct {
+	byThumbprint map[string]string // thumbprint -> SKI
+	calls        int
+}
 
-	// Expected values are fixed vectors: base64url(SHA-256(input)) without padding, computed
-	// independently with openssl, so the test does not just restate the implementation.
-	const (
-		leafDERHashID   = "x509_hash:Hpp7iivNPhy6k9sHtBIXQYRl7pPp1ZowMWBHBi68YC8" // "leaf-cert-der"
-		chainLeafHashID = "x509_hash:PzXbTYQTmneVVSonWOxb2OjbR6EOnR6Py_87afoWv4s" // "chain-leaf-der"
-	)
-
-	tests := []struct {
-		name      string
-		preset    string // value of the env var before the call; "" means unset
-		provider  *fakeVerifierKeyProvider
-		wantEnv   string
-		wantErr   bool
-		wantCalls int
-	}{
-		{
-			name:      "explicit env value wins and the key is not looked up",
-			preset:    "x509_hash:explicit",
-			provider:  &fakeVerifierKeyProvider{keys: []providers.PublicKeyInfo{{CertificateDER: []byte("leaf-cert-der")}}},
-			wantEnv:   "x509_hash:explicit",
-			wantCalls: 0,
-		},
-		{
-			name:      "derived from the leaf certificate DER",
-			provider:  &fakeVerifierKeyProvider{keys: []providers.PublicKeyInfo{{CertificateDER: []byte("leaf-cert-der")}}},
-			wantEnv:   leafDERHashID,
-			wantCalls: 1,
-		},
-		{
-			name: "first entry of the chain is hashed, as the engine does with x5c[0]",
-			provider: &fakeVerifierKeyProvider{keys: []providers.PublicKeyInfo{{
-				CertificateDER:      []byte("leaf-cert-der"),
-				CertificateChainDER: [][]byte{[]byte("chain-leaf-der"), []byte("intermediate-der")},
-			}}},
-			wantEnv:   chainLeafHashID,
-			wantCalls: 1,
-		},
-		{
-			name: "only the first key is used",
-			provider: &fakeVerifierKeyProvider{keys: []providers.PublicKeyInfo{
-				{CertificateDER: []byte("leaf-cert-der")},
-				{CertificateDER: []byte("chain-leaf-der")},
-			}},
-			wantEnv:   leafDERHashID,
-			wantCalls: 1,
-		},
-		{
-			name:      "key lookup error",
-			provider:  &fakeVerifierKeyProvider{err: errors.New("keystore down")},
-			wantErr:   true,
-			wantCalls: 1,
-		},
-		{
-			name:      "no keys",
-			provider:  &fakeVerifierKeyProvider{},
-			wantErr:   true,
-			wantCalls: 1,
-		},
-		{
-			name:      "key is not certificate-backed",
-			provider:  &fakeVerifierKeyProvider{keys: []providers.PublicKeyInfo{{KeyID: "k1"}}},
-			wantErr:   true,
-			wantCalls: 1,
-		},
+func (f *fakeTrustAnchorResolver) Resolve(_ context.Context, thumbprints []string) (
+	map[string]*x509.Certificate, error) {
+	f.calls++
+	out := map[string]*x509.Certificate{}
+	for _, tp := range thumbprints {
+		ski, ok := f.byThumbprint[tp]
+		if !ok {
+			return nil, fmt.Errorf("read trust anchor %s: file does not exist", tp)
+		}
+		out[ski] = &x509.Certificate{Raw: []byte(ski)}
 	}
+	return out, nil
+}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// t.Setenv restores the original value when the test ends.
-			t.Setenv(openID4VPVerifierIDEnv, tt.preset)
-			if tt.preset == "" {
-				require.NoError(t, os.Unsetenv(openID4VPVerifierIDEnv))
-			}
+const (
+	testCATP1  = "1111111111111111111111111111111111111111111111111111111111111111"
+	testCATP2  = "2222222222222222222222222222222222222222222222222222222222222222"
+	testCASKI1 = "TXuS-3aRebw1j25Pkfxj1jw6cjQ"
+	testCASKI2 = "AQID"
+)
 
-			err := setDefaultOpenID4VPVerifierID(context.Background(), tt.provider, signingKeyID)
+func vcNullStr(s string) sql.NullString { return sql.NullString{String: s, Valid: true} }
 
-			require.Equal(t, tt.wantCalls, tt.provider.calls)
-			if tt.wantCalls > 0 {
-				require.Equal(t, signingKeyID, tt.provider.gotFilter.KeyID)
-			}
-			if tt.wantErr {
-				require.Error(t, err)
-				_, set := os.LookupEnv(openID4VPVerifierIDEnv)
-				require.False(t, set, "env var must stay unset on error")
-				return
-			}
-			require.NoError(t, err)
-			require.Equal(t, tt.wantEnv, os.Getenv(openID4VPVerifierIDEnv))
+type VerifierClientConfigProviderTestSuite struct {
+	suite.Suite
+	ctx     context.Context
+	cfg     *config.AppConfig
+	q       *fakeVerifierClientConfigQuerier
+	anchors *fakeTrustAnchorResolver
+	p       *verifierClientConfigProvider
+}
+
+func TestVerifierClientConfigProviderTestSuite(t *testing.T) {
+	suite.Run(t, new(VerifierClientConfigProviderTestSuite))
+}
+
+func (ts *VerifierClientConfigProviderTestSuite) SetupTest() {
+	ts.ctx = context.Background()
+	ts.cfg = &config.AppConfig{VPConfig: config.VerifiedPresentationConfig{VerifierClientConfigCacheTTLSecs: 3600}}
+	ts.q = &fakeVerifierClientConfigQuerier{row: vcdb.VerifierClientConfig{
+		ID:                "esignet-linked-wallet",
+		WalletName:        `{"eng":"Inji Wallet"}`,
+		WalletURI:         vcNullStr("openid4vp://authorize"),
+		ClientIDScheme:    vcNullStr("x509_san_dns"),
+		ResponseMode:      vcNullStr("direct_post.jwt"),
+		CredentialFormat:  "dc+sd-jwt",
+		CredentialType:    "https://mosip.io/vct/NationalIDCredential",
+		IndividualIDClaim: "uin",
+		TrustedIssuers:    `["` + testCATP1 + `"]`,
+		ClaimMappings:     vcNullStr(`{"uin":"individual_id"}`),
+		IsActive:          true,
+		CrDtimes:          time.Now(),
+	}}
+	ts.anchors = &fakeTrustAnchorResolver{byThumbprint: map[string]string{testCATP1: testCASKI1, testCATP2: testCASKI2}}
+	ts.p = newVerifierClientConfigProvider(ts.q, ts.anchors, inmemory.Initialize("test"), ts.cfg)
+}
+
+func (ts *VerifierClientConfigProviderTestSuite) get() *providers.VCVerifierClientConfig {
+	cfg, svcErr := ts.p.GetVCVerifierClientConfigByID(ts.ctx, "esignet-linked-wallet")
+	ts.Require().Nil(svcErr)
+	return cfg
+}
+
+func (ts *VerifierClientConfigProviderTestSuite) TestReturnsFullConfig() {
+	cfg := ts.get()
+
+	ts.Assert().Equal("esignet-linked-wallet", cfg.VerifierID)
+	ts.Assert().False(cfg.ClaimsOptional)
+	ts.Assert().Equal(providers.ClientIDSchemeX509SanDNS, cfg.ClientIDScheme)
+	ts.Assert().Empty(cfg.ClientID)
+	ts.Assert().Equal("uin", cfg.SubjectClaim)
+	ts.Assert().Equal(map[string]string{"uin": "individual_id"}, cfg.ClaimMappings)
+	ts.Assert().Equal("openid4vp://authorize", cfg.WalletURI)
+	ts.Assert().Equal(providers.ResponseModeDirectPostJWT, cfg.ResponseMode)
+	ts.Require().NotNil(cfg.EnforceTrustedIssuer)
+	ts.Assert().True(*cfg.EnforceTrustedIssuer, "trusted issuer enforcement defaults to on")
+	ts.Assert().Nil(cfg.EnforceKeyBinding, "no row override keeps the engine default")
+	ts.Require().Len(cfg.TrustedAuthorities, 1)
+	ts.Assert().Contains(cfg.TrustedAuthorities, testCASKI1)
+}
+
+// TestDCQLMatchesTemplate pins the exact DCQL JSON sent to the wallet.
+func (ts *VerifierClientConfigProviderTestSuite) TestDCQLMatchesTemplate() {
+	got, err := json.Marshal(ts.get().DCQL)
+	ts.Require().NoError(err)
+	ts.Assert().JSONEq(`{"credentials":[{
+		"id":"esignet-linked-wallet",
+		"format":"dc+sd-jwt",
+		"meta":{"vct_values":["https://mosip.io/vct/NationalIDCredential"]},
+		"claims":[{"path":["uin"]}],
+		"trusted_authorities":[{"type":"aki","values":["`+testCASKI1+`"]}],
+		"require_cryptographic_holder_binding":true
+	}]}`, string(got))
+}
+
+func (ts *VerifierClientConfigProviderTestSuite) TestDCQLNestedClaimPathAndSortedAKIs() {
+	ts.q.row.IndividualIDClaim = "credentialSubject.UIN"
+	ts.q.row.TrustedIssuers = `["` + testCATP1 + `","` + testCATP2 + `"]`
+
+	cfg := ts.get()
+	cq := cfg.DCQL.Credentials[0]
+	ts.Assert().Equal([]interface{}{"credentialSubject", "UIN"}, cq.Claims[0].Path)
+	ts.Assert().Equal([]string{testCASKI2, testCASKI1}, cq.TrustedAuthorities[0].Values,
+		"aki values are sorted for a deterministic request object")
+	ts.Assert().Equal("credentialSubject.UIN", cfg.SubjectClaim)
+}
+
+func (ts *VerifierClientConfigProviderTestSuite) TestNullOptionalColumnsUseEngineDefaults() {
+	ts.q.row.WalletURI = sql.NullString{}
+	ts.q.row.ClientIDScheme = sql.NullString{}
+	ts.q.row.ResponseMode = sql.NullString{}
+	ts.q.row.ClaimMappings = sql.NullString{}
+	ts.q.row.AdditionalConfig = sql.NullString{}
+
+	cfg := ts.get()
+	ts.Assert().Empty(cfg.WalletURI)
+	ts.Assert().Empty(cfg.ClientIDScheme)
+	ts.Assert().Empty(cfg.ResponseMode)
+	ts.Assert().Nil(cfg.ClaimMappings)
+	ts.Assert().True(*cfg.EnforceTrustedIssuer)
+	ts.Assert().True(cfg.DCQL.Credentials[0].RequireCryptographicHolderBinding)
+}
+
+func (ts *VerifierClientConfigProviderTestSuite) TestAdditionalConfigOverrides() {
+	ts.q.row.AdditionalConfig = vcNullStr(`{"enforce_trusted_issuer":false,"enforce_key_binding":false,"future_key":1}`)
+
+	cfg := ts.get()
+	ts.Assert().False(*cfg.EnforceTrustedIssuer)
+	ts.Require().NotNil(cfg.EnforceKeyBinding)
+	ts.Assert().False(*cfg.EnforceKeyBinding)
+	ts.Assert().False(cfg.DCQL.Credentials[0].RequireCryptographicHolderBinding)
+	ts.Assert().Len(cfg.TrustedAuthorities, 1, "listed CAs are still resolved and sent as a hint")
+}
+
+// TestEnforcementOffWithoutCAs mirrors the dev/CI seed row: any issuer is accepted and the DCQL
+// carries no trusted_authorities; the trust anchor files are never read.
+func (ts *VerifierClientConfigProviderTestSuite) TestEnforcementOffWithoutCAs() {
+	ts.q.row.TrustedIssuers = `[]`
+	ts.q.row.AdditionalConfig = vcNullStr(`{"enforce_trusted_issuer":false}`)
+
+	cfg := ts.get()
+	ts.Assert().False(*cfg.EnforceTrustedIssuer)
+	ts.Assert().Empty(cfg.TrustedAuthorities)
+	ts.Assert().Empty(cfg.DCQL.Credentials[0].TrustedAuthorities)
+	ts.Assert().Equal(0, ts.anchors.calls)
+}
+
+func (ts *VerifierClientConfigProviderTestSuite) TestPreRegisteredScheme() {
+	ts.q.row.ClientIDScheme = vcNullStr("pre-registered")
+	ts.q.row.ClientID = vcNullStr("esignet-verifier")
+
+	cfg := ts.get()
+	ts.Assert().Equal(providers.ClientIDSchemePreRegistered, cfg.ClientIDScheme)
+	ts.Assert().Equal("esignet-verifier", cfg.ClientID)
+}
+
+func (ts *VerifierClientConfigProviderTestSuite) TestUnknownOrBlankIDIsClientError() {
+	for _, id := range []string{"no-such-wallet", "", "   "} {
+		_, svcErr := ts.p.GetVCVerifierClientConfigByID(ts.ctx, id)
+		ts.Require().NotNil(svcErr, "id %q", id)
+		ts.Assert().Equal(common.ClientErrorType, svcErr.Type)
+		ts.Assert().Equal(shared.VerifierClientConfigNotFoundError.Code, svcErr.Code)
+	}
+}
+
+func (ts *VerifierClientConfigProviderTestSuite) TestDatabaseFailureIsServerError() {
+	ts.q.err = errors.New("connection refused")
+	_, svcErr := ts.p.GetVCVerifierClientConfigByID(ts.ctx, "esignet-linked-wallet")
+	ts.Require().NotNil(svcErr)
+	ts.Assert().Equal(common.ServerErrorType, svcErr.Type)
+}
+
+func (ts *VerifierClientConfigProviderTestSuite) TestMisconfiguredRowsAreServerErrors() {
+	cases := map[string]func(r *vcdb.VerifierClientConfig){
+		"unsupported format":          func(r *vcdb.VerifierClientConfig) { r.CredentialFormat = "ldp_vc" },
+		"empty credential type":       func(r *vcdb.VerifierClientConfig) { r.CredentialType = " " },
+		"empty individual id claim":   func(r *vcdb.VerifierClientConfig) { r.IndividualIDClaim = "" },
+		"malformed claim path":        func(r *vcdb.VerifierClientConfig) { r.IndividualIDClaim = "a..b" },
+		"unknown client_id_scheme":    func(r *vcdb.VerifierClientConfig) { r.ClientIDScheme = vcNullStr("did") },
+		"pre-registered no client_id": func(r *vcdb.VerifierClientConfig) { r.ClientIDScheme = vcNullStr("pre-registered") },
+		"unknown response_mode":       func(r *vcdb.VerifierClientConfig) { r.ResponseMode = vcNullStr("fragment") },
+		"trusted_issuers not json":    func(r *vcdb.VerifierClientConfig) { r.TrustedIssuers = "abc" },
+		"no CA while enforcing":       func(r *vcdb.VerifierClientConfig) { r.TrustedIssuers = "[]" },
+		"trusted issuer file missing": func(r *vcdb.VerifierClientConfig) { r.TrustedIssuers = `["` + strings.Repeat("3", 64) + `"]` },
+		"claim_mappings not object":   func(r *vcdb.VerifierClientConfig) { r.ClaimMappings = vcNullStr(`["x"]`) },
+		"additional_config not json":  func(r *vcdb.VerifierClientConfig) { r.AdditionalConfig = vcNullStr(`{`) },
+	}
+	for name, mutate := range cases {
+		ts.Run(name, func() {
+			ts.SetupTest()
+			mutate(&ts.q.row)
+			_, svcErr := ts.p.GetVCVerifierClientConfigByID(ts.ctx, "esignet-linked-wallet")
+			ts.Require().NotNil(svcErr)
+			ts.Assert().Equal(common.ServerErrorType, svcErr.Type)
+			ts.Assert().Equal(shared.VerifierClientConfigInvalidError.Code, svcErr.Code)
 		})
 	}
 }
 
-// An env var that is set but empty is treated as unset, so it still gets derived.
-func TestSetDefaultOpenID4VPVerifierID_EmptyEnvIsDerived(t *testing.T) {
-	t.Setenv(openID4VPVerifierIDEnv, "")
-	p := &fakeVerifierKeyProvider{keys: []providers.PublicKeyInfo{{CertificateDER: []byte("leaf-cert-der")}}}
-
-	require.NoError(t, setDefaultOpenID4VPVerifierID(context.Background(), p, "OIDC_SERVICE"))
-	require.Equal(t, "x509_hash:Hpp7iivNPhy6k9sHtBIXQYRl7pPp1ZowMWBHBi68YC8", os.Getenv(openID4VPVerifierIDEnv))
+// TestRowIsCachedAcrossCalls mirrors Thunder calling the provider three times per login: only the
+// first call reaches the database.
+func (ts *VerifierClientConfigProviderTestSuite) TestRowIsCachedAcrossCalls() {
+	for range 3 {
+		ts.get()
+	}
+	ts.Assert().Equal(1, ts.q.calls)
 }
 
-// The constructor derives the verifier ID from the configured OpenID4VP signing key.
-func TestNewVerifierClientConfigProvider_DerivesVerifierID(t *testing.T) {
-	t.Setenv(openID4VPVerifierIDEnv, "")
-	p := &fakeVerifierKeyProvider{keys: []providers.PublicKeyInfo{{CertificateDER: []byte("leaf-cert-der")}}}
-
-	require.NotNil(t, NewVerifierClientConfigProvider(&config.AppConfig{}, p))
-	require.Equal(t, config.OIDCServiceAppID, p.gotFilter.KeyID)
-	require.Equal(t, "x509_hash:Hpp7iivNPhy6k9sHtBIXQYRl7pPp1ZowMWBHBi68YC8", os.Getenv(openID4VPVerifierIDEnv))
+func (ts *VerifierClientConfigProviderTestSuite) TestNotFoundIsNotCached() {
+	for range 2 {
+		_, _ = ts.p.GetVCVerifierClientConfigByID(ts.ctx, "no-such-wallet")
+	}
+	ts.Assert().Equal(2, ts.q.calls)
 }
 
-// A derivation failure is logged, not fatal: the provider is still returned.
-func TestNewVerifierClientConfigProvider_DerivationFailureStillReturnsProvider(t *testing.T) {
-	t.Setenv(openID4VPVerifierIDEnv, "")
-	p := &fakeVerifierKeyProvider{err: errors.New("keystore down")}
-
-	require.NotNil(t, NewVerifierClientConfigProvider(&config.AppConfig{}, p))
-	require.Equal(t, 1, p.calls)
-	require.Empty(t, os.Getenv(openID4VPVerifierIDEnv))
+func (ts *VerifierClientConfigProviderTestSuite) TestWorksWithoutCache() {
+	p := newVerifierClientConfigProvider(ts.q, ts.anchors, nil, ts.cfg)
+	for range 2 {
+		_, svcErr := p.GetVCVerifierClientConfigByID(ts.ctx, "esignet-linked-wallet")
+		ts.Require().Nil(svcErr)
+	}
+	ts.Assert().Equal(2, ts.q.calls)
 }

@@ -1,0 +1,16 @@
+-- Keep in sync with db_scripts/postgresql/mosip_esignet/dml/esignet-verifier_client_config.sql
+--
+-- TEMPLATE verifier client config for linked-wallet (OpenID4VP) login. Not inserted by default: a
+-- deployment adds its own row once its credential issuer's CA is known. The id must match the flow
+-- node's presentation_definition_id (esignet-linked-wallet in data/flows/flow-esignet.yaml).
+--
+-- trusted_issuers lists the lowercase hex SHA-256 thumbprints of the issuer CA certificates; each CA
+-- must exist as <thumbprint>.pem in MOSIP_ESIGNET_VC_TRUST_ANCHOR_DIR:
+--   openssl x509 -in issuer-ca.pem -outform DER | sha256sum
+--
+-- INSERT INTO verifier_client_config (id, wallet_name, wallet_uri, client_id_scheme, client_id, response_mode,
+-- 	credential_format, credential_type, individual_id_claim, trusted_issuers, claim_mappings,
+-- 	additional_config, is_active, cr_dtimes) VALUES
+-- ('esignet-linked-wallet', '{"@none":"Inji Wallet","eng":"Inji Wallet"}', 'openid4vp://', 'pre-registered',
+-- 	'esignet-verifier', 'direct_post.jwt', 'dc+sd-jwt', '<issuer vct>', 'uin',
+-- 	'["<sha256 thumbprint of the issuer CA>"]', NULL, NULL, TRUE, NOW());

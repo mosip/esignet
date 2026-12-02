@@ -221,3 +221,35 @@ var InternalServerError = &common.ServiceError{
 		DefaultValue: "An unexpected error occurred while processing the request",
 	},
 }
+
+// VerifierClientConfigNotFoundError is returned when no active verifier_client_config row matches
+// the requested verifier ID. Thunder's VCVerifierClientConfigProvider contract requires an unknown
+// verifier to be a client error; an inactive row is reported the same way.
+var VerifierClientConfigNotFoundError = &common.ServiceError{
+	Code: "verifier_client_config_not_found",
+	Type: common.ClientErrorType,
+	Error: common.I18nMessage{
+		Key:          "verifier_client_config_not_found",
+		DefaultValue: "Verifier client configuration not found",
+	},
+	ErrorDescription: common.I18nMessage{
+		Key:          "verifier_client_config_not_found_description",
+		DefaultValue: "No active verifier client configuration exists with the given ID",
+	},
+}
+
+// VerifierClientConfigInvalidError is returned when a verifier_client_config row exists but its
+// values or referenced trust anchor files are invalid, or the database is unavailable. The cause
+// is logged, never returned to the caller.
+var VerifierClientConfigInvalidError = &common.ServiceError{
+	Code: "verifier_client_config_invalid",
+	Type: common.ServerErrorType,
+	Error: common.I18nMessage{
+		Key:          "verifier_client_config_invalid",
+		DefaultValue: "Verifier client configuration error",
+	},
+	ErrorDescription: common.I18nMessage{
+		Key:          "verifier_client_config_invalid_description",
+		DefaultValue: "The verifier client configuration could not be loaded",
+	},
+}
