@@ -527,6 +527,38 @@ func (ts *ConsentProviderTestSuite) TestRecordConsent_EssentialAttributeDenied()
 	ts.Require().NoError(mock.ExpectationsWereMet(), "consent record must not be persisted when essential consent is denied")
 }
 
+func (ts *ConsentProviderTestSuite) TestRecordConsent_UnrecognisedPurposeName() {
+	for _, name := range []string{"app-1", "", "other:app-1", "Attributes:app-1", "attributes:", "permissions:",
+		"attributes:other-app", "permissions:other-app", "attributes:app-1x"} {
+		ts.Run("purpose="+name, func() {
+			p, mock := ts.newRecordingProvider(nil)
+			decisions := &providers.ConsentDecisions{
+				Purposes: []providers.PurposeDecision{
+					{PurposeName: "attributes:app-1", Approved: true,
+						Elements: []providers.ElementDecision{{Name: "name", Approved: true}}},
+					{PurposeName: name, Approved: true,
+						Elements: []providers.ElementDecision{{Name: "email", Approved: true}}},
+				},
+			}
+
+			consent, svcErr := p.RecordConsent(context.Background(), "ou-1", "app-1", "user-1",
+				decisions, "session-token", 3600, clientIDMeta("client-1"))
+			ts.Require().Nil(consent)
+			ts.Require().NotNil(svcErr)
+			ts.Require().Equal("consent_purpose_name_invalid", svcErr.Code)
+			ts.Require().Equal(common.ClientErrorType, svcErr.Type)
+			ts.Require().Equal("error.consentenforcerservice.consent_purpose_name_invalid", svcErr.Error.Key)
+			ts.Require().Equal("Invalid consent purpose name", svcErr.Error.DefaultValue)
+			ts.Require().Equal("error.consentenforcerservice.consent_purpose_name_invalid_description",
+				svcErr.ErrorDescription.Key)
+			ts.Require().Equal("The consent decisions purposeName is not recognised",
+				svcErr.ErrorDescription.DefaultValue)
+			// No transaction was scripted: any database write would have failed the mock.
+			ts.Require().NoError(mock.ExpectationsWereMet())
+		})
+	}
+}
+
 func (ts *ConsentProviderTestSuite) TestBuildPrompt_EmptyReturnsNil() {
 	p := ts.newConsentTestProvider(&consentStubQuerier{}, nil)
 	req := &requestedConsent{claimsRequest: map[string]any{}}
@@ -620,9 +652,17 @@ func (ts *ConsentProviderTestSuite) TestBuildRecord() {
 }
 
 func (ts *ConsentProviderTestSuite) TestNamespaceFromPurposeName() {
-	ts.Require().Equal(providers.NamespacePermission, namespaceFromPurposeName("permissions:app-1"))
-	ts.Require().Equal(providers.NamespaceAttribute, namespaceFromPurposeName("attributes:app-1"))
-	ts.Require().Equal(providers.Namespace(""), namespaceFromPurposeName("other:app-1"))
+	ns, ok := namespaceFromPurposeName("permissions:app-1", "app-1")
+	ts.Require().True(ok)
+	ts.Require().Equal(providers.NamespacePermission, ns)
+	ns, ok = namespaceFromPurposeName("attributes:app-1", "app-1")
+	ts.Require().True(ok)
+	ts.Require().Equal(providers.NamespaceAttribute, ns)
+	for _, name := range []string{"other:app-1", "attributes:", "permissions:", "attributes:other-app"} {
+		ns, ok = namespaceFromPurposeName(name, "app-1")
+		ts.Require().False(ok, name)
+		ts.Require().Equal(providers.Namespace(""), ns, name)
+	}
 }
 
 func (ts *ConsentProviderTestSuite) TestClientError() {
