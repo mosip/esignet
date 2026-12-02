@@ -56,7 +56,7 @@ type redisStore struct {
 	logger       *applog.Logger
 }
 
-func newRedisStore(deploymentID string, keyprefix string, redisClient *redis.Client) providers.RuntimeStoreProvider {
+func newRedisStore(deploymentID, keyprefix string, redisClient *redis.Client) providers.RuntimeStoreProvider {
 	return &redisStore{
 		keyPrefix:    keyprefix,
 		deploymentID: deploymentID,
