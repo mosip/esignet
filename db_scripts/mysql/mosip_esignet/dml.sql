@@ -6,4 +6,3 @@ SET time_zone = '+00:00';
 
 SOURCE dml/esignet-key_policy_def.sql
 SOURCE dml/esignet-server_profile.sql
-SOURCE dml/esignet-verifier_client_config.sql

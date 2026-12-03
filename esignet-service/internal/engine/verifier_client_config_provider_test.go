@@ -81,7 +81,7 @@ type VerifierClientConfigProviderTestSuite struct {
 	cfg     *config.AppConfig
 	q       *fakeVerifierClientConfigQuerier
 	anchors *fakeTrustAnchorResolver
-	p       *verifierClientConfigProvider
+	p       providers.VCVerifierClientConfigProvider
 }
 
 func TestVerifierClientConfigProviderTestSuite(t *testing.T) {
@@ -106,7 +106,7 @@ func (ts *VerifierClientConfigProviderTestSuite) SetupTest() {
 		CrDtimes:          time.Now(),
 	}}
 	ts.anchors = &fakeTrustAnchorResolver{byThumbprint: map[string]string{testCATP1: testCASKI1, testCATP2: testCASKI2}}
-	ts.p = newVerifierClientConfigProvider(ts.q, ts.anchors, inmemory.Initialize("test"), ts.cfg)
+	ts.p = NewVerifierClientConfigProviderWithQuerier(ts.q, ts.anchors, inmemory.Initialize("test"), ts.cfg)
 }
 
 func (ts *VerifierClientConfigProviderTestSuite) get() *providers.VCVerifierClientConfig {
@@ -268,7 +268,7 @@ func (ts *VerifierClientConfigProviderTestSuite) TestNotFoundIsNotCached() {
 }
 
 func (ts *VerifierClientConfigProviderTestSuite) TestWorksWithoutCache() {
-	p := newVerifierClientConfigProvider(ts.q, ts.anchors, nil, ts.cfg)
+	p := NewVerifierClientConfigProviderWithQuerier(ts.q, ts.anchors, nil, ts.cfg)
 	for range 2 {
 		_, svcErr := p.GetVCVerifierClientConfigByID(ts.ctx, "esignet-linked-wallet")
 		ts.Require().Nil(svcErr)
