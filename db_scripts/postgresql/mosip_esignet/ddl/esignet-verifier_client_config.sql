@@ -24,7 +24,7 @@ CREATE TABLE verifier_client_config(
 	client_id_scheme varchar(32),
 	client_id varchar(2048),
 	response_mode varchar(32),
-	credential_format varchar(32) NOT NULL DEFAULT 'dc+sd-jwt',
+	credential_format varchar(32) NOT NULL,
 	credential_type varchar(512) NOT NULL,
 	individual_id_claim varchar(256) NOT NULL,
 	trusted_issuers varchar(2048) NOT NULL,
@@ -49,7 +49,7 @@ CREATE TABLE verifier_client_config(
 -- COMMENT ON COLUMN verifier_client_config.client_id_scheme IS 'Client ID Scheme: How the verifier client_id is formed: pre-registered / x509_san_dns / x509_hash / redirect_uri. NULL means the engine default (x509_san_dns).';
 -- COMMENT ON COLUMN verifier_client_config.client_id IS 'Client ID: Verifier client_id registered with the wallet. Required for, and only used with, the pre-registered scheme.';
 -- COMMENT ON COLUMN verifier_client_config.response_mode IS 'Response Mode: How the wallet returns the presentation: direct_post / direct_post.jwt. NULL means direct_post.jwt (encrypted).';
--- COMMENT ON COLUMN verifier_client_config.credential_format IS 'Credential Format: Requested credential format. Only dc+sd-jwt is supported.';
+-- COMMENT ON COLUMN verifier_client_config.credential_format IS 'Credential Format: Requested credential format, required (no default). Only dc+sd-jwt is supported.';
 -- COMMENT ON COLUMN verifier_client_config.credential_type IS 'Credential Type: The SD-JWT VC vct value requested from the wallet (DCQL meta.vct_values).';
 -- COMMENT ON COLUMN verifier_client_config.individual_id_claim IS 'Individual ID Claim: Dotted path of the mandatory claim holding the individual ID, e.g. uin or credentialSubject.UIN. Requested in the DCQL and used as the authenticated subject.';
 -- COMMENT ON COLUMN verifier_client_config.trusted_issuers IS 'Trusted Issuers: JSON array of lowercase hex SHA-256 thumbprints of the issuer CA certificates. Each CA is a PEM file named <thumbprint>.pem in the configured trust anchor directory (MOSIP_ESIGNET_VC_TRUST_ANCHOR_DIR); the certificates are not stored in the database. At least one is required unless additional_config sets enforce_trusted_issuer to false.';

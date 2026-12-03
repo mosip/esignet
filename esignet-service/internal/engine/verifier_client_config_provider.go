@@ -51,11 +51,13 @@ type verifierClientConfigProvider struct {
 // nil (no row caching).
 func NewVerifierClientConfigProvider(conn *sqlx.DB, anchors verifierclient.TrustAnchorResolver,
 	cache providers.RuntimeStoreProvider, cfg *config.AppConfig) providers.VCVerifierClientConfigProvider {
-	return newVerifierClientConfigProvider(vcdb.New(conn, conn.DriverName()), anchors, cache, cfg)
+	return NewVerifierClientConfigProviderWithQuerier(vcdb.New(conn, conn.DriverName()), anchors, cache, cfg)
 }
 
-func newVerifierClientConfigProvider(q vcdb.Querier, anchors verifierclient.TrustAnchorResolver,
-	cache providers.RuntimeStoreProvider, cfg *config.AppConfig) *verifierClientConfigProvider {
+// NewVerifierClientConfigProviderWithQuerier is NewVerifierClientConfigProvider over an existing
+// vcdb.Querier instead of a database connection.
+func NewVerifierClientConfigProviderWithQuerier(q vcdb.Querier, anchors verifierclient.TrustAnchorResolver,
+	cache providers.RuntimeStoreProvider, cfg *config.AppConfig) providers.VCVerifierClientConfigProvider {
 	return &verifierClientConfigProvider{
 		q:            q,
 		anchors:      anchors,

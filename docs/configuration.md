@@ -415,8 +415,8 @@ the engine-level OpenID4VP settings come from `config.GetEngineOpenID4VPConfig`.
 
 **Wallets** are rows of the `verifier_client_config` table, one per wallet. The OpenID4VP flow
 node's `presentation_definition_id` (`esignet-linked-wallet` in `data/flows/flow-esignet.yaml`)
-names the row `id`. There is no management API yet: rows are provisioned with SQL. The DML scripts
-carry a commented-out template; the docker-compose databases (`init.sql`, `init-ci.sql`) seed a
+names the row `id`. There is no management API yet: rows are provisioned with SQL, and the
+`db_scripts` DML seeds none. The docker-compose databases (`init.sql`, `init-ci.sql`) seed a
 **dev/CI-only** `esignet-linked-wallet` row that accepts any issuer (see below).
 
 | Column | Meaning |
@@ -426,13 +426,24 @@ carry a commented-out template; the docker-compose databases (`init.sql`, `init-
 | `wallet_uri` | Wallet deep-link base; `NULL` → `openid4vp://` |
 | `client_id_scheme` / `client_id` | `pre-registered` (needs `client_id`) / `x509_san_dns` / `x509_hash` / `redirect_uri`; `NULL` → `x509_san_dns` |
 | `response_mode` | `direct_post` / `direct_post.jwt`; `NULL` → `direct_post.jwt` |
-| `credential_format` | Only `dc+sd-jwt` |
+| `credential_format` | Required, no default; only `dc+sd-jwt` |
 | `credential_type` | The SD-JWT VC `vct` requested |
 | `individual_id_claim` | Dotted path of the mandatory individual-ID claim (e.g. `uin`); requested in the DCQL and used as the login subject |
 | `trusted_issuers` | JSON array of issuer CA **thumbprints** (see below); at least one unless `enforce_trusted_issuer` is `false` |
 | `claim_mappings` | Optional JSON `{ "<claim path>": "<user claim>" }` |
 | `additional_config` | Optional JSON: `enforce_trusted_issuer` (default `true`), `enforce_key_binding` (default: engine setting, `true`) |
 | `is_active` | Inactive rows behave as unknown verifiers |
+
+Example row for a wallet whose credentials are issued under one CA:
+
+```sql
+INSERT INTO verifier_client_config (id, wallet_name, wallet_uri, client_id_scheme, client_id,
+  response_mode, credential_format, credential_type, individual_id_claim, trusted_issuers,
+  claim_mappings, additional_config, is_active, cr_dtimes) VALUES
+('esignet-linked-wallet', '{"@none":"Inji Wallet","eng":"Inji Wallet"}', 'openid4vp://',
+  'pre-registered', 'esignet-verifier', 'direct_post.jwt', 'dc+sd-jwt', '<issuer vct>', 'uin',
+  '["<sha256 thumbprint of the issuer CA>"]', NULL, NULL, TRUE, NOW());
+```
 
 **Trusted issuer CA certificates are files, not database rows.** Each CA is a PEM file in
 `MOSIP_ESIGNET_VC_TRUST_ANCHOR_DIR` named `<thumbprint>.pem`, where the thumbprint is the lowercase

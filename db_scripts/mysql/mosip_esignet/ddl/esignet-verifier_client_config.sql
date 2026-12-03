@@ -11,6 +11,9 @@
 -- documentation is kept in that file). MySQL-specific choices:
 --   * datetime(6): microsecond precision and no 2038 upper bound (TIMESTAMP has both limits).
 --   * boolean is an alias of tinyint(1); TRUE is 1.
+--   * All string columns stay varchar, as in PostgreSQL: with utf8mb4 their declared widths total
+--     48,912 bytes, within MySQL's 65,535-byte row limit, so none needs TEXT (unlike
+--     client_detail.enc_public_key_cert). Widening a column past that limit requires TEXT.
 --   * CHECK constraints are enforced from MySQL 8.0.16.
 --   * The primary key is always reported as PRIMARY by MySQL; the constraint name is ignored.
 -- -------------------------------------------------------------------------------------------------
@@ -22,7 +25,7 @@ CREATE TABLE verifier_client_config(
 	client_id_scheme varchar(32),
 	client_id varchar(2048),
 	response_mode varchar(32),
-	credential_format varchar(32) NOT NULL DEFAULT 'dc+sd-jwt',
+	credential_format varchar(32) NOT NULL,
 	credential_type varchar(512) NOT NULL,
 	individual_id_claim varchar(256) NOT NULL,
 	trusted_issuers varchar(2048) NOT NULL,

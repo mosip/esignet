@@ -7,5 +7,3 @@ TRUNCATE TABLE esignet.server_profile CASCADE;
 \ir dml/esignet-key_policy_def.sql
 
 \ir dml/esignet-server_profile.sql
-
-\ir dml/esignet-verifier_client_config.sql
