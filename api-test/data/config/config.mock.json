@@ -61,7 +61,7 @@
       "known_issues": [
         {
           "module": "fapi2-security-profile-final-par-ensure-reused-request-uri-prior-to-auth-completion-succeeds",
-          "reason": "According to the conformance test suite, the authorization server is expected to allow request_uri usage multiple times within the expiry period. However, allowing this could potentially open a race condition in the authorization flow. Hence, this issue is not being fixed and is marked as a known issue in the conformance configuration. In the worst case, the user should start again with a new PAR request."
+          "reason": "According to the conformance test suite, the authorization server is expected to allow request_uri usage multiple times while it is unexpired and before authorization completes; reuse after authorization completes is not intended. Allowing reuse beyond authorization completion could potentially open a race condition in the authorization flow. Hence, this issue is not being fixed and is marked as a known issue in the conformance configuration. If reuse fails before authorization completes, the user should start again with a new PAR request."
         }
       ]
     }
