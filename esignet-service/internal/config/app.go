@@ -39,6 +39,13 @@ const (
 	defaultDesignCacheTTLSecs    = 86400
 	defaultFlowCacheTTLSecs      = 86400
 
+	// defaultVerifierClientConfigCacheTTLSecs is how long a verifier_client_config row is cached
+	// in the runtime store; defaultVCTrustAnchorCacheTTLSecs is how long a trusted issuer CA file
+	// is cached in memory before it is re-read from defaultVCTrustAnchorDirName (under DataDir).
+	defaultVerifierClientConfigCacheTTLSecs = 3600
+	defaultVCTrustAnchorCacheTTLSecs        = 86400
+	defaultVCTrustAnchorDirName             = "vc-trust-anchors"
+
 	// defaultAuthTransactionIDLength is the fixed length MOSIP IDA/mock-identity-system
 	// require for a transaction id, used when neither deployment.yaml nor
 	// MOSIP_ESIGNET_AUTH_TRANSACTION_ID_LENGTH sets one.
@@ -255,6 +262,14 @@ type VerifiedPresentationConfig struct {
 	UserCodeTTLSeconds int `yaml:"user_code_ttl_seconds" json:"user_code_ttl_seconds"`
 	// UserCodeMaxAttempts is the number of wrong user code submissions after which the request fails.
 	UserCodeMaxAttempts int `yaml:"user_code_max_attempts" json:"user_code_max_attempts"`
+	// TrustAnchorDir holds the trusted issuer CA certificates referenced by
+	// verifier_client_config.trusted_issuers, one PEM file per CA named <sha256-thumbprint>.pem.
+	// They also become the engine's trust anchors at startup.
+	TrustAnchorDir string `yaml:"trust_anchor_dir" json:"trust_anchor_dir"`
+	// TrustAnchorCacheTTLSecs is how long a loaded CA file is cached before it is re-read.
+	TrustAnchorCacheTTLSecs int64 `yaml:"trust_anchor_cache_ttl_secs" json:"trust_anchor_cache_ttl_secs"`
+	// VerifierClientConfigCacheTTLSecs is how long a verifier_client_config row is cached.
+	VerifierClientConfigCacheTTLSecs int64 `yaml:"verifier_client_config_cache_ttl_secs" json:"verifier_client_config_cache_ttl_secs"` //nolint:lll
 }
 
 // LoadAppConfig loads the application configuration from the default data directory.
@@ -463,6 +478,14 @@ func applyDefaults(cfg *AppConfig) {
 
 	if cfg.FlowCacheTTLSecs <= 0 {
 		cfg.FlowCacheTTLSecs = defaultFlowCacheTTLSecs
+	}
+
+	cfg.VPConfig.TrustAnchorDir = envOrConfigOrDefault("MOSIP_ESIGNET_VC_TRUST_ANCHOR_DIR",
+		cfg.VPConfig.TrustAnchorDir, filepath.Join(cfg.DataDir, defaultVCTrustAnchorDirName))
+	cfg.VPConfig.TrustAnchorCacheTTLSecs = int64(envIntOrConfigOrDefault("MOSIP_ESIGNET_VC_TRUST_ANCHOR_CACHE_TTL_SECS",
+		int(cfg.VPConfig.TrustAnchorCacheTTLSecs), defaultVCTrustAnchorCacheTTLSecs))
+	if cfg.VPConfig.VerifierClientConfigCacheTTLSecs <= 0 {
+		cfg.VPConfig.VerifierClientConfigCacheTTLSecs = defaultVerifierClientConfigCacheTTLSecs
 	}
 
 	cfg.AuthTransactionIDLength = envIntOrConfigOrDefault(

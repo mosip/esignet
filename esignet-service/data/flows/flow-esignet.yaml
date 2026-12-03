@@ -982,7 +982,8 @@ nodes:
   # While the wallet has not answered it returns INCOMPLETE with no inputs, so onIncomplete is
   # required: without it the engine rejects the empty view with a server error.
   # presentation_definition_id is the verifier ID passed to the VCVerifierClientConfigProvider
-  # (internal/engine/verifier_client_config_provider.go); keep it in step with that config.
+  # (internal/engine/verifier_client_config_provider.go); it must be the id of an active
+  # verifier_client_config row.
   # Going BACK keeps the pending request in runtime data, so choosing the wallet again resumes it.
   - id: openid4vp_verify
     type: TASK_EXECUTION

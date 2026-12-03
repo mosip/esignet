@@ -159,6 +159,44 @@ CREATE TABLE esignet.ca_cert_store(
 	CONSTRAINT cert_thumbprint_unique UNIQUE (cert_thumbprint,partner_domain)
 );
 
+-- Keep in sync with db_scripts/postgresql/mosip_esignet/ddl/esignet-verifier_client_config.sql
+CREATE TABLE esignet.verifier_client_config(
+	id varchar(100) NOT NULL,
+	wallet_name varchar(1024) NOT NULL,
+	wallet_uri varchar(2048),
+	client_id_scheme varchar(32),
+	client_id varchar(2048),
+	response_mode varchar(32),
+	credential_format varchar(32) NOT NULL,
+	credential_type varchar(512) NOT NULL,
+	individual_id_claim varchar(256) NOT NULL,
+	trusted_issuers varchar(2048) NOT NULL,
+	claim_mappings varchar(2048),
+	additional_config varchar(2048),
+	is_active boolean NOT NULL DEFAULT TRUE,
+	cr_dtimes timestamp NOT NULL,
+	upd_dtimes timestamp,
+	CONSTRAINT pk_vrfclntcfg_id PRIMARY KEY (id),
+	CONSTRAINT chk_vrfclntcfg_client_id_scheme CHECK (client_id_scheme IS NULL
+		OR client_id_scheme IN ('pre-registered', 'x509_san_dns', 'x509_hash', 'redirect_uri')),
+	CONSTRAINT chk_vrfclntcfg_pre_registered_client_id CHECK (client_id_scheme IS NULL
+		OR client_id_scheme <> 'pre-registered' OR client_id IS NOT NULL),
+	CONSTRAINT chk_vrfclntcfg_response_mode CHECK (response_mode IS NULL
+		OR response_mode IN ('direct_post', 'direct_post.jwt'))
+);
+
+-- CI ONLY verifier client config for the linked-wallet flow node (presentation_definition_id
+-- esignet-linked-wallet), required by the api-test wallet e2e scenarios run in the PR gate.
+-- Trusted-issuer enforcement is OFF and no CA is listed, so a credential from ANY issuer is
+-- accepted: the api-test wallet simulator signs with a fresh self-signed issuer on every run. Never
+-- use these values in a real deployment; see docker-compose/README.md (Linked-wallet login).
+INSERT INTO esignet.verifier_client_config (id, wallet_name, wallet_uri, client_id_scheme, client_id, response_mode,
+	credential_format, credential_type, individual_id_claim, trusted_issuers, claim_mappings,
+	additional_config, is_active, cr_dtimes) VALUES
+('esignet-linked-wallet', '{"@none":"Inji Wallet","eng":"Inji Wallet"}', 'openid4vp://', 'pre-registered',
+	'esignet-verifier', 'direct_post.jwt', 'dc+sd-jwt', 'https://mosip.io/vct/NationalIDCredential', 'uin',
+	'[]', NULL, '{"enforce_trusted_issuer":false}', TRUE, now());
+
 INSERT INTO esignet.KEY_POLICY_DEF(APP_ID,KEY_VALIDITY_DURATION,PRE_EXPIRE_DAYS,ACCESS_ALLOWED,IS_ACTIVE,CR_BY,CR_DTIMES) VALUES('ROOT', 2920, 1125, 'NA', true, 'mosipadmin', now());
 INSERT INTO esignet.KEY_POLICY_DEF(APP_ID,KEY_VALIDITY_DURATION,PRE_EXPIRE_DAYS,ACCESS_ALLOWED,IS_ACTIVE,CR_BY,CR_DTIMES) VALUES('OIDC_SERVICE', 1095, 50, 'NA', true, 'mosipadmin', now());
 INSERT INTO esignet.KEY_POLICY_DEF(APP_ID,KEY_VALIDITY_DURATION,PRE_EXPIRE_DAYS,ACCESS_ALLOWED,IS_ACTIVE,CR_BY,CR_DTIMES) VALUES('OIDC_PARTNER', 1095, 50, 'NA', true, 'mosipadmin', now());
