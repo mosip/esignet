@@ -415,9 +415,11 @@ the engine-level OpenID4VP settings come from `config.GetEngineOpenID4VPConfig`.
 
 **Wallets** are rows of the `verifier_client_config` table, one per wallet. The OpenID4VP flow
 node's `presentation_definition_id` (`esignet-linked-wallet` in `data/flows/flow-esignet.yaml`)
-names the row `id`. There is no management API yet: rows are provisioned with SQL, and the
-`db_scripts` DML seeds none. The docker-compose databases (`init.sql`, `init-ci.sql`) seed a
-**dev/CI-only** `esignet-linked-wallet` row that accepts any issuer (see below).
+names the row `id`. There is no management API yet: rows are provisioned with SQL, and neither the
+`db_scripts` nor the local docker-compose database seed one; see the
+[local setup guide](../docker-compose/README.md#linked-wallet-openid4vp-login) for example rows. Only
+the CI database (`docker-compose/init-ci.sql`) seeds a **CI-only** `esignet-linked-wallet` row that
+accepts any issuer (see below), for the api-test wallet scenarios.
 
 | Column | Meaning |
 |---|---|
@@ -426,24 +428,13 @@ names the row `id`. There is no management API yet: rows are provisioned with SQ
 | `wallet_uri` | Wallet deep-link base; `NULL` → `openid4vp://` |
 | `client_id_scheme` / `client_id` | `pre-registered` (needs `client_id`) / `x509_san_dns` / `x509_hash` / `redirect_uri`; `NULL` → `x509_san_dns` |
 | `response_mode` | `direct_post` / `direct_post.jwt`; `NULL` → `direct_post.jwt` |
-| `credential_format` | Required, no default; only `dc+sd-jwt` |
+| `credential_format` | Required, no default. Format requested from the wallet, e.g. `dc+sd-jwt` or `ldp_vc`; not limited by a CHECK constraint, but the provider accepts only formats the engine can verify (currently `dc+sd-jwt`) |
 | `credential_type` | The SD-JWT VC `vct` requested |
 | `individual_id_claim` | Dotted path of the mandatory individual-ID claim (e.g. `uin`); requested in the DCQL and used as the login subject |
 | `trusted_issuers` | JSON array of issuer CA **thumbprints** (see below); at least one unless `enforce_trusted_issuer` is `false` |
 | `claim_mappings` | Optional JSON `{ "<claim path>": "<user claim>" }` |
 | `additional_config` | Optional JSON: `enforce_trusted_issuer` (default `true`), `enforce_key_binding` (default: engine setting, `true`) |
 | `is_active` | Inactive rows behave as unknown verifiers |
-
-Example row for a wallet whose credentials are issued under one CA:
-
-```sql
-INSERT INTO verifier_client_config (id, wallet_name, wallet_uri, client_id_scheme, client_id,
-  response_mode, credential_format, credential_type, individual_id_claim, trusted_issuers,
-  claim_mappings, additional_config, is_active, cr_dtimes) VALUES
-('esignet-linked-wallet', '{"@none":"Inji Wallet","eng":"Inji Wallet"}', 'openid4vp://',
-  'pre-registered', 'esignet-verifier', 'direct_post.jwt', 'dc+sd-jwt', '<issuer vct>', 'uin',
-  '["<sha256 thumbprint of the issuer CA>"]', NULL, NULL, TRUE, NOW());
-```
 
 **Trusted issuer CA certificates are files, not database rows.** Each CA is a PEM file in
 `MOSIP_ESIGNET_VC_TRUST_ANCHOR_DIR` named `<thumbprint>.pem`, where the thumbprint is the lowercase
@@ -464,9 +455,9 @@ logged. The DCQL query sent to the wallet carries each CA's base64url SubjectKey
 `trusted_authorities` `aki` value.
 
 With `"enforce_trusted_issuer": false` and an empty `trusted_issuers`, any issuer is accepted and
-the DCQL carries no `trusted_authorities`. Only the dev/CI seed row uses this, because the api-test
-wallet simulator signs with a fresh self-signed issuer on every run; never use it in a real
-deployment.
+the DCQL carries no `trusted_authorities`. Only the CI seed row and the local-testing example use
+this, because the api-test wallet simulator signs with a fresh self-signed issuer on every run;
+never use it in a real deployment.
 
 Operational notes:
 
