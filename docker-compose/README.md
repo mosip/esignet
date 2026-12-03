@@ -16,10 +16,11 @@ Step-by-step guide for running eSignet locally via Docker Compose.
 5. [Option B — Developer Mode (run from source)](#option-b--developer-mode-run-from-source)
 6. [Running eSignet on MySQL](#running-esignet-on-mysql)
 7. [Running the OIDC Happy Flow](#running-the-oidc-happy-flow)
-8. [Mock Relying Party (External)](#mock-relying-party-external)
-9. [Troubleshooting](#troubleshooting)
-10. [Tearing Down / Resetting](#tearing-down--resetting)
-11. [Further Reading](#further-reading)
+8. [Linked-wallet (OpenID4VP) login](#linked-wallet-openid4vp-login)
+9. [Mock Relying Party (External)](#mock-relying-party-external)
+10. [Troubleshooting](#troubleshooting)
+11. [Tearing Down / Resetting](#tearing-down--resetting)
+12. [Further Reading](#further-reading)
 
 ---
 
@@ -325,6 +326,55 @@ The easiest way to walk through the full OIDC flow is via the included Postman c
    GET http://localhost:8088/oidc/userinfo
    Authorization: Bearer <access_token>
 ```
+
+---
+
+## Linked-wallet (OpenID4VP) login
+
+Login with a wallet (`mosip:idp:acr:linked-wallet`) needs a row in the `verifier_client_config` table
+describing the wallet. The local databases seed none, so a wallet login fails with `FET-1077` until
+you add one. Save one of the statements below as `wallet-row.sql`; the `id` must match the flow
+node's `presentation_definition_id` (`esignet-linked-wallet`). Column reference:
+[configuration guide §13](../docs/configuration.md).
+
+**With a real credential issuer.** Put the issuer's CA certificate in the trust anchor directory as
+`<thumbprint>.pem` (see [`vc-trust-anchors/README.md`](../esignet-service/data/vc-trust-anchors/README.md))
+and list its thumbprint:
+
+```sql
+INSERT INTO verifier_client_config (id, wallet_name, wallet_uri, client_id_scheme, client_id,
+  response_mode, credential_format, credential_type, individual_id_claim, trusted_issuers,
+  claim_mappings, additional_config, is_active, cr_dtimes) VALUES
+('esignet-linked-wallet', '{"@none":"Inji Wallet","eng":"Inji Wallet"}', 'openid4vp://',
+  'pre-registered', 'esignet-verifier', 'direct_post.jwt', 'dc+sd-jwt', '<issuer vct>', 'uin',
+  '["<sha256 thumbprint of the issuer CA>"]', NULL, NULL, TRUE, NOW());
+```
+
+**Local testing with the api-test wallet simulator.** The simulator signs with a fresh self-signed
+issuer on every run, so this row turns the trusted-issuer check off and accepts any issuer. Use it on
+a local machine only, never in a real deployment:
+
+```sql
+INSERT INTO verifier_client_config (id, wallet_name, wallet_uri, client_id_scheme, client_id,
+  response_mode, credential_format, credential_type, individual_id_claim, trusted_issuers,
+  claim_mappings, additional_config, is_active, cr_dtimes) VALUES
+('esignet-linked-wallet', '{"@none":"Inji Wallet","eng":"Inji Wallet"}', 'openid4vp://',
+  'pre-registered', 'esignet-verifier', 'direct_post.jwt', 'dc+sd-jwt',
+  'https://mosip.io/vct/NationalIDCredential', 'uin', '[]', NULL,
+  '{"enforce_trusted_issuer":false}', TRUE, NOW());
+```
+
+Load it into the running database; eSignet picks up a new row without a restart:
+
+```bash
+# PostgreSQL
+docker compose exec -T -e PGOPTIONS=--search_path=esignet database psql -U postgres -d mosip_esignet < wallet-row.sql
+# MySQL
+docker compose exec -T database-mysql mysql -uesignetuser -plocaltest mosip_esignet < wallet-row.sql
+```
+
+In developer mode, add the same `-f dependent-docker-compose.yaml` (and `-p`) options you used to
+start the stack.
 
 ---
 

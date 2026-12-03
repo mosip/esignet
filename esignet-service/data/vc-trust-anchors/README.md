@@ -14,7 +14,8 @@ No CA is shipped: `*.pem` is git-ignored, and each environment provides its cred
 
 ## Testing trusted-issuer checks on a dev machine
 
-Create a throwaway CA, drop it here, and point the verifier client config at it:
+Create a throwaway CA, drop it here, and point the verifier client config at it (insert the row
+first; see the [local setup guide](../../../docker-compose/README.md#linked-wallet-openid4vp-login)):
 
 ```bash
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 365 \
