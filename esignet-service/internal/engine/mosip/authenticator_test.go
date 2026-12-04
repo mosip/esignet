@@ -1733,12 +1733,12 @@ func (ts *AuthenticatorTestSuite) TestNewMosipAuthnProviderWiresConfig() {
 func decryptAuthRequest(t *testing.T, key *rsa.PrivateKey, req IdaKycAuthRequest) AuthRequest {
 	t.Helper()
 
-	encryptedSessionKey, err := base64.StdEncoding.DecodeString(req.RequestSessionKey)
+	encryptedSessionKey, err := base64.RawURLEncoding.DecodeString(req.RequestSessionKey)
 	require.NoError(t, err)
 	symmetricKey, err := rsa.DecryptOAEP(sha256.New(), rand.Reader, key, encryptedSessionKey, nil)
 	require.NoError(t, err)
 
-	encryptedRequest, err := base64.StdEncoding.DecodeString(req.Request)
+	encryptedRequest, err := base64.RawURLEncoding.DecodeString(req.Request)
 	require.NoError(t, err)
 	require.Greater(t, len(encryptedRequest), 16)
 
