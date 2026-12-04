@@ -125,6 +125,29 @@ func (p *consentProvider) RecordConsent(ctx context.Context, _, appID, userID st
 	*providers.Consent, *common.ServiceError) {
 	clientID := runtimeMetadata[runtimeKeyClientID][0]
 
+	// Reject purpose names the prompt never offered up front; otherwise their approved elements
+	// would be silently dropped and a consent with no claims recorded as a success.
+	if decisions != nil {
+		for _, purpose := range decisions.Purposes {
+			if _, ok := namespaceFromPurposeName(purpose.PurposeName, appID); !ok {
+				p.logger.Warn(ctx, "Consent decision has an unrecognised purpose name",
+					applog.String("purposeName", purpose.PurposeName))
+				return nil, &common.ServiceError{
+					Code: "consent_purpose_name_invalid",
+					Type: common.ClientErrorType,
+					Error: common.I18nMessage{
+						Key:          "error.consentenforcerservice.consent_purpose_name_invalid",
+						DefaultValue: "Invalid consent purpose name",
+					},
+					ErrorDescription: common.I18nMessage{
+						Key:          "error.consentenforcerservice.consent_purpose_name_invalid_description",
+						DefaultValue: "The consent decisions purposeName is not recognised",
+					},
+				}
+			}
+		}
+	}
+
 	req, err := p.readAuthRequest(ctx, runtimeMetadata)
 	if err != nil {
 		p.logger.Error(ctx, "Failed to read auth request", applog.Error(err))
@@ -166,8 +189,9 @@ func (p *consentProvider) RecordConsent(ctx context.Context, _, appID, userID st
 	if decisions != nil {
 		filteredPurposes := make([]providers.PurposeDecision, 0, len(decisions.Purposes))
 		for _, purpose := range decisions.Purposes {
-			isAttributesPurpose := strings.HasPrefix(purpose.PurposeName, attributesPurpose)
-			isPermissionsPurpose := strings.HasPrefix(purpose.PurposeName, permissionsPurpose)
+			ns, _ := namespaceFromPurposeName(purpose.PurposeName, appID)
+			isAttributesPurpose := ns == providers.NamespaceAttribute
+			isPermissionsPurpose := ns == providers.NamespacePermission
 
 			elements := purpose.Elements
 			if isAttributesPurpose || isPermissionsPurpose {
@@ -387,7 +411,7 @@ func buildRecord(id, appID string, decisions *providers.ConsentDecisions) *provi
 	purposes := make([]providers.ConsentPurposeItem, 0)
 	if decisions != nil {
 		for _, pd := range decisions.Purposes {
-			ns := namespaceFromPurposeName(pd.PurposeName)
+			ns, _ := namespaceFromPurposeName(pd.PurposeName, appID) // names are validated in RecordConsent
 			elements := make([]providers.ConsentElementApproval, 0, len(pd.Elements))
 			for _, ed := range pd.Elements {
 				elements = append(elements, providers.ConsentElementApproval{
@@ -428,16 +452,17 @@ func approvedElements(names []string) []providers.ElementDecision {
 	return elements
 }
 
-// namespaceFromPurposeName derives the consent namespace from a purpose name's prefix, mirroring
-// the engine's convention.
-func namespaceFromPurposeName(name string) providers.Namespace {
-	switch {
-	case strings.HasPrefix(name, permissionsPurpose):
-		return providers.NamespacePermission
-	case strings.HasPrefix(name, attributesPurpose):
-		return providers.NamespaceAttribute
+// namespaceFromPurposeName derives the consent namespace from a purpose name, mirroring the
+// names buildPrompt offers: the namespace prefix followed by the appID. The boolean is false
+// for any other name.
+func namespaceFromPurposeName(name, appID string) (providers.Namespace, bool) {
+	switch name {
+	case permissionsPurpose + appID:
+		return providers.NamespacePermission, true
+	case attributesPurpose + appID:
+		return providers.NamespaceAttribute, true
 	default:
-		return ""
+		return "", false
 	}
 }
 
