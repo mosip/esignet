@@ -1149,6 +1149,14 @@ func (ts *AuthenticatorTestSuite) TestAuthenticateValidationErrors() {
 			wantErr:     shared.ClientNotFoundError,
 		},
 		{
+			name:        "nil metadata fails cleanly instead of panicking",
+			provider:    newProvider(validSvc),
+			metadata:    nil,
+			identifiers: map[string]interface{}{"username": "ind-1"},
+			credentials: map[string]interface{}{"otp": "111111"},
+			wantErr:     shared.ClientNotFoundError,
+		},
+		{
 			name:        "missing username",
 			provider:    newProvider(validSvc),
 			metadata:    validMeta,
@@ -1170,6 +1178,22 @@ func (ts *AuthenticatorTestSuite) TestAuthenticateValidationErrors() {
 			metadata:    validMeta,
 			identifiers: map[string]interface{}{"username": "ind-1"},
 			credentials: map[string]interface{}{"foo": "bar"},
+			wantErr:     shared.InvalidRequestError,
+		},
+		{
+			name:        "openid4vp without validated presentation",
+			provider:    newProvider(validSvc),
+			metadata:    validMeta,
+			identifiers: map[string]interface{}{"username": "ind-1"},
+			credentials: map[string]interface{}{credentialOpenID4VP: &struct{ Subject string }{Subject: "ind-1"}},
+			wantErr:     shared.InvalidRequestError,
+		},
+		{
+			name:        "openid4vp unreadable value",
+			provider:    newProvider(validSvc),
+			metadata:    validMeta,
+			identifiers: map[string]interface{}{"username": "ind-1"},
+			credentials: map[string]interface{}{credentialOpenID4VP: make(chan int)},
 			wantErr:     shared.InvalidRequestError,
 		},
 		{
@@ -1369,6 +1393,107 @@ func (ts *AuthenticatorTestSuite) TestAuthenticateSuccess() {
 		require.NoError(t, err)
 		assertSuccess(t, map[string]interface{}{"biometric": base64.StdEncoding.EncodeToString(bioJSON)})
 	})
+}
+
+func (ts *AuthenticatorTestSuite) TestAuthenticateSuccessWithOpenID4VP() {
+	t := ts.T()
+	key, cert := genRSAKeyAndCert(t, "ida-partner")
+	certSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(certToPEM(cert))
+	}))
+	defer certSrv.Close()
+
+	var capturedBody []byte
+	kycAuthSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := readAll(r)
+		require.NoError(t, err)
+		capturedBody = body
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"response":{"kycStatus":true,"kycToken":"kyctok","authToken":"authtok"}}`))
+	}))
+	defer kycAuthSrv.Close()
+
+	p := newProvider(newValidClientService())
+	p.cfg.IDAPartnerCertificateURL = certSrv.URL
+	configureSigning(t, p)
+	p.cfg.KYCAuthBaseURL = kycAuthSrv.URL
+
+	openID4VP := &struct {
+		Format               string
+		Type                 []string
+		Subject              string
+		Claims               map[string]interface{}
+		KeyBindingThumbprint string
+		ValidatedVP          string
+	}{
+		Format:      "dc+sd-jwt",
+		Subject:     "ind-wallet-1",
+		Claims:      map[string]interface{}{"sub": "ind-wallet-1"},
+		ValidatedVP: "eyJhbGciOiJFUzI1NiJ9.e30.sig~disclosure~kb-jwt",
+	}
+
+	result, svcErr := p.Authenticate(context.Background(),
+		map[string]interface{}{"username": "ind-wallet-1"},
+		map[string]interface{}{credentialOpenID4VP: openID4VP},
+		authnMetadataFor("client-1"))
+	require.Nil(t, svcErr)
+	require.Equal(t, "authtok", result.EntityReferenceToken)
+
+	var idaReq IdaKycAuthRequest
+	require.NoError(t, json.Unmarshal(capturedBody, &idaReq))
+	require.Equal(t, "ind-wallet-1", idaReq.IndividualID)
+	require.Equal(t, vpIndividualIDType, idaReq.IndividualIDType)
+
+	decryptedAuthReq := decryptAuthRequest(t, key, idaReq)
+	require.Len(t, decryptedAuthReq.KeyBindedTokens, 1)
+	require.Equal(t, vpKeyBindedTokenType, decryptedAuthReq.KeyBindedTokens[0].Type)
+	require.Equal(t, openID4VP.ValidatedVP, decryptedAuthReq.KeyBindedTokens[0].Token)
+	require.Equal(t, openID4VP.Format, decryptedAuthReq.KeyBindedTokens[0].Format)
+}
+
+func (ts *AuthenticatorTestSuite) TestAuthenticateSuccessWithOpenID4VPDefaultFormat() {
+	t := ts.T()
+	key, cert := genRSAKeyAndCert(t, "ida-partner")
+	certSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(certToPEM(cert))
+	}))
+	defer certSrv.Close()
+
+	var capturedBody []byte
+	kycAuthSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := readAll(r)
+		require.NoError(t, err)
+		capturedBody = body
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"response":{"kycStatus":true,"kycToken":"kyctok","authToken":"authtok"}}`))
+	}))
+	defer kycAuthSrv.Close()
+
+	p := newProvider(newValidClientService())
+	p.cfg.IDAPartnerCertificateURL = certSrv.URL
+	configureSigning(t, p)
+	p.cfg.KYCAuthBaseURL = kycAuthSrv.URL
+
+	openID4VP := &struct {
+		Subject     string
+		ValidatedVP string
+	}{
+		Subject:     "ind-wallet-2",
+		ValidatedVP: "issuer-jwt~disclosure~kb-jwt",
+	}
+
+	result, svcErr := p.Authenticate(context.Background(),
+		map[string]interface{}{"username": "ind-wallet-2"},
+		map[string]interface{}{credentialOpenID4VP: openID4VP},
+		authnMetadataFor("client-1"))
+	require.Nil(t, svcErr)
+	require.Equal(t, "authtok", result.EntityReferenceToken)
+
+	var idaReq IdaKycAuthRequest
+	require.NoError(t, json.Unmarshal(capturedBody, &idaReq))
+	decryptedAuthReq := decryptAuthRequest(t, key, idaReq)
+	require.Len(t, decryptedAuthReq.KeyBindedTokens, 1)
+	require.Equal(t, vpDefaultTokenFormat, decryptedAuthReq.KeyBindedTokens[0].Format)
 }
 
 // ---------------------------------------------------------------------------
@@ -1603,6 +1728,32 @@ func (ts *AuthenticatorTestSuite) TestNewMosipAuthnProviderWiresConfig() {
 	impl, ok := provider.(*mosipAuthnProvider)
 	require.True(t, ok)
 	require.Equal(t, "misp-1", impl.cfg.LicenseKey)
+}
+
+func decryptAuthRequest(t *testing.T, key *rsa.PrivateKey, req IdaKycAuthRequest) AuthRequest {
+	t.Helper()
+
+	encryptedSessionKey, err := base64.StdEncoding.DecodeString(req.RequestSessionKey)
+	require.NoError(t, err)
+	symmetricKey, err := rsa.DecryptOAEP(sha256.New(), rand.Reader, key, encryptedSessionKey, nil)
+	require.NoError(t, err)
+
+	encryptedRequest, err := base64.StdEncoding.DecodeString(req.Request)
+	require.NoError(t, err)
+	require.Greater(t, len(encryptedRequest), 16)
+
+	nonce := encryptedRequest[len(encryptedRequest)-16:]
+	sealed := encryptedRequest[:len(encryptedRequest)-16]
+	block, err := aesNewCipher(symmetricKey)
+	require.NoError(t, err)
+	gcm, err := gcmWithNonceSize(block, 16)
+	require.NoError(t, err)
+	decryptedBytes, err := gcm.Open(nil, nonce, sealed, nil)
+	require.NoError(t, err)
+
+	var authReq AuthRequest
+	require.NoError(t, json.Unmarshal(decryptedBytes, &authReq))
+	return authReq
 }
 
 type AuthenticatorTestSuite struct {

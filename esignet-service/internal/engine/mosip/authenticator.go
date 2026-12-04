@@ -49,6 +49,12 @@ const (
 	mosipRequestVersion       = "1.0"
 	mosipEnvStaging           = "Staging" // default MOSIP_ENV; see config.LoadMosipAuthn
 	runtimeKeyClientID        = "initiator_query_client_id"
+	credentialOpenID4VP       = "openid4vp"
+
+	// IDA values used for wallet-based (OpenID4VP) login.
+	vpIndividualIDType   = "WALLET"
+	vpKeyBindedTokenType = "WLA"
+	vpDefaultTokenFormat = "ldp_vp"
 
 	// idaMPACertMismatchCode and idaMPACertExpiredCode are the IDA error
 	// codes indicating the cached IDA partner certificate is no longer
@@ -128,6 +134,10 @@ func NewMosipAuthnProvider(cfg *config.AppConfig, clientSvc *clientmgmt.Service,
 
 func (p *mosipAuthnProvider) Authenticate(ctx context.Context, identifiers, credentials map[string]interface{},
 	metadata *providers.AuthnMetadata) (*providers.AuthnResult, *common.ServiceError) {
+	// Some engine executors pass no metadata; treat it as empty so the request fails cleanly.
+	if metadata == nil {
+		metadata = &providers.AuthnMetadata{}
+	}
 
 	individualID, ok := identifiers["username"].(string)
 	if !ok || individualID == "" {
@@ -143,6 +153,7 @@ func (p *mosipAuthnProvider) Authenticate(ctx context.Context, identifiers, cred
 		Timestamp: requestTime,
 	}
 	credentialSet := false
+	individualIDType := ""
 
 	if otp, ok := credentials["otp"].(string); ok && otp != "" {
 		authRequest.OTP = otp
@@ -166,6 +177,16 @@ func (p *mosipAuthnProvider) Authenticate(ctx context.Context, identifiers, cred
 		}
 		authRequest.Biometrics = biometrics
 		credentialSet = true
+	} else if vp, ok := credentials[credentialOpenID4VP]; ok {
+		token, format, ok := openID4VPToken(vp)
+		if !ok {
+			return nil, shared.InvalidRequestError
+		}
+		authRequest.KeyBindedTokens = []KeyBindedToken{
+			{Type: vpKeyBindedTokenType, Token: token, Format: format},
+		}
+		individualIDType = vpIndividualIDType
+		credentialSet = true
 	}
 	if !credentialSet {
 		return nil, shared.InvalidRequestError
@@ -185,6 +206,7 @@ func (p *mosipAuthnProvider) Authenticate(ctx context.Context, identifiers, cred
 		Env:                    p.cfg.Env,
 		ConsentObtained:        true,
 		IndividualID:           individualID,
+		IndividualIDType:       individualIDType,
 		TransactionID:          transactionID,
 		ClaimsMetadataRequired: &claimsMetadataRequired,
 	}
@@ -278,6 +300,27 @@ func (p *mosipAuthnProvider) Authenticate(ctx context.Context, identifiers, cred
 		EntityReferenceToken: psut,
 		AttributeToken:       strings.Join([]string{kycToken, individualID, transactionID}, "||"),
 	}, nil
+}
+
+// openID4VPCredential is the part of the engine's OpenID4VP credential this provider needs.
+type openID4VPCredential struct {
+	Format      string
+	ValidatedVP string
+}
+
+func openID4VPToken(v any) (string, string, bool) {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return "", "", false
+	}
+	var cred openID4VPCredential
+	if err := json.Unmarshal(raw, &cred); err != nil || cred.ValidatedVP == "" {
+		return "", "", false
+	}
+	if cred.Format == "" {
+		cred.Format = vpDefaultTokenFormat
+	}
+	return cred.ValidatedVP, cred.Format, true
 }
 
 func (p *mosipAuthnProvider) GetEntityReference(_ context.Context, entityReferenceToken any) (*providers.EntityReference,
