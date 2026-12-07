@@ -13,9 +13,9 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	"github.com/mosip/esignet/internal/config"
-	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 // fakeVerifierKeyProvider implements only GetPublicKeys; any other RuntimeCryptoProvider method panics

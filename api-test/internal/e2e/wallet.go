@@ -27,8 +27,17 @@ type WalletSpec struct {
 	// UserCode is typed into the login browser instead of the issued code (device "other" only),
 	// for a wrong-code case.
 	UserCode string `json:"user_code"`
-	// Claims are the holder's claims, added to or overriding the default {"uin": <configured
-	// individual id>}. The wallet presents the ones the request asks for.
+	// SubjectClaim is the claim (dotted path) the verifier identifies the holder by; the wallet
+	// puts the configured individual id there. Empty means the one claim the request's DCQL query
+	// asks for, so it follows the deployment's verifier configuration; a query asking for several
+	// claims needs it set.
+	SubjectClaim string `json:"subject_claim"`
+	// Subject is put in the subject claim instead of the configured individual id, e.g. an
+	// individual the ID system does not know.
+	Subject string `json:"subject"`
+	// Claims are the holder's claims, added to the subject claim (a value here for the subject
+	// claim overrides the configured individual id). The wallet presents the ones the request asks
+	// for.
 	Claims map[string]any `json:"claims"`
 	// Faults make the wallet break one protocol rule.
 	Faults WalletFaults `json:"faults"`
@@ -102,9 +111,10 @@ const (
 
 // walletHandler plays the user's wallet (and eSignet's /user-code page) for one scenario.
 type walletHandler struct {
-	spec   WalletSpec
-	w      *wallet.Wallet
-	holder map[string]any
+	spec         WalletSpec
+	w            *wallet.Wallet
+	holder       map[string]any
+	individualID string
 
 	answered string // deep link the wallet has already answered
 	userCode string // issued on the other-device path
@@ -113,8 +123,9 @@ type walletHandler struct {
 	sleep    func(context.Context, time.Duration) error
 }
 
-// newWalletHandler builds the wallet for a scenario. The holder's default claim is uin = the
-// configured individual id, the claim eSignet's verifier identifies the holder by.
+// newWalletHandler builds the wallet for a scenario. The holder starts with the scenario's claims;
+// the configured individual id goes into the subject claim once the request shows which claim that
+// is (see bindSubject).
 func newWalletHandler(client *http.Client, spec *WalletSpec, answers map[string]string) (*walletHandler, error) {
 	s := WalletSpec{}
 	if spec != nil {
@@ -129,11 +140,38 @@ func newWalletHandler(client *http.Client, spec *WalletSpec, answers map[string]
 		return nil, err
 	}
 	holder := map[string]any{}
-	if id := answers[esignet.Normalize("individualId")]; id != "" {
-		holder["uin"] = id
-	}
 	maps.Copy(holder, s.Claims)
-	return &walletHandler{spec: s, w: w, holder: holder, sleep: sleepCtx}, nil
+	return &walletHandler{spec: s, w: w, holder: holder, individualID: answers[esignet.Normalize("individualId")], sleep: sleepCtx}, nil
+}
+
+// bindSubject puts the configured individual id into the holder's subject claim: spec.SubjectClaim,
+// or else the single claim the request asks for. The verifier's DCQL query is deployment
+// configuration (eSignet's dummy verifier asks for personal_administrative_number), so the claim
+// name is read from the request rather than assumed. A value the scenario set for that claim wins.
+func (h *walletHandler) bindSubject(req *wallet.Request) error {
+	subject := h.spec.SubjectClaim
+	if subject == "" {
+		requested, err := req.RequestedClaims()
+		if err != nil {
+			return err
+		}
+		if len(requested) != 1 {
+			return fmt.Errorf("the request asks for claims %v; set wallet.subject_claim to name the one that identifies the holder", requested)
+		}
+		subject = requested[0]
+	}
+	if wallet.HasClaim(h.holder, subject) {
+		return nil
+	}
+	id := h.spec.Subject
+	if id == "" {
+		id = h.individualID
+	}
+	if id == "" {
+		return fmt.Errorf("no individual id configured for the wallet's subject claim %q", subject)
+	}
+	wallet.SetClaim(h.holder, subject, id)
+	return nil
 }
 
 func sleepCtx(ctx context.Context, d time.Duration) error {
@@ -205,6 +243,9 @@ func (h *walletHandler) answer(ctx context.Context, step esignet.WalletStep) err
 		return h.w.Decline(ctx, req, "access_denied", "api-test: user declined")
 	}
 
+	if err := h.bindSubject(req); err != nil {
+		return fmt.Errorf("wallet subject claim: %w", err)
+	}
 	pres, perr := h.w.Present(ctx, req, h.holder, h.spec.Faults.toWallet())
 	var se *wallet.ServerError
 	switch {

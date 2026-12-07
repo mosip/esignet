@@ -205,11 +205,3 @@ func ecdhKeyFromJWK(jwk map[string]any) (*ecdh.PublicKey, error) {
 	}
 	return curve.NewPublicKey(append(append([]byte{4}, x...), y...))
 }
-
-// jwkThumbprint returns the RFC 7638 SHA-256 thumbprint of an EC public JWK.
-func jwkThumbprint(jwk map[string]any) string {
-	// Required members only, in lexicographic order, no whitespace.
-	canonical := fmt.Sprintf(`{"crv":%q,"kty":%q,"x":%q,"y":%q}`, jwk["crv"], jwk["kty"], jwk["x"], jwk["y"])
-	sum := sha256.Sum256([]byte(canonical))
-	return b64(sum[:])
-}

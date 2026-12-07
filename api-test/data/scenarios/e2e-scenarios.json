@@ -367,7 +367,7 @@
       "expect_present": ["sub"]
     },
     {
-      "_comment": "LINKED WALLET (OpenID4VP). The harness plays the user's wallet (internal/wallet): it fetches eSignet's signed request object, issues itself an SD-JWT VC holding the requested claims (uin = the configured individual id) from a self-signed issuer, presents it with a key-binding JWT over the request's nonce, encrypts the response (direct_post.jwt) and posts it, then plays the /user-code page. So these need a deployment whose verifier configuration does not enforce trusted issuers (or trusts the harness issuer), and whose authn provider accepts wallet credentials -- the mock provider with mock-identity-system. Each case names its own acr, so it gets a client registered with linked-wallet only: that keeps the method off the shared client, which a deployment without wallet support would refuse to register. With one acr requested, eSignet opens straight on the wallet step. Unlike the cases above, the negatives assert eSignet's error codes (FET-xxxx on /flow/execute, EUDI-xxxx on the wallet endpoints): they are the documented contract of the wallet endpoints in docs/esignet-openapi.yaml, and the only way to tell a rejected presentation from a rejected holder.",
+      "_comment": "LINKED WALLET (OpenID4VP). The harness plays the user's wallet (internal/wallet): it fetches eSignet's signed request object, issues itself an SD-JWT VC holding the requested claims (the subject claim -- the one the request's DCQL query asks for, or wallet.subject_claim -- = the configured individual id) from a self-signed issuer, presents it with a key-binding JWT over the request's nonce, encrypts the response (direct_post.jwt) and posts it, then plays the /user-code page. So these need a deployment whose verifier configuration does not enforce trusted issuers (or trusts the harness issuer), and whose authn provider accepts wallet credentials -- the mock provider with mock-identity-system. Each case names its own acr, so it gets a client registered with linked-wallet only: that keeps the method off the shared client, which a deployment without wallet support would refuse to register. With one acr requested, eSignet opens straight on the wallet step. Unlike the cases above, the negatives assert eSignet's error codes (FET-xxxx on /flow/execute, EUDI-xxxx on the wallet endpoints): they are the documented contract of the wallet endpoints in docs/esignet-openapi.yaml, and the only way to tell a rejected presentation from a rejected holder.",
       "name": "wallet positive: same-device login completes to userinfo",
       "auth_factor": "wallet",
       "acr": ["mosip:idp:acr:linked-wallet"],
@@ -467,7 +467,7 @@
       "name": "wallet negative: a valid credential for an unknown individual is rejected",
       "auth_factor": "wallet",
       "acr": ["mosip:idp:acr:linked-wallet"],
-      "wallet": { "claims": { "uin": "0000000000" } },
+      "wallet": { "subject": "0000000000" },
       "scopes": ["openid"],
       "expect_login_failure": true,
       "expect_error_contains": "FET-1079"
