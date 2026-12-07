@@ -656,6 +656,24 @@ func requestedPaths(cq CredentialQuery) ([]string, error) {
 	return out, nil
 }
 
+// RequestedClaims returns the dotted claim paths the request's first credential query asks for:
+// the claims Present will disclose.
+func (r *Request) RequestedClaims() ([]string, error) {
+	if len(r.DCQL.Credentials) == 0 {
+		return nil, errors.New("request object has no dcql_query credentials")
+	}
+	return requestedPaths(r.DCQL.Credentials[0])
+}
+
+// HasClaim reports whether identity holds a value at the dotted path.
+func HasClaim(identity map[string]any, path string) bool {
+	_, ok := lookup(identity, path)
+	return ok
+}
+
+// SetClaim sets the dotted path in identity, creating nested objects on the way.
+func SetClaim(identity map[string]any, path string, v any) { setPath(identity, path, v) }
+
 // lookup returns the value at a dotted path in nested maps. A flat key containing dots (as in a
 // map keyed "address.locality") is tried first.
 func lookup(m map[string]any, path string) (any, bool) {

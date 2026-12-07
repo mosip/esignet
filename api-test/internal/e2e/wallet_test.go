@@ -9,6 +9,7 @@ import (
 
 	"github.com/mosip/esignet/api-test/internal/esignet"
 	"github.com/mosip/esignet/api-test/internal/result"
+	"github.com/mosip/esignet/api-test/internal/wallet"
 )
 
 func TestWalletSpecValidate(t *testing.T) {
@@ -75,14 +76,47 @@ func newTestHandler(t *testing.T, spec *WalletSpec) *walletHandler {
 	return h
 }
 
-func TestWalletHandlerHolderClaims(t *testing.T) {
+func walletRequest(paths ...[]any) *wallet.Request {
+	cq := wallet.CredentialQuery{ID: "pid"}
+	for _, p := range paths {
+		cq.Claims = append(cq.Claims, wallet.ClaimsQuery{Path: p})
+	}
+	return &wallet.Request{DCQL: wallet.DCQLQuery{Credentials: []wallet.CredentialQuery{cq}}}
+}
+
+func TestWalletHandlerBindSubject(t *testing.T) {
+	// The subject claim is whatever the request asks for, not a fixed name.
 	h := newTestHandler(t, &WalletSpec{Claims: map[string]any{"given_name": "W"}})
-	if h.holder["uin"] != "2923973658" || h.holder["given_name"] != "W" {
+	if err := h.bindSubject(walletRequest([]any{"personal_administrative_number"})); err != nil {
+		t.Fatal(err)
+	}
+	if h.holder["personal_administrative_number"] != "2923973658" || h.holder["given_name"] != "W" {
 		t.Errorf("holder = %v", h.holder)
 	}
-	h = newTestHandler(t, &WalletSpec{Claims: map[string]any{"uin": "0000000000"}})
-	if h.holder["uin"] != "0000000000" {
-		t.Errorf("scenario claims must override the configured uin: %v", h.holder)
+
+	// Several requested claims: ambiguous without subject_claim.
+	h = newTestHandler(t, nil)
+	if err := h.bindSubject(walletRequest([]any{"uin"}, []any{"given_name"})); err == nil || !strings.Contains(err.Error(), "subject_claim") {
+		t.Errorf("ambiguous request: %v", err)
+	}
+	h = newTestHandler(t, &WalletSpec{SubjectClaim: "id.uin"})
+	if err := h.bindSubject(walletRequest([]any{"id", "uin"}, []any{"given_name"})); err != nil {
+		t.Fatal(err)
+	}
+	if id, _ := h.holder["id"].(map[string]any); id["uin"] != "2923973658" {
+		t.Errorf("nested subject claim: %v", h.holder)
+	}
+
+	// wallet.subject replaces the configured id; a scenario claim for the subject wins over both.
+	h = newTestHandler(t, &WalletSpec{Subject: "0000000000"})
+	_ = h.bindSubject(walletRequest([]any{"personal_administrative_number"}))
+	if h.holder["personal_administrative_number"] != "0000000000" {
+		t.Errorf("subject override: %v", h.holder)
+	}
+	h = newTestHandler(t, &WalletSpec{Subject: "0000000000", Claims: map[string]any{"personal_administrative_number": "1111111111"}})
+	_ = h.bindSubject(walletRequest([]any{"personal_administrative_number"}))
+	if h.holder["personal_administrative_number"] != "1111111111" {
+		t.Errorf("scenario claim must win: %v", h.holder)
 	}
 }
 

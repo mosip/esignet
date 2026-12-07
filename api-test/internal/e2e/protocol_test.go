@@ -348,8 +348,8 @@ func TestVerifyJWSRejectsANonStandardPS256Salt(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"keys": []jwksKey{{
 			Kid: "k1",
 			Kty: "RSA",
-			N:   b64(priv.PublicKey.N.Bytes()),
-			E:   b64(big.NewInt(int64(priv.PublicKey.E)).Bytes()),
+			N:   b64(priv.N.Bytes()),
+			E:   b64(big.NewInt(int64(priv.E)).Bytes()),
 		}}})
 	}))
 	defer srv.Close()

@@ -27,7 +27,7 @@ func main() {
 	cfgPath, mustExist := config.ResolvePath(*configPath, config.FlagExplicit("config"))
 	cfg, err := config.Load(cfgPath, mustExist)
 	// -check is a dry run: it prints what a run would do even when the config is not yet runnable.
-	if err != nil && !(*check && cfg != nil) {
+	if err != nil && (!*check || cfg == nil) {
 		logger.Printf("config error: %v", err)
 		os.Exit(2)
 	}

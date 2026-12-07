@@ -655,6 +655,5 @@ func ecdsaKeyFromJWK(jwk map[string]any) (*ecdsa.PublicKey, error) {
 	if err != nil {
 		return nil, err
 	}
-	raw := k.Bytes()
-	return &ecdsa.PublicKey{Curve: elliptic.P256(), X: new(big.Int).SetBytes(raw[1:33]), Y: new(big.Int).SetBytes(raw[33:])}, nil
+	return ecdsa.ParseUncompressedPublicKey(elliptic.P256(), k.Bytes())
 }

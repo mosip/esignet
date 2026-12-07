@@ -387,7 +387,9 @@ The driver keeps polling the wallet step until the flow moves on (consent, or `C
 | `device` | `same` (default): the user comes back to the login browser, whose binding completes the login. `other`: the login browser is asked for the user code |
 | `decline` | The wallet refuses (`error=access_denied`) |
 | `user_code` | Typed instead of the issued code (`device: "other"` only) — a wrong-code case |
-| `claims` | Holder claims added to, or overriding, the default `{"uin": <individual id>}` |
+| `subject_claim` | The claim (dotted path) the verifier identifies the holder by; the wallet puts the configured individual id there. Default: the single claim the request's DCQL query asks for, so it follows the deployment's verifier configuration. Required when the query asks for more than one claim |
+| `subject` | Value for the subject claim instead of the configured individual id (e.g. an unknown individual) |
+| `claims` | Other holder claims; a value here for the subject claim overrides `subject` and the individual id |
 | `faults` | One protocol rule the wallet breaks: `wrong_nonce`, `wrong_audience`, `no_key_binding`, `stale_key_binding_seconds`, `bad_issuer_signature`, `bad_key_binding_signature`, `wrong_vct`, `extra_disclosures`, `omit_claims`, `wrong_credential_id`, `wrong_state`, `unencrypted` |
 | `expect_verifier_error` | The code `/openid4vp/response` must reject the presentation with (e.g. `EUDI-1003`); without it the presentation must be accepted |
 
@@ -412,7 +414,7 @@ refused by the authn provider, which also ends in `FET-1079`.
 
 - A verifier configuration that accepts a self-issued credential: trusted-issuer checks off, or the
   harness issuer's certificate among the trust anchors. The DCQL query decides which claims the
-  wallet presents; the subject claim (`uin` today) must hold an individual the ID system knows.
+  wallet presents; the subject claim (whatever the verifier's DCQL query asks for, e.g. `personal_administrative_number`) must hold an individual the ID system knows.
 - An authn provider that accepts wallet credentials — the `mock` provider with mock-identity-system
   (`kyc-auth` `tokens`). So wallet scenarios ship in the `mock` file only.
 - `esignet.identity.individual_id` seeded in that mock-identity-system. The repo's compose stacks
