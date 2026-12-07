@@ -1397,18 +1397,26 @@ func (ts *AuthenticatorTestSuite) TestGetEntityReference() {
 // authenticateWithVP / VP token (OpenID4VP / WLA) path
 // ---------------------------------------------------------------------------
 
-func (ts *AuthenticatorTestSuite) TestAuthenticateWithVPMissingWalletClientID() {
+func (ts *AuthenticatorTestSuite) TestAuthenticateWithVPInvalidToken() {
 	t := ts.T()
-	vpToken := buildMosipTestVPToken(t, "ind-1")
 	p := newProvider(newValidClientService())
 	configureSigning(t, p)
 
+	// Not a JWT.
 	result, svcErr := p.Authenticate(context.Background(),
 		map[string]interface{}{},
-		map[string]interface{}{credentialVPToken: vpToken},
+		map[string]interface{}{credentialVPToken: "not-a-jwt"},
 		authnMetadataFor("client-1"))
 	require.Nil(t, result)
-	require.Same(t, shared.InvalidIndividualIDError, svcErr)
+	require.Same(t, shared.VPTokenMissingOrInvalidError, svcErr)
+
+	// Configured claim absent from the token.
+	result, svcErr = p.Authenticate(context.Background(),
+		map[string]interface{}{identifierKeyIndividualIDClaim: "VID"},
+		map[string]interface{}{credentialVPToken: buildMosipTestVPToken(t, "ind-1")},
+		authnMetadataFor("client-1"))
+	require.Nil(t, result)
+	require.Same(t, shared.VPTokenMissingOrInvalidError, svcErr)
 }
 
 func (ts *AuthenticatorTestSuite) TestAuthenticateWithVPUnknownClient() {
@@ -1440,26 +1448,35 @@ func (ts *AuthenticatorTestSuite) TestAuthenticateWithVPSuccess() {
 	}))
 	defer certSrv.Close()
 
-	vpToken := buildMosipTestVPToken(t, "ind-1")
+	vpToken := unsignedJWT(t, map[string]interface{}{"VID": "ind-1"})
 	p := newProvider(newValidClientService())
 	configureSigning(t, p)
 	p.cfg.KYCAuthBaseURL = kycSrv.URL + "/"
 	p.cfg.IDAPartnerCertificateURL = certSrv.URL
 
 	result, svcErr := p.Authenticate(context.Background(),
-		map[string]interface{}{identifierKeyWalletClientID: "wallet-client-1"},
+		map[string]interface{}{identifierKeyWalletClientID: "wallet-client-1", identifierKeyIndividualIDClaim: "VID"},
 		map[string]interface{}{credentialVPToken: vpToken},
 		authnMetadataFor("client-1"))
 	require.Nil(t, svcErr)
 	require.NotNil(t, result)
 	require.Equal(t, "psut-vp-1", result.EntityReferenceToken)
-	require.Contains(t, result.AttributeToken, "kyc-vp-tok||wallet-client-1||")
+	require.Contains(t, result.AttributeToken, "kyc-vp-tok||ind-1||")
 
 	// The KYC auth request must carry the VP token in KeyBindedTokens.
 	var kycReq IdaKycAuthRequest
 	require.NoError(t, json.Unmarshal(capturedBody, &kycReq))
-	require.Equal(t, "WALLET", kycReq.IndividualIDType)
-	require.Equal(t, "wallet-client-1", kycReq.IndividualID)
+	require.Equal(t, "VID", kycReq.IndividualIDType)
+	require.Equal(t, "ind-1", kycReq.IndividualID)
+}
+
+func (ts *AuthenticatorTestSuite) TestIndividualIDTypeFromClaimName() {
+	t := ts.T()
+	require.Equal(t, "UIN", individualIDTypeFromClaimName("UIN"))
+	require.Equal(t, "UIN", individualIDTypeFromClaimName("uin"))
+	require.Equal(t, "VID", individualIDTypeFromClaimName(" vid "))
+	require.Equal(t, "", individualIDTypeFromClaimName("email"))
+	require.Equal(t, "", individualIDTypeFromClaimName(""))
 }
 
 func (ts *AuthenticatorTestSuite) TestAuthenticateWithVPUsesCustomFormat() {

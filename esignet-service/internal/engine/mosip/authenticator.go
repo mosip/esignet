@@ -55,8 +55,16 @@ const (
 	credentialVPTokenFormat     = "vp_token_format"
 	identifierKeyWalletClientID = "wallet_client_identifier"
 
-	// vpIndividualIDType is the IDA individualIdType used for VP token (WLA) KYC auth requests.
-	vpIndividualIDType = "WALLET"
+	// identifierKeyIndividualIDClaim (same key as the mock provider) names the claim the wallet
+	// presented as the individual ID (UIN or VID for MOSIP); it decides the IDA individualIdType.
+	identifierKeyIndividualIDClaim = "individual_id_claim"
+	// defaultVPIndividualIDClaim is the vp_token claim holding the individual ID when
+	// identifierKeyIndividualIDClaim is not set (same default as the mock provider).
+	defaultVPIndividualIDClaim = "sub"
+
+	// IDA individualIdType values, derived from the subject claim name.
+	individualIDTypeUIN = "UIN"
+	individualIDTypeVID = "VID"
 	// vpKeyBindedTokenType is the KeyBindedToken.Type value that IDA expects for a VP token.
 	vpKeyBindedTokenType = "WLA"
 	// vpDefaultTokenFormat is the KeyBindedToken.Format used when no format is supplied by the caller.
@@ -301,6 +309,48 @@ func (p *mosipAuthnProvider) Authenticate(ctx context.Context, identifiers, cred
 	}, nil
 }
 
+// individualIDTypeFromClaimName maps the subject claim name (UIN or VID,
+// case-insensitive) to the IDA individualIdType. Any other value yields "",
+// which is omitted from the request, as for the other login types.
+func individualIDTypeFromClaimName(claimName string) string {
+	switch strings.ToUpper(strings.TrimSpace(claimName)) {
+	case individualIDTypeUIN:
+		return individualIDTypeUIN
+	case individualIDTypeVID:
+		return individualIDTypeVID
+	}
+	return ""
+}
+
+// extractIndividualIDFromVPToken parses the JWT portion of a vp_token and returns the
+// value of claimName. SD-JWT disclosures (separated by "~") are stripped before parsing.
+func extractIndividualIDFromVPToken(vpToken, claimName string) (string, error) {
+	if vpToken == "" {
+		return "", errors.New("vp_token is empty")
+	}
+	jwtPortion := strings.SplitN(vpToken, "~", 2)[0]
+	parts := strings.Split(jwtPortion, ".")
+	if len(parts) != 3 {
+		return "", errors.New("invalid JWT format in vp_token")
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		payload, err = base64.URLEncoding.DecodeString(parts[1])
+		if err != nil {
+			return "", fmt.Errorf("failed to decode vp_token payload: %w", err)
+		}
+	}
+	var claims map[string]interface{}
+	if err := json.Unmarshal(payload, &claims); err != nil {
+		return "", fmt.Errorf("failed to parse vp_token claims: %w", err)
+	}
+	id, ok := claims[claimName].(string)
+	if !ok || id == "" {
+		return "", fmt.Errorf("claim %q not found or empty in vp_token", claimName)
+	}
+	return id, nil
+}
+
 // authenticateWithVP handles OpenID4VP wallet-based authentication (WLA). It passes
 // the vp_token to IDA as a KeyBindedToken in the KYC auth request and maps the
 // IDA response (or error codes) to an AuthnResult or the appropriate eSignet error.
@@ -308,9 +358,15 @@ func (p *mosipAuthnProvider) authenticateWithVP(ctx context.Context, vpToken str
 	identifiers, credentials map[string]interface{},
 	metadata *providers.AuthnMetadata) (*providers.AuthnResult, *common.ServiceError) {
 
-	walletClientID, _ := identifiers[identifierKeyWalletClientID].(string)
-	if walletClientID == "" {
-		return nil, shared.InvalidIndividualIDError
+	claimName := defaultVPIndividualIDClaim
+	if name, ok := identifiers[identifierKeyIndividualIDClaim].(string); ok && name != "" {
+		claimName = name
+	}
+
+	individualID, err := extractIndividualIDFromVPToken(vpToken, claimName)
+	if err != nil {
+		applog.GetLogger().Error(ctx, "failed to extract individual ID from vp_token", applog.Error(err))
+		return nil, shared.VPTokenMissingOrInvalidError
 	}
 
 	tokenFormat := vpDefaultTokenFormat
@@ -339,8 +395,8 @@ func (p *mosipAuthnProvider) authenticateWithVP(ctx context.Context, vpToken str
 		DomainURI:              p.cfg.DomainURI,
 		Env:                    p.cfg.Env,
 		ConsentObtained:        true,
-		IndividualID:           walletClientID,
-		IndividualIDType:       vpIndividualIDType,
+		IndividualID:           individualID,
+		IndividualIDType:       individualIDTypeFromClaimName(claimName),
 		TransactionID:          transactionID,
 		ClaimsMetadataRequired: &claimsMetadataRequired,
 	}
@@ -414,7 +470,7 @@ func (p *mosipAuthnProvider) authenticateWithVP(ctx context.Context, vpToken str
 
 	return &providers.AuthnResult{
 		EntityReferenceToken: psut,
-		AttributeToken:       strings.Join([]string{kycToken, walletClientID, transactionID}, "||"),
+		AttributeToken:       strings.Join([]string{kycToken, individualID, transactionID}, "||"),
 	}, nil
 }
 
