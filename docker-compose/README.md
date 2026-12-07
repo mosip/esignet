@@ -334,11 +334,12 @@ The easiest way to walk through the full OIDC flow is via the included Postman c
 Login with a wallet (`mosip:idp:acr:linked-wallet`) needs a row in the `verifier_client_config` table
 describing the wallet. The local databases seed none, so a wallet login fails with `FET-1077` until
 you add one. Save one of the statements below as `wallet-row.sql`; the `id` must match the flow
-node's `presentation_definition_id` (`esignet-linked-wallet`). Column reference:
-[configuration guide §13](../docs/configuration.md).
+node's `presentation_definition_id` (`esignet-linked-wallet`). The columns are described in the
+[table DDL](../db_scripts/postgresql/mosip_esignet/ddl/esignet-verifier_client_config.sql); the
+provider settings in [configuration guide §13](../docs/configuration.md).
 
-**With a real credential issuer.** Put the issuer's CA certificate in the trust anchor directory as
-`<thumbprint>.pem` (see [`vc-trust-anchors/README.md`](../esignet-service/data/vc-trust-anchors/README.md))
+**With a real credential issuer.** Put the issuer's CA certificate in the trusted issuers directory as
+`<thumbprint>.pem` (see [`trusted-issuers/README.md`](../esignet-service/data/trusted-issuers/README.md))
 and list its thumbprint:
 
 ```sql

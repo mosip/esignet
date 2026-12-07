@@ -176,13 +176,7 @@ CREATE TABLE esignet.verifier_client_config(
 	is_active boolean NOT NULL DEFAULT TRUE,
 	cr_dtimes timestamp NOT NULL,
 	upd_dtimes timestamp,
-	CONSTRAINT pk_vrfclntcfg_id PRIMARY KEY (id),
-	CONSTRAINT chk_vrfclntcfg_client_id_scheme CHECK (client_id_scheme IS NULL
-		OR client_id_scheme IN ('pre-registered', 'x509_san_dns', 'x509_hash', 'redirect_uri')),
-	CONSTRAINT chk_vrfclntcfg_pre_registered_client_id CHECK (client_id_scheme IS NULL
-		OR client_id_scheme <> 'pre-registered' OR client_id IS NOT NULL),
-	CONSTRAINT chk_vrfclntcfg_response_mode CHECK (response_mode IS NULL
-		OR response_mode IN ('direct_post', 'direct_post.jwt'))
+	CONSTRAINT pk_vrfclntcfg_id PRIMARY KEY (id)
 );
 
 -- CI ONLY verifier client config for the linked-wallet flow node (presentation_definition_id

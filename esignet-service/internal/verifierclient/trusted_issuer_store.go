@@ -35,8 +35,8 @@ import (
 	applog "github.com/mosip/esignet/internal/log"
 )
 
-// trustAnchorFileExt is the extension of every trust anchor file: <thumbprint>.pem.
-const trustAnchorFileExt = ".pem"
+// trustedIssuerFileExt is the extension of every trusted issuer CA file: <thumbprint>.pem.
+const trustedIssuerFileExt = ".pem"
 
 // thumbprintPattern is the only accepted thumbprint form: the lowercase hex
 // SHA-256 of the certificate's DER encoding. Validating against it before the
@@ -45,167 +45,168 @@ var thumbprintPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 var (
 	// errInvalidThumbprint is returned for a thumbprint that is not lowercase hex SHA-256.
-	errInvalidThumbprint = errors.New("invalid trust anchor thumbprint")
-	// errNoUsableTrustAnchor is returned when every referenced anchor is outside its validity period.
-	errNoUsableTrustAnchor = errors.New("no referenced trust anchor is currently valid")
+	errInvalidThumbprint = errors.New("invalid trusted issuer thumbprint")
+	// errNoUsableTrustedIssuer is returned when every referenced CA is outside its validity period.
+	errNoUsableTrustedIssuer = errors.New("no referenced trusted issuer CA is currently valid")
 )
 
-// TrustAnchorResolver resolves trust anchor thumbprints to CA certificates.
-type TrustAnchorResolver interface {
+// TrustedIssuerResolver resolves trusted issuer thumbprints to CA certificates.
+type TrustedIssuerResolver interface {
 	// Resolve returns the currently valid certificates for thumbprints, keyed by the base64url
 	// SubjectKeyId of each certificate (the DCQL "aki" value and the key Thunder expects in
 	// VCVerifierClientConfig.TrustedAuthorities).
 	Resolve(ctx context.Context, thumbprints []string) (map[string]*x509.Certificate, error)
 }
 
-// trustAnchor is a loaded, verified trust anchor certificate.
-type trustAnchor struct {
+// trustedIssuerCA is a loaded, verified trusted issuer CA certificate.
+type trustedIssuerCA struct {
 	cert *x509.Certificate
 	ski  string
 }
 
-type cachedTrustAnchor struct {
-	anchor    trustAnchor
+type cachedTrustedIssuerCA struct {
+	ca        trustedIssuerCA
 	expiresAt time.Time
 }
 
-// TrustAnchorStore loads CA certificates from a directory of PEM files, each
+// TrustedIssuerStore loads CA certificates from a directory of PEM files, each
 // named after its SHA-256 thumbprint (<thumbprint>.pem). A file is read once
 // and its parsed certificate is cached in memory for the configured TTL; the
 // next lookup after expiry re-reads it, so a replaced or removed file takes
 // effect within one TTL without a restart.
-type TrustAnchorStore struct {
+type TrustedIssuerStore struct {
 	dir    string
 	ttl    time.Duration
 	now    func() time.Time
 	logger *applog.Logger
 
 	mu    sync.Mutex
-	cache map[string]cachedTrustAnchor
+	cache map[string]cachedTrustedIssuerCA
 }
 
-var _ TrustAnchorResolver = (*TrustAnchorStore)(nil)
+var _ TrustedIssuerResolver = (*TrustedIssuerStore)(nil)
 
-// NewTrustAnchorStore returns a store reading trust anchors from dir and caching
-// each for ttl.
-func NewTrustAnchorStore(dir string, ttl time.Duration) *TrustAnchorStore {
-	return &TrustAnchorStore{
+// NewTrustedIssuerStore returns a store reading trusted issuer CAs from dir and
+// caching each for ttl.
+func NewTrustedIssuerStore(dir string, ttl time.Duration) *TrustedIssuerStore {
+	return &TrustedIssuerStore{
 		dir:    dir,
 		ttl:    ttl,
 		now:    time.Now,
-		logger: applog.GetLogger().Named("verifierclient.trustanchor"),
-		cache:  map[string]cachedTrustAnchor{},
+		logger: applog.GetLogger().Named("verifierclient.trustedissuer"),
+		cache:  map[string]cachedTrustedIssuerCA{},
 	}
 }
 
-// Resolve implements TrustAnchorResolver. Every thumbprint must name a readable,
+// Resolve implements TrustedIssuerResolver. Every thumbprint must name a readable,
 // well-formed CA certificate whose content matches its thumbprint; otherwise the
-// whole call fails, so a misconfigured row fails closed. Anchors outside their
+// whole call fails, so a misconfigured row fails closed. CAs outside their
 // validity period are skipped (so an expired CA can stay listed during rotation),
 // but at least one must remain.
-func (s *TrustAnchorStore) Resolve(ctx context.Context, thumbprints []string) (map[string]*x509.Certificate, error) {
+func (s *TrustedIssuerStore) Resolve(ctx context.Context, thumbprints []string) (map[string]*x509.Certificate, error) {
 	if len(thumbprints) == 0 {
-		return nil, errors.New("no trust anchor thumbprints configured")
+		return nil, errors.New("no trusted issuer thumbprints configured")
 	}
 	now := s.now()
 	out := make(map[string]*x509.Certificate, len(thumbprints))
 	owners := make(map[string]string, len(thumbprints))
 	for _, tp := range thumbprints {
-		anchor, err := s.get(tp, now)
+		ca, err := s.get(tp, now)
 		if err != nil {
 			return nil, err
 		}
-		if now.Before(anchor.cert.NotBefore) || now.After(anchor.cert.NotAfter) {
-			s.logger.Warn(ctx, "skipping trust anchor outside its validity period",
-				applog.String("thumbprint", tp), applog.String("not_after", anchor.cert.NotAfter.UTC().Format(time.RFC3339)))
+		if now.Before(ca.cert.NotBefore) || now.After(ca.cert.NotAfter) {
+			s.logger.Warn(ctx, "skipping trusted issuer CA outside its validity period",
+				applog.String("thumbprint", tp),
+				applog.String("not_after", ca.cert.NotAfter.UTC().Format(time.RFC3339)))
 			continue
 		}
-		// Thunder keys anchors by SubjectKeyId, so two anchors sharing one would shadow each other.
-		if owner, ok := owners[anchor.ski]; ok {
-			return nil, fmt.Errorf("trust anchors %s and %s have the same subject key identifier", owner, tp)
+		// Thunder keys CAs by SubjectKeyId, so two CAs sharing one would shadow each other.
+		if owner, ok := owners[ca.ski]; ok {
+			return nil, fmt.Errorf("trusted issuer CAs %s and %s have the same subject key identifier", owner, tp)
 		}
-		owners[anchor.ski] = tp
-		out[anchor.ski] = anchor.cert
+		owners[ca.ski] = tp
+		out[ca.ski] = ca.cert
 	}
 	if len(out) == 0 {
-		return nil, errNoUsableTrustAnchor
+		return nil, errNoUsableTrustedIssuer
 	}
 	return out, nil
 }
 
-// get returns the cached anchor for thumbprint, loading it from disk on a miss or
+// get returns the cached CA for thumbprint, loading it from disk on a miss or
 // after the cached copy expired. Load errors are not cached.
-func (s *TrustAnchorStore) get(thumbprint string, now time.Time) (trustAnchor, error) {
-	if !thumbprintPattern.MatchString(thumbprint) {
-		return trustAnchor{}, fmt.Errorf("%w: %q", errInvalidThumbprint, thumbprint)
-	}
+func (s *TrustedIssuerStore) get(thumbprint string, now time.Time) (trustedIssuerCA, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if c, ok := s.cache[thumbprint]; ok && now.Before(c.expiresAt) {
-		return c.anchor, nil
+		return c.ca, nil
 	}
-	anchor, err := s.load(thumbprint)
+	ca, err := loadTrustedIssuerCA(s.dir, thumbprint)
 	if err != nil {
 		delete(s.cache, thumbprint)
-		return trustAnchor{}, err
+		return trustedIssuerCA{}, err
 	}
-	s.cache[thumbprint] = cachedTrustAnchor{anchor: anchor, expiresAt: now.Add(s.ttl)}
-	return anchor, nil
+	s.cache[thumbprint] = cachedTrustedIssuerCA{ca: ca, expiresAt: now.Add(s.ttl)}
+	return ca, nil
 }
 
-// load reads and verifies <dir>/<thumbprint>.pem.
-func (s *TrustAnchorStore) load(thumbprint string) (trustAnchor, error) {
-	path := filepath.Join(s.dir, thumbprint+trustAnchorFileExt)
+// loadTrustedIssuerCA reads and verifies <dir>/<thumbprint>.pem.
+func loadTrustedIssuerCA(dir, thumbprint string) (trustedIssuerCA, error) {
+	if !thumbprintPattern.MatchString(thumbprint) {
+		return trustedIssuerCA{}, fmt.Errorf("%w: %q", errInvalidThumbprint, thumbprint)
+	}
+	path := filepath.Join(dir, thumbprint+trustedIssuerFileExt)
 	data, err := os.ReadFile(filepath.Clean(path))
 	if err != nil {
-		return trustAnchor{}, fmt.Errorf("read trust anchor %s: %w", thumbprint, err)
+		return trustedIssuerCA{}, fmt.Errorf("read trusted issuer CA %s: %w", thumbprint, err)
 	}
 	block, _ := pem.Decode(data)
 	if block == nil || block.Type != "CERTIFICATE" {
-		return trustAnchor{}, fmt.Errorf("trust anchor %s: file is not a PEM CERTIFICATE", thumbprint)
+		return trustedIssuerCA{}, fmt.Errorf("trusted issuer CA %s: file is not a PEM CERTIFICATE", thumbprint)
 	}
 	sum := sha256.Sum256(block.Bytes)
 	if hex.EncodeToString(sum[:]) != thumbprint {
-		return trustAnchor{}, fmt.Errorf("trust anchor %s: certificate SHA-256 does not match the file name", thumbprint)
+		return trustedIssuerCA{}, fmt.Errorf(
+			"trusted issuer CA %s: certificate SHA-256 does not match the file name", thumbprint)
 	}
 	cert, err := x509.ParseCertificate(block.Bytes)
 	if err != nil {
-		return trustAnchor{}, fmt.Errorf("trust anchor %s: parse certificate: %w", thumbprint, err)
+		return trustedIssuerCA{}, fmt.Errorf("trusted issuer CA %s: parse certificate: %w", thumbprint, err)
 	}
 	if !cert.BasicConstraintsValid || !cert.IsCA {
-		return trustAnchor{}, fmt.Errorf("trust anchor %s: certificate is not a CA", thumbprint)
+		return trustedIssuerCA{}, fmt.Errorf("trusted issuer CA %s: certificate is not a CA", thumbprint)
 	}
 	ski, err := subjectKeyID(cert)
 	if err != nil {
-		return trustAnchor{}, fmt.Errorf("trust anchor %s: subject key identifier: %w", thumbprint, err)
+		return trustedIssuerCA{}, fmt.Errorf("trusted issuer CA %s: subject key identifier: %w", thumbprint, err)
 	}
-	return trustAnchor{cert: cert, ski: ski}, nil
+	return trustedIssuerCA{cert: cert, ski: ski}, nil
 }
 
-// EngineTrustedAnchors lists every trust anchor file in the directory as a Thunder
-// engine trust anchor entry (name = thumbprint, absolute cert_file path), after
-// verifying each one. Thunder's engine needs at least one configured anchor for
-// issuer chain verification to run at all; the per-verifier TrustedAuthorities
-// returned by the provider then restrict which of them a wallet may present.
-// Files without the .pem extension (e.g. a README) are ignored.
-func (s *TrustAnchorStore) EngineTrustedAnchors() ([]engineconfig.TrustedAnchorEntry, error) {
-	absDir, err := filepath.Abs(s.dir)
+// EngineTrustedAnchors lists every trusted issuer CA file in dir as a Thunder engine
+// trust anchor entry (name = thumbprint, absolute cert_file path), after verifying each
+// one. It is read once at startup and is not cached. Thunder's engine needs at least one
+// configured anchor for issuer chain verification to run at all; the per-verifier
+// TrustedAuthorities returned by the provider then restrict which of them a wallet may
+// present. Files without the .pem extension (e.g. a README) are ignored.
+func EngineTrustedAnchors(dir string) ([]engineconfig.TrustedAnchorEntry, error) {
+	absDir, err := filepath.Abs(dir)
 	if err != nil {
-		return nil, fmt.Errorf("resolve trust anchor directory %q: %w", s.dir, err)
+		return nil, fmt.Errorf("resolve trusted issuers directory %q: %w", dir, err)
 	}
 	entries, err := os.ReadDir(absDir)
 	if err != nil {
-		return nil, fmt.Errorf("read trust anchor directory %q: %w", absDir, err)
+		return nil, fmt.Errorf("read trusted issuers directory %q: %w", absDir, err)
 	}
-	now := s.now()
 	var out []engineconfig.TrustedAnchorEntry
 	for _, e := range entries {
 		name := e.Name()
-		if e.IsDir() || !strings.HasSuffix(name, trustAnchorFileExt) {
+		if e.IsDir() || !strings.HasSuffix(name, trustedIssuerFileExt) {
 			continue
 		}
-		tp := strings.TrimSuffix(name, trustAnchorFileExt)
-		if _, err := s.get(tp, now); err != nil {
+		tp := strings.TrimSuffix(name, trustedIssuerFileExt)
+		if _, err := loadTrustedIssuerCA(absDir, tp); err != nil {
 			return nil, err
 		}
 		out = append(out, engineconfig.TrustedAnchorEntry{Name: tp, CertFile: filepath.Join(absDir, name)})

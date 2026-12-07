@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/jmoiron/sqlx"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
@@ -31,36 +32,38 @@ import (
 const verifierClientConfigCacheNamespace providers.RuntimeStoreNamespace = "verifier:client:config"
 
 // verifierClientConfigProvider implements providers.VCVerifierClientConfigProvider on top of the
-// verifier_client_config table and the trusted issuer CA files in VPConfig.TrustAnchorDir.
+// verifier_client_config table and the trusted issuer CA files in VPConfig.TrustedIssuers.Dir.
 //
 // One row describes how eSignet, acting as the OpenID4VP verifier, talks to one wallet; the
 // OpenID4VP flow node's presentation_definition_id names the row id. Thunder calls the provider on
 // every OpenID4VP step of a login (initiate, request-object fetch, response submission), so the
 // row is cached in the shared runtime store: every replica then serves the same configuration for
-// the lifetime of a login. CA certificates are cached per process by the TrustAnchorResolver.
+// the lifetime of a login. CA certificates are cached per process by the TrustedIssuerResolver.
 type verifierClientConfigProvider struct {
 	q                        vcdb.Querier
-	anchors                  verifierclient.TrustAnchorResolver
+	issuers                  verifierclient.TrustedIssuerResolver
 	cache                    providers.RuntimeStoreProvider
 	cacheTTLSecs             int64
 	enforceKeyBindingDefault bool
 }
 
 // NewVerifierClientConfigProvider returns a providers.VCVerifierClientConfigProvider reading
-// verifier_client_config from conn and resolving trusted issuer CAs through anchors. cache may be
-// nil (no row caching).
-func NewVerifierClientConfigProvider(conn *sqlx.DB, anchors verifierclient.TrustAnchorResolver,
-	cache providers.RuntimeStoreProvider, cfg *config.AppConfig) providers.VCVerifierClientConfigProvider {
-	return NewVerifierClientConfigProviderWithQuerier(vcdb.New(conn, conn.DriverName()), anchors, cache, cfg)
+// verifier_client_config from conn and the trusted issuer CA files from
+// cfg.VPConfig.TrustedIssuers. cache may be nil (no row caching).
+func NewVerifierClientConfigProvider(conn *sqlx.DB, cache providers.RuntimeStoreProvider,
+	cfg *config.AppConfig) providers.VCVerifierClientConfigProvider {
+	issuers := verifierclient.NewTrustedIssuerStore(cfg.VPConfig.TrustedIssuers.Dir,
+		time.Duration(cfg.VPConfig.TrustedIssuers.CacheTTLSecs)*time.Second)
+	return NewVerifierClientConfigProviderWithQuerier(vcdb.New(conn, conn.DriverName()), issuers, cache, cfg)
 }
 
 // NewVerifierClientConfigProviderWithQuerier is NewVerifierClientConfigProvider over an existing
-// vcdb.Querier instead of a database connection.
-func NewVerifierClientConfigProviderWithQuerier(q vcdb.Querier, anchors verifierclient.TrustAnchorResolver,
+// vcdb.Querier and trusted issuer resolver instead of a database connection and CA directory.
+func NewVerifierClientConfigProviderWithQuerier(q vcdb.Querier, issuers verifierclient.TrustedIssuerResolver,
 	cache providers.RuntimeStoreProvider, cfg *config.AppConfig) providers.VCVerifierClientConfigProvider {
 	return &verifierClientConfigProvider{
 		q:            q,
-		anchors:      anchors,
+		issuers:      issuers,
 		cache:        cache,
 		cacheTTLSecs: cfg.VPConfig.VerifierClientConfigCacheTTLSecs,
 		// A row that does not override enforce_key_binding follows the engine's setting, so the
@@ -70,7 +73,7 @@ func NewVerifierClientConfigProviderWithQuerier(q vcdb.Querier, anchors verifier
 }
 
 // GetVCVerifierClientConfigByID implements providers.VCVerifierClientConfigProvider. An unknown or
-// inactive verifierID is a client error; a misconfigured row, a missing or invalid trust anchor
+// inactive verifierID is a client error; a misconfigured row, a missing or invalid trusted issuer CA
 // file, or a database failure is a server error.
 func (p *verifierClientConfigProvider) GetVCVerifierClientConfigByID(ctx context.Context, verifierID string) (
 	*providers.VCVerifierClientConfig, *common.ServiceError) {
@@ -112,7 +115,7 @@ func (p *verifierClientConfigProvider) toConfig(ctx context.Context, row vcdb.Ve
 	// still fails closed.
 	var anchors map[string]*x509.Certificate
 	if len(parsed.trustedIssuers) > 0 {
-		if anchors, err = p.anchors.Resolve(ctx, parsed.trustedIssuers); err != nil {
+		if anchors, err = p.issuers.Resolve(ctx, parsed.trustedIssuers); err != nil {
 			return nil, err
 		}
 	}
@@ -165,7 +168,7 @@ var supportedVerifierResponseModes = map[providers.ResponseMode]bool{
 }
 
 // parsedVerifierClientConfig holds the validated, decoded values of a verifier_client_config row
-// that do not depend on the trust anchor files.
+// that do not depend on the trusted issuer CA files.
 type parsedVerifierClientConfig struct {
 	clientIDScheme       providers.ClientIDScheme
 	responseMode         providers.ResponseMode

@@ -46,20 +46,20 @@ func (f *fakeVerifierClientConfigQuerier) GetActiveVerifierClientConfig(_ contex
 	return f.row, nil
 }
 
-// fakeTrustAnchorResolver resolves known thumbprints to certificates keyed by a fixed SKI.
-type fakeTrustAnchorResolver struct {
+// fakeTrustedIssuerResolver resolves known thumbprints to certificates keyed by a fixed SKI.
+type fakeTrustedIssuerResolver struct {
 	byThumbprint map[string]string // thumbprint -> SKI
 	calls        int
 }
 
-func (f *fakeTrustAnchorResolver) Resolve(_ context.Context, thumbprints []string) (
+func (f *fakeTrustedIssuerResolver) Resolve(_ context.Context, thumbprints []string) (
 	map[string]*x509.Certificate, error) {
 	f.calls++
 	out := map[string]*x509.Certificate{}
 	for _, tp := range thumbprints {
 		ski, ok := f.byThumbprint[tp]
 		if !ok {
-			return nil, fmt.Errorf("read trust anchor %s: file does not exist", tp)
+			return nil, fmt.Errorf("read trusted issuer CA %s: file does not exist", tp)
 		}
 		out[ski] = &x509.Certificate{Raw: []byte(ski)}
 	}
@@ -80,7 +80,7 @@ type VerifierClientConfigProviderTestSuite struct {
 	ctx     context.Context
 	cfg     *config.AppConfig
 	q       *fakeVerifierClientConfigQuerier
-	anchors *fakeTrustAnchorResolver
+	issuers *fakeTrustedIssuerResolver
 	p       providers.VCVerifierClientConfigProvider
 }
 
@@ -105,8 +105,10 @@ func (ts *VerifierClientConfigProviderTestSuite) SetupTest() {
 		IsActive:          true,
 		CrDtimes:          time.Now(),
 	}}
-	ts.anchors = &fakeTrustAnchorResolver{byThumbprint: map[string]string{testCATP1: testCASKI1, testCATP2: testCASKI2}}
-	ts.p = NewVerifierClientConfigProviderWithQuerier(ts.q, ts.anchors, inmemory.Initialize("test"), ts.cfg)
+	ts.issuers = &fakeTrustedIssuerResolver{
+		byThumbprint: map[string]string{testCATP1: testCASKI1, testCATP2: testCASKI2},
+	}
+	ts.p = NewVerifierClientConfigProviderWithQuerier(ts.q, ts.issuers, inmemory.Initialize("test"), ts.cfg)
 }
 
 func (ts *VerifierClientConfigProviderTestSuite) get() *providers.VCVerifierClientConfig {
@@ -187,7 +189,7 @@ func (ts *VerifierClientConfigProviderTestSuite) TestAdditionalConfigOverrides()
 }
 
 // TestEnforcementOffWithoutCAs mirrors the dev/CI seed row: any issuer is accepted and the DCQL
-// carries no trusted_authorities; the trust anchor files are never read.
+// carries no trusted_authorities; the trusted issuer CA files are never read.
 func (ts *VerifierClientConfigProviderTestSuite) TestEnforcementOffWithoutCAs() {
 	ts.q.row.TrustedIssuers = `[]`
 	ts.q.row.AdditionalConfig = vcNullStr(`{"enforce_trusted_issuer":false}`)
@@ -196,7 +198,7 @@ func (ts *VerifierClientConfigProviderTestSuite) TestEnforcementOffWithoutCAs() 
 	ts.Assert().False(*cfg.EnforceTrustedIssuer)
 	ts.Assert().Empty(cfg.TrustedAuthorities)
 	ts.Assert().Empty(cfg.DCQL.Credentials[0].TrustedAuthorities)
-	ts.Assert().Equal(0, ts.anchors.calls)
+	ts.Assert().Equal(0, ts.issuers.calls)
 }
 
 func (ts *VerifierClientConfigProviderTestSuite) TestPreRegisteredScheme() {
@@ -268,7 +270,7 @@ func (ts *VerifierClientConfigProviderTestSuite) TestNotFoundIsNotCached() {
 }
 
 func (ts *VerifierClientConfigProviderTestSuite) TestWorksWithoutCache() {
-	p := NewVerifierClientConfigProviderWithQuerier(ts.q, ts.anchors, nil, ts.cfg)
+	p := NewVerifierClientConfigProviderWithQuerier(ts.q, ts.issuers, nil, ts.cfg)
 	for range 2 {
 		_, svcErr := p.GetVCVerifierClientConfigByID(ts.ctx, "esignet-linked-wallet")
 		ts.Require().Nil(svcErr)

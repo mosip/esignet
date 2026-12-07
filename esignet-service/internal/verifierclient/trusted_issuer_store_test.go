@@ -21,31 +21,31 @@ import (
 	"github.com/stretchr/testify/suite"
 )
 
-type TrustAnchorStoreTestSuite struct {
+type TrustedIssuerStoreTestSuite struct {
 	suite.Suite
 	dir   string
-	store *TrustAnchorStore
+	store *TrustedIssuerStore
 	now   time.Time
 	ctx   context.Context
 }
 
-func TestTrustAnchorStoreTestSuite(t *testing.T) {
-	suite.Run(t, new(TrustAnchorStoreTestSuite))
+func TestTrustedIssuerStoreTestSuite(t *testing.T) {
+	suite.Run(t, new(TrustedIssuerStoreTestSuite))
 }
 
-func (ts *TrustAnchorStoreTestSuite) SetupTest() {
+func (ts *TrustedIssuerStoreTestSuite) SetupTest() {
 	ts.dir = ts.T().TempDir()
 	ts.now = time.Now()
-	ts.store = NewTrustAnchorStore(ts.dir, 24*time.Hour)
+	ts.store = NewTrustedIssuerStore(ts.dir, 24*time.Hour)
 	ts.store.now = func() time.Time { return ts.now }
 	ts.ctx = context.Background()
 }
 
-func (ts *TrustAnchorStoreTestSuite) TestResolveReturnsCertsKeyedBySKI() {
+func (ts *TrustedIssuerStoreTestSuite) TestResolveReturnsCertsKeyedBySKI() {
 	a := newTestCert(ts.T(), certOpts{isCA: true})
 	b := newTestCert(ts.T(), certOpts{isCA: true})
-	writeAnchor(ts.T(), ts.dir, a)
-	writeAnchor(ts.T(), ts.dir, b)
+	writeTrustedIssuerCA(ts.T(), ts.dir, a)
+	writeTrustedIssuerCA(ts.T(), ts.dir, b)
 
 	got, err := ts.store.Resolve(ts.ctx, []string{a.thumbprint, b.thumbprint})
 	ts.Require().NoError(err)
@@ -54,15 +54,15 @@ func (ts *TrustAnchorStoreTestSuite) TestResolveReturnsCertsKeyedBySKI() {
 	ts.Assert().Equal(b.der, got[b.aki].Raw)
 }
 
-func (ts *TrustAnchorStoreTestSuite) TestResolveUsesSubjectKeyIdExtension() {
+func (ts *TrustedIssuerStoreTestSuite) TestResolveUsesSubjectKeyIdExtension() {
 	c := newTestCert(ts.T(), certOpts{isCA: true, ski: []byte{1, 2, 3}})
-	writeAnchor(ts.T(), ts.dir, c)
+	writeTrustedIssuerCA(ts.T(), ts.dir, c)
 	got, err := ts.store.Resolve(ts.ctx, []string{c.thumbprint})
 	ts.Require().NoError(err)
 	ts.Assert().Contains(got, "AQID") // base64url of 01 02 03
 }
 
-func (ts *TrustAnchorStoreTestSuite) TestSubjectKeyIDFallsBackToKeyHash() {
+func (ts *TrustedIssuerStoreTestSuite) TestSubjectKeyIDFallsBackToKeyHash() {
 	c := newTestCert(ts.T(), certOpts{isCA: true})
 	cert, err := x509.ParseCertificate(c.der)
 	ts.Require().NoError(err)
@@ -78,12 +78,12 @@ func (ts *TrustAnchorStoreTestSuite) TestSubjectKeyIDFallsBackToKeyHash() {
 	ts.Assert().Equal(base64.RawURLEncoding.EncodeToString(sum[:]), got)
 }
 
-func (ts *TrustAnchorStoreTestSuite) TestResolveRejectsEmptyList() {
+func (ts *TrustedIssuerStoreTestSuite) TestResolveRejectsEmptyList() {
 	_, err := ts.store.Resolve(ts.ctx, nil)
 	ts.Assert().Error(err)
 }
 
-func (ts *TrustAnchorStoreTestSuite) TestResolveRejectsMalformedThumbprints() {
+func (ts *TrustedIssuerStoreTestSuite) TestResolveRejectsMalformedThumbprints() {
 	for _, tp := range []string{
 		"../../etc/passwd",
 		"ABCDEF" + strings.Repeat("0", 58), // uppercase hex
@@ -96,13 +96,13 @@ func (ts *TrustAnchorStoreTestSuite) TestResolveRejectsMalformedThumbprints() {
 	}
 }
 
-func (ts *TrustAnchorStoreTestSuite) TestResolveFailsWhenFileMissing() {
+func (ts *TrustedIssuerStoreTestSuite) TestResolveFailsWhenFileMissing() {
 	c := newTestCert(ts.T(), certOpts{isCA: true})
 	_, err := ts.store.Resolve(ts.ctx, []string{c.thumbprint})
 	ts.Assert().ErrorIs(err, os.ErrNotExist)
 }
 
-func (ts *TrustAnchorStoreTestSuite) TestResolveFailsWhenContentDoesNotMatchName() {
+func (ts *TrustedIssuerStoreTestSuite) TestResolveFailsWhenContentDoesNotMatchName() {
 	a := newTestCert(ts.T(), certOpts{isCA: true})
 	b := newTestCert(ts.T(), certOpts{isCA: true})
 	writeFile(ts.T(), ts.dir, a.thumbprint+".pem", b.pem()) // swapped content
@@ -111,7 +111,7 @@ func (ts *TrustAnchorStoreTestSuite) TestResolveFailsWhenContentDoesNotMatchName
 	ts.Assert().ErrorContains(err, "does not match")
 }
 
-func (ts *TrustAnchorStoreTestSuite) TestResolveFailsForNonPEM() {
+func (ts *TrustedIssuerStoreTestSuite) TestResolveFailsForNonPEM() {
 	c := newTestCert(ts.T(), certOpts{isCA: true})
 	writeFile(ts.T(), ts.dir, c.thumbprint+".pem", []byte("not a pem"))
 
@@ -119,20 +119,20 @@ func (ts *TrustAnchorStoreTestSuite) TestResolveFailsForNonPEM() {
 	ts.Assert().ErrorContains(err, "not a PEM CERTIFICATE")
 }
 
-func (ts *TrustAnchorStoreTestSuite) TestResolveFailsForNonCA() {
+func (ts *TrustedIssuerStoreTestSuite) TestResolveFailsForNonCA() {
 	c := newTestCert(ts.T(), certOpts{isCA: false})
-	writeAnchor(ts.T(), ts.dir, c)
+	writeTrustedIssuerCA(ts.T(), ts.dir, c)
 
 	_, err := ts.store.Resolve(ts.ctx, []string{c.thumbprint})
 	ts.Assert().ErrorContains(err, "not a CA")
 }
 
-func (ts *TrustAnchorStoreTestSuite) TestResolveSkipsExpiredAnchorDuringRotation() {
+func (ts *TrustedIssuerStoreTestSuite) TestResolveSkipsExpiredAnchorDuringRotation() {
 	expired := newTestCert(ts.T(), certOpts{isCA: true,
 		notBefore: ts.now.Add(-48 * time.Hour), notAfter: ts.now.Add(-time.Hour)})
 	current := newTestCert(ts.T(), certOpts{isCA: true})
-	writeAnchor(ts.T(), ts.dir, expired)
-	writeAnchor(ts.T(), ts.dir, current)
+	writeTrustedIssuerCA(ts.T(), ts.dir, expired)
+	writeTrustedIssuerCA(ts.T(), ts.dir, current)
 
 	got, err := ts.store.Resolve(ts.ctx, []string{expired.thumbprint, current.thumbprint})
 	ts.Require().NoError(err)
@@ -140,28 +140,28 @@ func (ts *TrustAnchorStoreTestSuite) TestResolveSkipsExpiredAnchorDuringRotation
 	ts.Assert().Contains(got, current.aki)
 }
 
-func (ts *TrustAnchorStoreTestSuite) TestResolveFailsWhenAllAnchorsExpired() {
+func (ts *TrustedIssuerStoreTestSuite) TestResolveFailsWhenAllAnchorsExpired() {
 	expired := newTestCert(ts.T(), certOpts{isCA: true,
 		notBefore: ts.now.Add(-48 * time.Hour), notAfter: ts.now.Add(-time.Hour)})
-	writeAnchor(ts.T(), ts.dir, expired)
+	writeTrustedIssuerCA(ts.T(), ts.dir, expired)
 
 	_, err := ts.store.Resolve(ts.ctx, []string{expired.thumbprint})
-	ts.Assert().ErrorIs(err, errNoUsableTrustAnchor)
+	ts.Assert().ErrorIs(err, errNoUsableTrustedIssuer)
 }
 
-func (ts *TrustAnchorStoreTestSuite) TestResolveRejectsDuplicateSKI() {
+func (ts *TrustedIssuerStoreTestSuite) TestResolveRejectsDuplicateSKI() {
 	a := newTestCert(ts.T(), certOpts{isCA: true, ski: []byte{9, 9, 9}})
 	b := newTestCert(ts.T(), certOpts{isCA: true, ski: []byte{9, 9, 9}})
-	writeAnchor(ts.T(), ts.dir, a)
-	writeAnchor(ts.T(), ts.dir, b)
+	writeTrustedIssuerCA(ts.T(), ts.dir, a)
+	writeTrustedIssuerCA(ts.T(), ts.dir, b)
 
 	_, err := ts.store.Resolve(ts.ctx, []string{a.thumbprint, b.thumbprint})
 	ts.Assert().ErrorContains(err, "same subject key identifier")
 }
 
-func (ts *TrustAnchorStoreTestSuite) TestResolveServesFromCacheUntilTTL() {
+func (ts *TrustedIssuerStoreTestSuite) TestResolveServesFromCacheUntilTTL() {
 	c := newTestCert(ts.T(), certOpts{isCA: true})
-	writeAnchor(ts.T(), ts.dir, c)
+	writeTrustedIssuerCA(ts.T(), ts.dir, c)
 	_, err := ts.store.Resolve(ts.ctx, []string{c.thumbprint})
 	ts.Require().NoError(err)
 
@@ -177,15 +177,15 @@ func (ts *TrustAnchorStoreTestSuite) TestResolveServesFromCacheUntilTTL() {
 	ts.Assert().ErrorIs(err, os.ErrNotExist)
 }
 
-func (ts *TrustAnchorStoreTestSuite) TestEngineTrustedAnchorsListsVerifiedPEMFiles() {
+func (ts *TrustedIssuerStoreTestSuite) TestEngineTrustedAnchorsListsVerifiedPEMFiles() {
 	a := newTestCert(ts.T(), certOpts{isCA: true})
 	b := newTestCert(ts.T(), certOpts{isCA: true})
-	writeAnchor(ts.T(), ts.dir, a)
-	writeAnchor(ts.T(), ts.dir, b)
+	writeTrustedIssuerCA(ts.T(), ts.dir, a)
+	writeTrustedIssuerCA(ts.T(), ts.dir, b)
 	writeFile(ts.T(), ts.dir, "README.md", []byte("ignored"))
 	ts.Require().NoError(os.Mkdir(filepath.Join(ts.dir, "subdir"), 0o700))
 
-	got, err := ts.store.EngineTrustedAnchors()
+	got, err := EngineTrustedAnchors(ts.dir)
 	ts.Require().NoError(err)
 	ts.Require().Len(got, 2)
 	for _, e := range got {
@@ -196,20 +196,20 @@ func (ts *TrustAnchorStoreTestSuite) TestEngineTrustedAnchorsListsVerifiedPEMFil
 	ts.Assert().Less(got[0].Name, got[1].Name, "entries are sorted by name")
 }
 
-func (ts *TrustAnchorStoreTestSuite) TestEngineTrustedAnchorsFailsOnBadFile() {
+func (ts *TrustedIssuerStoreTestSuite) TestEngineTrustedAnchorsFailsOnBadFile() {
 	writeFile(ts.T(), ts.dir, "not-a-thumbprint.pem", []byte("x"))
-	_, err := ts.store.EngineTrustedAnchors()
+	_, err := EngineTrustedAnchors(ts.dir)
 	ts.Assert().ErrorIs(err, errInvalidThumbprint)
 }
 
-func (ts *TrustAnchorStoreTestSuite) TestEngineTrustedAnchorsFailsOnMissingDir() {
-	store := NewTrustAnchorStore(filepath.Join(ts.dir, "missing"), time.Hour)
-	_, err := store.EngineTrustedAnchors()
+func (ts *TrustedIssuerStoreTestSuite) TestEngineTrustedAnchorsFailsOnMissingDir() {
+	missing := filepath.Join(ts.dir, "missing")
+	_, err := EngineTrustedAnchors(missing)
 	ts.Assert().ErrorIs(err, os.ErrNotExist)
 }
 
-func (ts *TrustAnchorStoreTestSuite) TestEngineTrustedAnchorsEmptyDir() {
-	got, err := ts.store.EngineTrustedAnchors()
+func (ts *TrustedIssuerStoreTestSuite) TestEngineTrustedAnchorsEmptyDir() {
+	got, err := EngineTrustedAnchors(ts.dir)
 	ts.Require().NoError(err)
 	ts.Assert().Empty(got)
 }

@@ -33,13 +33,7 @@ CREATE TABLE verifier_client_config(
 	is_active boolean NOT NULL DEFAULT TRUE,
 	cr_dtimes timestamp NOT NULL,
 	upd_dtimes timestamp,
-	CONSTRAINT pk_vrfclntcfg_id PRIMARY KEY (id),
-	CONSTRAINT chk_vrfclntcfg_client_id_scheme CHECK (client_id_scheme IS NULL
-		OR client_id_scheme IN ('pre-registered', 'x509_san_dns', 'x509_hash', 'redirect_uri')),
-	CONSTRAINT chk_vrfclntcfg_pre_registered_client_id CHECK (client_id_scheme IS NULL
-		OR client_id_scheme <> 'pre-registered' OR client_id IS NOT NULL),
-	CONSTRAINT chk_vrfclntcfg_response_mode CHECK (response_mode IS NULL
-		OR response_mode IN ('direct_post', 'direct_post.jwt'))
+	CONSTRAINT pk_vrfclntcfg_id PRIMARY KEY (id)
 );
 
 -- COMMENT ON TABLE verifier_client_config IS 'Verifier Client Config: OpenID4VP wallet configurations used by eSignet as the verifier.';
@@ -52,7 +46,7 @@ CREATE TABLE verifier_client_config(
 -- COMMENT ON COLUMN verifier_client_config.credential_format IS 'Credential Format: Credential format requested from the wallet, e.g. dc+sd-jwt or ldp_vc. Required (no default) and not limited by a CHECK constraint.';
 -- COMMENT ON COLUMN verifier_client_config.credential_type IS 'Credential Type: The SD-JWT VC vct value requested from the wallet (DCQL meta.vct_values).';
 -- COMMENT ON COLUMN verifier_client_config.individual_id_claim IS 'Individual ID Claim: Dotted path of the mandatory claim holding the individual ID, e.g. uin or credentialSubject.UIN. Requested in the DCQL and used as the authenticated subject.';
--- COMMENT ON COLUMN verifier_client_config.trusted_issuers IS 'Trusted Issuers: JSON array of lowercase hex SHA-256 thumbprints of the issuer CA certificates. Each CA is a PEM file named <thumbprint>.pem in the configured trust anchor directory (MOSIP_ESIGNET_VC_TRUST_ANCHOR_DIR); the certificates are not stored in the database. At least one is required unless additional_config sets enforce_trusted_issuer to false.';
+-- COMMENT ON COLUMN verifier_client_config.trusted_issuers IS 'Trusted Issuers: JSON array of lowercase hex SHA-256 thumbprints of the issuer CA certificates. Each CA is a PEM file named <thumbprint>.pem in the configured trusted issuers directory (openid4vp.trusted_issuers.dir / MOSIP_ESIGNET_TRUSTED_ISSUERS_DIR); the certificates are not stored in the database. At least one is required unless additional_config sets enforce_trusted_issuer to false.';
 -- COMMENT ON COLUMN verifier_client_config.claim_mappings IS 'Claim Mappings: JSON object renaming verified credential claims (dotted path) to user claim names. NULL keeps claim paths as they are.';
 -- COMMENT ON COLUMN verifier_client_config.additional_config IS 'Additional Config: JSON object of optional policy overrides: enforce_trusted_issuer (default true), enforce_key_binding (default: engine setting, true).';
 -- COMMENT ON COLUMN verifier_client_config.is_active IS 'Is Active: Inactive rows are treated as unknown verifiers.';

@@ -152,13 +152,10 @@ func main() {
 	resourceProvider := engine.NewResourceProvider(appCfg)
 	runtimeCryptoProvider := engine.NewRuntimeCryptoProvider(appCfg, keyMgrSvc, sigSvc, cryptoSvc, authnProvider)
 
-	// Linked-wallet (OpenID4VP) login: wallets are verifier_client_config rows, and their trusted
-	// issuer CAs are <sha256-thumbprint>.pem files in VPConfig.TrustAnchorDir. The same files seed
-	// the engine's trust anchors, so there is one source of truth.
-	trustAnchorStore := verifierclient.NewTrustAnchorStore(appCfg.VPConfig.TrustAnchorDir,
-		time.Duration(appCfg.VPConfig.TrustAnchorCacheTTLSecs)*time.Second)
+	// Linked-wallet (OpenID4VP) login: the trusted issuer CA files also seed the engine's trust
+	// anchors, which must be passed to the engine before it starts.
 	openID4VPConfig := config.GetEngineOpenID4VPConfig(appCfg)
-	openID4VPConfig.TrustedAnchors = loadEngineTrustAnchors(trustAnchorStore, appCfg.VPConfig.TrustAnchorDir, logger)
+	openID4VPConfig.TrustedAnchors = loadEngineTrustAnchors(appCfg.VPConfig.TrustedIssuers.Dir, logger)
 
 	_ = thunderidengine.New(mux,
 		thunderidengine.WithLogConfig(engineconfig.LogConfig{Level: logLevel, Format: "json"}),
@@ -189,7 +186,7 @@ func main() {
 		thunderidengine.WithRuntimeCryptoProvider(runtimeCryptoProvider),
 		thunderidengine.WithOpenID4VPConfig(*openID4VPConfig),
 		thunderidengine.WithVerifierClientConfigProvider(
-			engine.NewVerifierClientConfigProvider(sqlxConn, trustAnchorStore, runtimeStore, appCfg)),
+			engine.NewVerifierClientConfigProvider(sqlxConn, runtimeStore, appCfg)),
 		thunderidengine.WithVCVerifierProviders(engine.NewVCVerifierProviders(appCfg)),
 		thunderidengine.WithOriginConfig(originConfig),
 	)
@@ -247,9 +244,8 @@ func main() {
 // OpenID4VP verifier is always registered, so a missing directory only disables trusted-issuer
 // verification (logged); an invalid CA file fails startup, since a row referencing it could never
 // load.
-func loadEngineTrustAnchors(store *verifierclient.TrustAnchorStore, dir string,
-	logger *applog.Logger) []engineconfig.TrustedAnchorEntry {
-	anchors, err := store.EngineTrustedAnchors()
+func loadEngineTrustAnchors(dir string, logger *applog.Logger) []engineconfig.TrustedAnchorEntry {
+	anchors, err := verifierclient.EngineTrustedAnchors(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		logger.Warn(context.Background(), "trusted issuer CA directory not found; "+
 			"wallet logins that enforce trusted issuers will be rejected", applog.String("dir", dir))

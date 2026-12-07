@@ -399,72 +399,35 @@ narrower per-profile validation — use `/client-mgmt/client` for new integratio
 | `grantTypes` | must be exactly `authorization_code` |
 | `clientAuthMethods` | must be exactly `private_key_jwt` |
 
-## 13. OpenID4VP linked-wallet login (verifier client configs)
+## 13. OpenID4VP linked-wallet login
 
 eSignet acts as an OpenID4VP **verifier** for the linked-wallet login method
-(`mosip:idp:acr:linked-wallet`): the user logs in by presenting a verifiable credential from a
-wallet. The engine's `VCVerifierClientConfigProvider` is implemented in
-`esignet-service/internal/engine/verifier_client_config_provider.go` and is always registered;
-the engine-level OpenID4VP settings come from `config.GetEngineOpenID4VPConfig`.
+(`mosip:idp:acr:linked-wallet`). Wallets are rows of the `verifier_client_config` table, looked up by
+the flow node's `presentation_definition_id`; see the
+[local setup guide](../docker-compose/README.md#linked-wallet-openid4vp-login) for example rows.
+The provider is configured under `openid4vp` in `deployment.yaml`:
 
 | Variable | YAML key | Default |
 |---|---|---|
-| `MOSIP_ESIGNET_VC_TRUST_ANCHOR_DIR` | `verified_presentation.trust_anchor_dir` | `<DATA_DIR>/vc-trust-anchors` |
-| `MOSIP_ESIGNET_VC_TRUST_ANCHOR_CACHE_TTL_SECS` | `verified_presentation.trust_anchor_cache_ttl_secs` | `86400` |
-| — (no env override) | `verified_presentation.verifier_client_config_cache_ttl_secs` | `3600` |
+| `MOSIP_ESIGNET_TRUSTED_ISSUERS_DIR` | `openid4vp.trusted_issuers.dir` | `<DATA_DIR>/trusted-issuers` |
+| `MOSIP_ESIGNET_TRUSTED_ISSUERS_CACHE_TTL_SECS` | `openid4vp.trusted_issuers.cache_ttl_secs` | `86400` |
+| — (no env override) | `openid4vp.verifier_client_config_cache_ttl_secs` | `3600` |
 
-**Wallets** are rows of the `verifier_client_config` table, one per wallet. The OpenID4VP flow
-node's `presentation_definition_id` (`esignet-linked-wallet` in `data/flows/flow-esignet.yaml`)
-names the row `id`. There is no management API yet: rows are provisioned with SQL, and neither the
-`db_scripts` nor the local docker-compose database seed one; see the
-[local setup guide](../docker-compose/README.md#linked-wallet-openid4vp-login) for example rows. Only
-the CI database (`docker-compose/init-ci.sql`) seeds a **CI-only** `esignet-linked-wallet` row that
-accepts any issuer (see below), for the api-test wallet scenarios.
-
-| Column | Meaning |
-|---|---|
-| `id` | Verifier ID; also the DCQL credential query `id` |
-| `wallet_name` | JSON `{ "<lang>": "<name>" }`, UI only |
-| `wallet_uri` | Wallet deep-link base; `NULL` → `openid4vp://` |
-| `client_id_scheme` / `client_id` | `pre-registered` (needs `client_id`) / `x509_san_dns` / `x509_hash` / `redirect_uri`; `NULL` → `x509_san_dns` |
-| `response_mode` | `direct_post` / `direct_post.jwt`; `NULL` → `direct_post.jwt` |
-| `credential_format` | Required, no default. Format requested from the wallet, e.g. `dc+sd-jwt` or `ldp_vc`; not limited by a CHECK constraint, but the provider accepts only formats the engine can verify (currently `dc+sd-jwt`) |
-| `credential_type` | The SD-JWT VC `vct` requested |
-| `individual_id_claim` | Dotted path of the mandatory individual-ID claim (e.g. `uin`); requested in the DCQL and used as the login subject |
-| `trusted_issuers` | JSON array of issuer CA **thumbprints** (see below); at least one unless `enforce_trusted_issuer` is `false` |
-| `claim_mappings` | Optional JSON `{ "<claim path>": "<user claim>" }` |
-| `additional_config` | Optional JSON: `enforce_trusted_issuer` (default `true`), `enforce_key_binding` (default: engine setting, `true`) |
-| `is_active` | Inactive rows behave as unknown verifiers |
-
-**Trusted issuer CA certificates are files, not database rows.** Each CA is a PEM file in
-`MOSIP_ESIGNET_VC_TRUST_ANCHOR_DIR` named `<thumbprint>.pem`, where the thumbprint is the lowercase
-hex SHA-256 of the certificate's DER encoding:
+**Trusted issuer directory.** Each trusted issuer CA certificate is a PEM file in
+`openid4vp.trusted_issuers.dir` named `<thumbprint>.pem`, where the thumbprint is the lowercase hex
+SHA-256 of the certificate's DER encoding:
 
 ```bash
-openssl x509 -in issuer-ca.pem -outform DER | sha256sum   # → <thumbprint>
-cp issuer-ca.pem "$MOSIP_ESIGNET_VC_TRUST_ANCHOR_DIR/<thumbprint>.pem"
+openssl x509 -in issuer-ca.pem -outform DER | sha256sum   # -> <thumbprint>
+cp issuer-ca.pem "$MOSIP_ESIGNET_TRUSTED_ISSUERS_DIR/<thumbprint>.pem"
 ```
 
-No CA file is shipped (`*.pem` is git-ignored); each environment mounts its issuer's CA, and a
-developer testing trusted-issuer checks creates a CA of their own
-(see `esignet-service/data/vc-trust-anchors/README.md`). A file is verified when loaded (PEM
-`CERTIFICATE`, SHA-256 matches the name, CA certificate) and cached in memory for
-`trust_anchor_cache_ttl_secs`, then re-read. At startup every `*.pem` in the directory is also
-registered as an engine trust anchor: an invalid file fails startup, a missing directory is only
-logged. The DCQL query sent to the wallet carries each CA's base64url SubjectKeyId as a
-`trusted_authorities` `aki` value.
+No CA file is shipped (`*.pem` is git-ignored); each environment mounts its issuer CAs here (in
+Kubernetes, a ConfigMap or Secret). A file is checked when loaded (PEM `CERTIFICATE`, SHA-256 matches
+the name, CA certificate). At startup every `*.pem` in the directory is also registered as an engine
+trust anchor: an invalid file fails startup, a missing directory is only logged.
 
-With `"enforce_trusted_issuer": false` and an empty `trusted_issuers`, any issuer is accepted and
-the DCQL carries no `trusted_authorities`. Only the CI seed row and the local-testing example use
-this, because the api-test wallet simulator signs with a fresh self-signed issuer on every run;
-never use it in a real deployment.
-
-Operational notes:
-
-- **Add a wallet or CA:** drop the CA file in the directory, insert/update the row. New rows are
-  visible immediately; changed rows after `verifier_client_config_cache_ttl_secs`.
-- **CA rotation:** list both the old and new thumbprint during the overlap; an expired CA is skipped.
-- **Removing trust in a CA** takes effect after `trust_anchor_cache_ttl_secs` (default 24 h). For an
-  immediate stop, deactivate the row (`is_active = FALSE`) and restart, or flush the cache.
-- Avoid changing `response_mode`, `client_id_scheme` or the CA list while logins are in flight: the
-  engine re-reads the configuration at each OpenID4VP step of a login.
+**Cache TTLs.** A CA file is cached in memory for `trusted_issuers.cache_ttl_secs` and then re-read,
+so a replaced or removed file takes effect within that time without a restart. A wallet row is
+cached for `verifier_client_config_cache_ttl_secs`, so a changed or deactivated row takes effect
+within that time; a newly inserted row is visible immediately.

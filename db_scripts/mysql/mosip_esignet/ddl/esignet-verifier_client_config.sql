@@ -14,7 +14,6 @@
 --   * All string columns stay varchar, as in PostgreSQL: with utf8mb4 their declared widths total
 --     48,912 bytes, within MySQL's 65,535-byte row limit, so none needs TEXT (unlike
 --     client_detail.enc_public_key_cert). Widening a column past that limit requires TEXT.
---   * CHECK constraints are enforced from MySQL 8.0.16.
 --   * The primary key is always reported as PRIMARY by MySQL; the constraint name is ignored.
 -- -------------------------------------------------------------------------------------------------
 
@@ -34,11 +33,5 @@ CREATE TABLE verifier_client_config(
 	is_active boolean NOT NULL DEFAULT TRUE,
 	cr_dtimes datetime(6) NOT NULL,
 	upd_dtimes datetime(6),
-	CONSTRAINT pk_vrfclntcfg_id PRIMARY KEY (id),
-	CONSTRAINT chk_vrfclntcfg_client_id_scheme CHECK (client_id_scheme IS NULL
-		OR client_id_scheme IN ('pre-registered', 'x509_san_dns', 'x509_hash', 'redirect_uri')),
-	CONSTRAINT chk_vrfclntcfg_pre_registered_client_id CHECK (client_id_scheme IS NULL
-		OR client_id_scheme <> 'pre-registered' OR client_id IS NOT NULL),
-	CONSTRAINT chk_vrfclntcfg_response_mode CHECK (response_mode IS NULL
-		OR response_mode IN ('direct_post', 'direct_post.jwt'))
+	CONSTRAINT pk_vrfclntcfg_id PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin;

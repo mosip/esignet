@@ -82,8 +82,8 @@ func (c testCert) pem() []byte {
 	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: c.der})
 }
 
-// writeAnchor writes c into dir as <thumbprint>.pem.
-func writeAnchor(t *testing.T, dir string, c testCert) {
+// writeTrustedIssuerCA writes c into dir as <thumbprint>.pem.
+func writeTrustedIssuerCA(t *testing.T, dir string, c testCert) {
 	t.Helper()
 	writeFile(t, dir, c.thumbprint+".pem", c.pem())
 }

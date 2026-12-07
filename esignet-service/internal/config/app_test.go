@@ -134,6 +134,23 @@ oauth:
 	ts.Require().EqualValues(120, cfg.OAuth.AuthorizationCode.ValidityPeriod)
 }
 
+func (ts *AppConfigTestSuite) TestLoadAppConfigReadsOpenID4VPBlock() {
+	dir := ts.chdirTemp()
+	ts.writeDeploymentYAML(dir, minimalDeploymentYAML+`
+openid4vp:
+  trusted_issuers:
+    dir: /mnt/trusted-issuers
+    cache_ttl_secs: 7200
+  verifier_client_config_cache_ttl_secs: 600
+`)
+
+	cfg, err := LoadAppConfig()
+	ts.Require().NoError(err)
+	ts.Require().Equal("/mnt/trusted-issuers", cfg.VPConfig.TrustedIssuers.Dir)
+	ts.Require().EqualValues(7200, cfg.VPConfig.TrustedIssuers.CacheTTLSecs)
+	ts.Require().EqualValues(600, cfg.VPConfig.VerifierClientConfigCacheTTLSecs)
+}
+
 // The removed `default` key fails startup, so a stale deployment.yaml is noticed rather than
 // silently losing its fallback resource server.
 func (ts *AppConfigTestSuite) TestLoadAppConfigRejectsResourceServerDefaultKey() {
@@ -630,23 +647,23 @@ func (ts *AppConfigTestSuite) TestApplyDefaultsOpenID4VP() {
 	cfg := &AppConfig{}
 	applyDefaults(cfg)
 
-	ts.Require().Equal(filepath.Join("/srv/esignet/data", "vc-trust-anchors"), cfg.VPConfig.TrustAnchorDir)
-	ts.Require().EqualValues(defaultVCTrustAnchorCacheTTLSecs, cfg.VPConfig.TrustAnchorCacheTTLSecs)
+	ts.Require().Equal(filepath.Join("/srv/esignet/data", "trusted-issuers"), cfg.VPConfig.TrustedIssuers.Dir)
+	ts.Require().EqualValues(defaultTrustedIssuersCacheTTLSecs, cfg.VPConfig.TrustedIssuers.CacheTTLSecs)
 	ts.Require().EqualValues(defaultVerifierClientConfigCacheTTLSecs, cfg.VPConfig.VerifierClientConfigCacheTTLSecs)
 }
 
 func (ts *AppConfigTestSuite) TestApplyDefaultsOpenID4VPEnvOverrides() {
 	t := ts.T()
-	t.Setenv("MOSIP_ESIGNET_VC_TRUST_ANCHOR_DIR", "/mnt/trust-anchors")
-	t.Setenv("MOSIP_ESIGNET_VC_TRUST_ANCHOR_CACHE_TTL_SECS", "172800")
+	t.Setenv("MOSIP_ESIGNET_TRUSTED_ISSUERS_DIR", "/mnt/trusted-issuers")
+	t.Setenv("MOSIP_ESIGNET_TRUSTED_ISSUERS_CACHE_TTL_SECS", "172800")
 
 	cfg := &AppConfig{VPConfig: VerifiedPresentationConfig{
-		TrustAnchorDir: "/from/yaml", VerifierClientConfigCacheTTLSecs: 60,
+		TrustedIssuers: TrustedIssuersConfig{Dir: "/from/yaml"}, VerifierClientConfigCacheTTLSecs: 60,
 	}}
 	applyDefaults(cfg)
 
-	ts.Require().Equal("/mnt/trust-anchors", cfg.VPConfig.TrustAnchorDir, "env wins over yaml")
-	ts.Require().EqualValues(172800, cfg.VPConfig.TrustAnchorCacheTTLSecs)
+	ts.Require().Equal("/mnt/trusted-issuers", cfg.VPConfig.TrustedIssuers.Dir, "env wins over yaml")
+	ts.Require().EqualValues(172800, cfg.VPConfig.TrustedIssuers.CacheTTLSecs)
 	ts.Require().EqualValues(60, cfg.VPConfig.VerifierClientConfigCacheTTLSecs, "positive yaml value preserved")
 }
 

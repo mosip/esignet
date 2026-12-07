@@ -1,9 +1,9 @@
-# VC trust anchors
+# Trusted issuers
 
 Issuer CA certificates trusted for linked-wallet (OpenID4VP) login. Each entry of
 `verifier_client_config.trusted_issuers` is the thumbprint of one file here. Configure the
-directory with `MOSIP_ESIGNET_VC_TRUST_ANCHOR_DIR` (default `<DATA_DIR>/vc-trust-anchors`); in
-Kubernetes, mount a ConfigMap or Secret over it.
+directory with `openid4vp.trusted_issuers.dir` in `deployment.yaml` or `MOSIP_ESIGNET_TRUSTED_ISSUERS_DIR`
+(default `<DATA_DIR>/trusted-issuers`); in Kubernetes, mount a ConfigMap or Secret over it.
 
 - One PEM `CERTIFICATE` per file, named `<thumbprint>.pem`.
 - Thumbprint = lowercase hex SHA-256 of the certificate's DER encoding.
