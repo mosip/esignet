@@ -147,6 +147,7 @@ func main() {
 	}
 
 	resourceProvider := engine.NewResourceProvider(appCfg)
+	runtimeCryptoProvider := engine.NewRuntimeCryptoProvider(appCfg, keyMgrSvc, sigSvc, cryptoSvc, authnProvider)
 
 	_ = thunderidengine.New(mux,
 		thunderidengine.WithLogConfig(engineconfig.LogConfig{Level: logLevel, Format: "json"}),
@@ -174,9 +175,10 @@ func main() {
 		thunderidengine.WithTransactioner(engine.NewNoOpTransactioner()),
 		thunderidengine.WithAttestationProvider(engine.NewAttestationProvider(appCfg)),
 		thunderidengine.WithCaptchaValidationProvider(engine.NewCaptchaProvider(&appCfg.CaptchaConfig, commonHTTPClient)),
-		thunderidengine.WithRuntimeCryptoProvider(engine.NewRuntimeCryptoProvider(appCfg, keyMgrSvc, sigSvc, cryptoSvc, authnProvider)),
+		thunderidengine.WithRuntimeCryptoProvider(runtimeCryptoProvider),
 		thunderidengine.WithOpenID4VPConfig(*config.GetEngineOpenID4VPConfig(appCfg)),
-		thunderidengine.WithVerifierClientConfigProvider(engine.NewVerifierClientConfigProvider(appCfg)),
+		thunderidengine.WithVerifierClientConfigProvider(engine.NewVerifierClientConfigProvider(appCfg, runtimeCryptoProvider)),
+		thunderidengine.WithVCVerifierProviders(engine.NewVCVerifierProviders(appCfg)),
 		thunderidengine.WithOriginConfig(originConfig),
 	)
 

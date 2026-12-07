@@ -982,12 +982,13 @@ nodes:
   # While the wallet has not answered it returns INCOMPLETE with no inputs, so onIncomplete is
   # required: without it the engine rejects the empty view with a server error.
   # presentation_definition_id is the verifier ID passed to the VCVerifierClientConfigProvider
-  # (internal/engine/verifier_client_config_provider.go); keep it in step with that config.
+  # (internal/engine/verifier_client_config_provider.go). MOSIP_ESIGNET_OPENID4VP_VERIFIER_ID is
+  # set by cmd/esignet/main.go from the signing certificate (x509_hash) unless set explicitly.
   # Going BACK keeps the pending request in runtime data, so choosing the wallet again resumes it.
   - id: openid4vp_verify
     type: TASK_EXECUTION
     properties:
-      presentation_definition_id: esignet-linked-wallet
+      presentation_definition_id: ${MOSIP_ESIGNET_OPENID4VP_VERIFIER_ID}
       require_user_code_confirmation: true
     executor:
       name: OpenID4VPVerifyExecutor
