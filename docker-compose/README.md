@@ -343,11 +343,11 @@ provider settings in [configuration guide §13](../docs/configuration.md).
 and list its thumbprint:
 
 ```sql
-INSERT INTO verifier_client_config (id, wallet_name, wallet_uri, client_id_scheme, client_id,
+INSERT INTO verifier_client_config (id, wallet_uri, client_id_scheme, client_id,
   response_mode, credential_format, credential_type, individual_id_claim, trusted_issuers,
   claim_mappings, additional_config, is_active, cr_dtimes) VALUES
-('esignet-linked-wallet', '{"@none":"Inji Wallet","eng":"Inji Wallet"}', 'openid4vp://',
-  'pre-registered', 'esignet-verifier', 'direct_post.jwt', 'dc+sd-jwt', '<issuer vct>', 'uin',
+('esignet-linked-wallet', 'openid4vp://', 'pre-registered', 'esignet-verifier',
+  'direct_post.jwt', 'dc+sd-jwt', '<issuer vct>', 'uin',
   '["<sha256 thumbprint of the issuer CA>"]', NULL, NULL, TRUE, NOW());
 ```
 
@@ -356,11 +356,11 @@ issuer on every run, so this row turns the trusted-issuer check off and accepts 
 a local machine only, never in a real deployment:
 
 ```sql
-INSERT INTO verifier_client_config (id, wallet_name, wallet_uri, client_id_scheme, client_id,
+INSERT INTO verifier_client_config (id, wallet_uri, client_id_scheme, client_id,
   response_mode, credential_format, credential_type, individual_id_claim, trusted_issuers,
   claim_mappings, additional_config, is_active, cr_dtimes) VALUES
-('esignet-linked-wallet', '{"@none":"Inji Wallet","eng":"Inji Wallet"}', 'openid4vp://',
-  'pre-registered', 'esignet-verifier', 'direct_post.jwt', 'dc+sd-jwt',
+('esignet-linked-wallet', 'openid4vp://', 'pre-registered', 'esignet-verifier',
+  'direct_post.jwt', 'dc+sd-jwt',
   'https://mosip.io/vct/NationalIDCredential', 'uin', '[]', NULL,
   '{"enforce_trusted_issuer":false}', TRUE, NOW());
 ```

@@ -44,7 +44,7 @@ import (
 	"github.com/mosip/esignet/internal/metrics"
 	"github.com/mosip/esignet/internal/persistence"
 	"github.com/mosip/esignet/internal/security"
-	"github.com/mosip/esignet/internal/verifierclient"
+	"github.com/mosip/esignet/internal/verifierclientconfig"
 )
 
 func main() {
@@ -245,7 +245,7 @@ func main() {
 // verification (logged); an invalid CA file fails startup, since a row referencing it could never
 // load.
 func loadEngineTrustAnchors(dir string, logger *applog.Logger) []engineconfig.TrustedAnchorEntry {
-	anchors, err := verifierclient.EngineTrustedAnchors(dir)
+	anchors, err := verifierclientconfig.EngineTrustedAnchors(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		logger.Warn(context.Background(), "trusted issuer CA directory not found; "+
 			"wallet logins that enforce trusted issuers will be rejected", applog.String("dir", dir))

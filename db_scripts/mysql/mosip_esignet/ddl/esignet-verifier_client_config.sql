@@ -4,26 +4,25 @@
 -- -------------------------------------------------------------------------------------------------
 -- Database Name: mosip_esignet
 -- Table Name : verifier_client_config
--- Purpose    : Verifier Client Config: one row per wallet eSignet accepts for OpenID4VP (linked-wallet)
---              login.
+-- Purpose    : Verifier Client Config: OpenID4VP request and verification settings used by eSignet
+--              for linked-wallet login.
 --
 -- MySQL port of db_scripts/postgresql/mosip_esignet/ddl/esignet-verifier_client_config.sql (column
 -- documentation is kept in that file). MySQL-specific choices:
 --   * datetime(6): microsecond precision and no 2038 upper bound (TIMESTAMP has both limits).
 --   * boolean is an alias of tinyint(1); TRUE is 1.
 --   * All string columns stay varchar, as in PostgreSQL: with utf8mb4 their declared widths total
---     48,912 bytes, within MySQL's 65,535-byte row limit, so none needs TEXT (unlike
+--     44,816 bytes, within MySQL's 65,535-byte row limit, so none needs TEXT (unlike
 --     client_detail.enc_public_key_cert). Widening a column past that limit requires TEXT.
 --   * The primary key is always reported as PRIMARY by MySQL; the constraint name is ignored.
 -- -------------------------------------------------------------------------------------------------
 
 CREATE TABLE verifier_client_config(
 	id varchar(100) NOT NULL,
-	wallet_name varchar(1024) NOT NULL,
 	wallet_uri varchar(2048),
-	client_id_scheme varchar(32),
+	client_id_scheme varchar(32) NOT NULL,
 	client_id varchar(2048),
-	response_mode varchar(32),
+	response_mode varchar(32) NOT NULL,
 	credential_format varchar(32) NOT NULL,
 	credential_type varchar(512) NOT NULL,
 	individual_id_claim varchar(256) NOT NULL,

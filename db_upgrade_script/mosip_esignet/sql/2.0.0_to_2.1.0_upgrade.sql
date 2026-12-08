@@ -9,11 +9,10 @@
 -- No rows are added: each deployment inserts its own wallet rows (see docs/configuration.md §13).
 CREATE TABLE IF NOT EXISTS esignet.verifier_client_config(
 	id varchar(100) NOT NULL,
-	wallet_name varchar(1024) NOT NULL,
 	wallet_uri varchar(2048),
-	client_id_scheme varchar(32),
+	client_id_scheme varchar(32) NOT NULL,
 	client_id varchar(2048),
-	response_mode varchar(32),
+	response_mode varchar(32) NOT NULL,
 	credential_format varchar(32) NOT NULL,
 	credential_type varchar(512) NOT NULL,
 	individual_id_claim varchar(256) NOT NULL,

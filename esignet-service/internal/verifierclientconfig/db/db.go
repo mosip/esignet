@@ -21,7 +21,7 @@ type TX interface {
 	GetContext(ctx context.Context, dest interface{}, query string, args ...interface{}) error
 }
 
-// Querier is the persistence contract the verifierclient provider programs against.
+// Querier is the persistence contract the verifier client config provider programs against.
 type Querier interface {
 	// GetActiveVerifierClientConfig returns the active verifier_client_config row with the given id,
 	// or sql.ErrNoRows when it does not exist or is inactive.
@@ -31,7 +31,7 @@ type Querier interface {
 // verifierClientConfigColumns is the full verifier_client_config column list, in
 // VerifierClientConfig field order. TestColumnsMatchVerifierClientConfig guards it against
 // drifting from the VerifierClientConfig db tags.
-const verifierClientConfigColumns = `id, wallet_name, wallet_uri, client_id_scheme, client_id, response_mode,
+const verifierClientConfigColumns = `id, wallet_uri, client_id_scheme, client_id, response_mode,
 	credential_format, credential_type, individual_id_claim, trusted_issuers, claim_mappings,
 	additional_config, is_active, cr_dtimes, upd_dtimes`
 

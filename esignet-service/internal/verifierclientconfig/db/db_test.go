@@ -83,20 +83,20 @@ func (ts *DBTestSuite) TestGetActiveVerifierClientConfigMapsAllColumns() {
 	q, mock := ts.newMock("postgres")
 	cr := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	rows := sqlmock.NewRows(columnNames()).AddRow(
-		"esignet-linked-wallet", `{"eng":"Inji Wallet"}`, "openid4vp://authorize", "x509_san_dns", nil,
+		"esignet-linked-wallet", "openid4vp://authorize", "x509_san_dns", nil,
 		"direct_post.jwt", "dc+sd-jwt", "https://mosip.io/vct/NationalIDCredential", "UIN",
 		`["b93b"]`, `{"UIN":"individual_id"}`, `{"enforce_trusted_issuer":true}`, true, cr, nil,
 	)
-	mock.ExpectQuery(regexp.QuoteMeta(q.getActiveVerifierClientConfig)).WithArgs("esignet-linked-wallet").WillReturnRows(rows)
+	mock.ExpectQuery(regexp.QuoteMeta(q.getActiveVerifierClientConfig)).
+		WithArgs("esignet-linked-wallet").WillReturnRows(rows)
 
 	got, err := q.GetActiveVerifierClientConfig(context.Background(), "esignet-linked-wallet")
 	ts.Require().NoError(err)
 	ts.Assert().Equal(VerifierClientConfig{
 		ID:                "esignet-linked-wallet",
-		WalletName:        `{"eng":"Inji Wallet"}`,
 		WalletURI:         sql.NullString{String: "openid4vp://authorize", Valid: true},
-		ClientIDScheme:    sql.NullString{String: "x509_san_dns", Valid: true},
-		ResponseMode:      sql.NullString{String: "direct_post.jwt", Valid: true},
+		ClientIDScheme:    "x509_san_dns",
+		ResponseMode:      "direct_post.jwt",
 		CredentialFormat:  "dc+sd-jwt",
 		CredentialType:    "https://mosip.io/vct/NationalIDCredential",
 		IndividualIDClaim: "UIN",
@@ -114,7 +114,8 @@ func (ts *DBTestSuite) TestGetActiveVerifierClientConfigMapsAllColumns() {
 func (ts *DBTestSuite) TestGetActiveVerifierClientConfigMySQLBoolean() {
 	q, mock := ts.newMock("mysql")
 	rows := sqlmock.NewRows(columnNames()).AddRow(
-		"w", `{}`, nil, nil, nil, nil, "dc+sd-jwt", "vct", "UIN", `[]`, nil, nil, int64(1), time.Now(), nil,
+		"w", nil, "x509_hash", nil, "direct_post.jwt", "dc+sd-jwt", "vct", "UIN", `[]`, nil, nil,
+		int64(1), time.Now(), nil,
 	)
 	mock.ExpectQuery(regexp.QuoteMeta(q.getActiveVerifierClientConfig)).WithArgs("w").WillReturnRows(rows)
 

@@ -14,16 +14,15 @@ import (
 // VerifierClientConfig is the verifier_client_config row model. It is hand-maintained
 // alongside db.go; verifierClientConfigColumns must list exactly these db tags.
 //
-// JSON-valued columns (wallet_name, trusted_issuers, claim_mappings,
-// additional_config) are kept as raw strings here and parsed by the
-// verifierclient package, matching how clientmgmt treats client_detail.
+// JSON-valued columns (trusted_issuers, claim_mappings, additional_config) are
+// kept as raw strings here and parsed by the verifier client config provider,
+// matching how clientmgmt treats client_detail.
 type VerifierClientConfig struct {
 	ID                string         `db:"id" json:"id"`
-	WalletName        string         `db:"wallet_name" json:"wallet_name"`
 	WalletURI         sql.NullString `db:"wallet_uri" json:"wallet_uri"`
-	ClientIDScheme    sql.NullString `db:"client_id_scheme" json:"client_id_scheme"`
+	ClientIDScheme    string         `db:"client_id_scheme" json:"client_id_scheme"`
 	ClientID          sql.NullString `db:"client_id" json:"client_id"`
-	ResponseMode      sql.NullString `db:"response_mode" json:"response_mode"`
+	ResponseMode      string         `db:"response_mode" json:"response_mode"`
 	CredentialFormat  string         `db:"credential_format" json:"credential_format"`
 	CredentialType    string         `db:"credential_type" json:"credential_type"`
 	IndividualIDClaim string         `db:"individual_id_claim" json:"individual_id_claim"`

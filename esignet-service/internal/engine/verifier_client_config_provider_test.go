@@ -24,7 +24,7 @@ import (
 	"github.com/mosip/esignet/internal/config"
 	"github.com/mosip/esignet/internal/engine/runtimestores/inmemory"
 	"github.com/mosip/esignet/internal/engine/shared"
-	vcdb "github.com/mosip/esignet/internal/verifierclient/db"
+	vcdb "github.com/mosip/esignet/internal/verifierclientconfig/db"
 )
 
 // fakeVerifierClientConfigQuerier returns a fixed row/error and counts calls.
@@ -93,10 +93,9 @@ func (ts *VerifierClientConfigProviderTestSuite) SetupTest() {
 	ts.cfg = &config.AppConfig{VPConfig: config.VerifiedPresentationConfig{VerifierClientConfigCacheTTLSecs: 3600}}
 	ts.q = &fakeVerifierClientConfigQuerier{row: vcdb.VerifierClientConfig{
 		ID:                "esignet-linked-wallet",
-		WalletName:        `{"eng":"Inji Wallet"}`,
 		WalletURI:         vcNullStr("openid4vp://authorize"),
-		ClientIDScheme:    vcNullStr("x509_san_dns"),
-		ResponseMode:      vcNullStr("direct_post.jwt"),
+		ClientIDScheme:    "x509_san_dns",
+		ResponseMode:      "direct_post.jwt",
 		CredentialFormat:  "dc+sd-jwt",
 		CredentialType:    "https://mosip.io/vct/NationalIDCredential",
 		IndividualIDClaim: "uin",
@@ -161,17 +160,15 @@ func (ts *VerifierClientConfigProviderTestSuite) TestDCQLNestedClaimPathAndSorte
 	ts.Assert().Equal("credentialSubject.UIN", cfg.SubjectClaim)
 }
 
-func (ts *VerifierClientConfigProviderTestSuite) TestNullOptionalColumnsUseEngineDefaults() {
+func (ts *VerifierClientConfigProviderTestSuite) TestNullableColumnsUseEngineDefaults() {
 	ts.q.row.WalletURI = sql.NullString{}
-	ts.q.row.ClientIDScheme = sql.NullString{}
-	ts.q.row.ResponseMode = sql.NullString{}
 	ts.q.row.ClaimMappings = sql.NullString{}
 	ts.q.row.AdditionalConfig = sql.NullString{}
 
 	cfg := ts.get()
 	ts.Assert().Empty(cfg.WalletURI)
-	ts.Assert().Empty(cfg.ClientIDScheme)
-	ts.Assert().Empty(cfg.ResponseMode)
+	ts.Assert().Equal(providers.ClientIDSchemeX509SanDNS, cfg.ClientIDScheme)
+	ts.Assert().Equal(providers.ResponseModeDirectPostJWT, cfg.ResponseMode)
 	ts.Assert().Nil(cfg.ClaimMappings)
 	ts.Assert().True(*cfg.EnforceTrustedIssuer)
 	ts.Assert().True(cfg.DCQL.Credentials[0].RequireCryptographicHolderBinding)
@@ -202,12 +199,21 @@ func (ts *VerifierClientConfigProviderTestSuite) TestEnforcementOffWithoutCAs() 
 }
 
 func (ts *VerifierClientConfigProviderTestSuite) TestPreRegisteredScheme() {
-	ts.q.row.ClientIDScheme = vcNullStr("pre-registered")
+	ts.q.row.ClientIDScheme = "pre-registered"
 	ts.q.row.ClientID = vcNullStr("esignet-verifier")
 
 	cfg := ts.get()
 	ts.Assert().Equal(providers.ClientIDSchemePreRegistered, cfg.ClientIDScheme)
 	ts.Assert().Equal("esignet-verifier", cfg.ClientID)
+}
+
+func (ts *VerifierClientConfigProviderTestSuite) TestX509HashDoesNotRequireConfiguredClientID() {
+	ts.q.row.ClientIDScheme = "x509_hash"
+	ts.q.row.ClientID = sql.NullString{}
+
+	cfg := ts.get()
+	ts.Assert().Equal(providers.ClientIDSchemeX509Hash, cfg.ClientIDScheme)
+	ts.Assert().Empty(cfg.ClientID)
 }
 
 func (ts *VerifierClientConfigProviderTestSuite) TestUnknownOrBlankIDIsClientError() {
@@ -232,14 +238,18 @@ func (ts *VerifierClientConfigProviderTestSuite) TestMisconfiguredRowsAreServerE
 		"empty credential type":       func(r *vcdb.VerifierClientConfig) { r.CredentialType = " " },
 		"empty individual id claim":   func(r *vcdb.VerifierClientConfig) { r.IndividualIDClaim = "" },
 		"malformed claim path":        func(r *vcdb.VerifierClientConfig) { r.IndividualIDClaim = "a..b" },
-		"unknown client_id_scheme":    func(r *vcdb.VerifierClientConfig) { r.ClientIDScheme = vcNullStr("did") },
-		"pre-registered no client_id": func(r *vcdb.VerifierClientConfig) { r.ClientIDScheme = vcNullStr("pre-registered") },
-		"unknown response_mode":       func(r *vcdb.VerifierClientConfig) { r.ResponseMode = vcNullStr("fragment") },
+		"blank client_id_scheme":      func(r *vcdb.VerifierClientConfig) { r.ClientIDScheme = " " },
+		"unknown client_id_scheme":    func(r *vcdb.VerifierClientConfig) { r.ClientIDScheme = "did" },
+		"pre-registered no client_id": func(r *vcdb.VerifierClientConfig) { r.ClientIDScheme = "pre-registered" },
+		"blank response_mode":         func(r *vcdb.VerifierClientConfig) { r.ResponseMode = " " },
+		"unknown response_mode":       func(r *vcdb.VerifierClientConfig) { r.ResponseMode = "fragment" },
 		"trusted_issuers not json":    func(r *vcdb.VerifierClientConfig) { r.TrustedIssuers = "abc" },
 		"no CA while enforcing":       func(r *vcdb.VerifierClientConfig) { r.TrustedIssuers = "[]" },
-		"trusted issuer file missing": func(r *vcdb.VerifierClientConfig) { r.TrustedIssuers = `["` + strings.Repeat("3", 64) + `"]` },
-		"claim_mappings not object":   func(r *vcdb.VerifierClientConfig) { r.ClaimMappings = vcNullStr(`["x"]`) },
-		"additional_config not json":  func(r *vcdb.VerifierClientConfig) { r.AdditionalConfig = vcNullStr(`{`) },
+		"trusted issuer file missing": func(r *vcdb.VerifierClientConfig) {
+			r.TrustedIssuers = `["` + strings.Repeat("3", 64) + `"]`
+		},
+		"claim_mappings not object":  func(r *vcdb.VerifierClientConfig) { r.ClaimMappings = vcNullStr(`["x"]`) },
+		"additional_config not json": func(r *vcdb.VerifierClientConfig) { r.AdditionalConfig = vcNullStr(`{`) },
 	}
 	for name, mutate := range cases {
 		ts.Run(name, func() {

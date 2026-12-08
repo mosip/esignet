@@ -4,12 +4,12 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 
-// Package verifierclient holds the data access behind eSignet's OpenID4VP verifier client
+// Package verifierclientconfig holds the data access behind eSignet's OpenID4VP verifier client
 // configuration: the verifier_client_config table (subpackage db) and the trusted issuer CA
 // certificates, which are PEM files named <sha256-thumbprint>.pem in a mounted directory rather
 // than database rows. The Thunder-facing VCVerifierClientConfigProvider built on top of them
 // lives in internal/engine (verifier_client_config_provider.go).
-package verifierclient
+package verifierclientconfig
 
 import (
 	"context"
@@ -93,7 +93,7 @@ func NewTrustedIssuerStore(dir string, ttl time.Duration) *TrustedIssuerStore {
 		dir:    dir,
 		ttl:    ttl,
 		now:    time.Now,
-		logger: applog.GetLogger().Named("verifierclient.trustedissuer"),
+		logger: applog.GetLogger().Named("verifierclientconfig.trustedissuer"),
 		cache:  map[string]cachedTrustedIssuerCA{},
 	}
 }

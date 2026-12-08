@@ -23,8 +23,8 @@ import (
 	"github.com/mosip/esignet/internal/config"
 	"github.com/mosip/esignet/internal/engine/shared"
 	applog "github.com/mosip/esignet/internal/log"
-	"github.com/mosip/esignet/internal/verifierclient"
-	vcdb "github.com/mosip/esignet/internal/verifierclient/db"
+	"github.com/mosip/esignet/internal/verifierclientconfig"
+	vcdb "github.com/mosip/esignet/internal/verifierclientconfig/db"
 )
 
 // verifierClientConfigCacheNamespace isolates cached verifier_client_config rows in the shared
@@ -41,7 +41,7 @@ const verifierClientConfigCacheNamespace providers.RuntimeStoreNamespace = "veri
 // the lifetime of a login. CA certificates are cached per process by the TrustedIssuerResolver.
 type verifierClientConfigProvider struct {
 	q                        vcdb.Querier
-	issuers                  verifierclient.TrustedIssuerResolver
+	issuers                  verifierclientconfig.TrustedIssuerResolver
 	cache                    providers.RuntimeStoreProvider
 	cacheTTLSecs             int64
 	enforceKeyBindingDefault bool
@@ -52,14 +52,14 @@ type verifierClientConfigProvider struct {
 // cfg.VPConfig.TrustedIssuers. cache may be nil (no row caching).
 func NewVerifierClientConfigProvider(conn *sqlx.DB, cache providers.RuntimeStoreProvider,
 	cfg *config.AppConfig) providers.VCVerifierClientConfigProvider {
-	issuers := verifierclient.NewTrustedIssuerStore(cfg.VPConfig.TrustedIssuers.Dir,
+	issuers := verifierclientconfig.NewTrustedIssuerStore(cfg.VPConfig.TrustedIssuers.Dir,
 		time.Duration(cfg.VPConfig.TrustedIssuers.CacheTTLSecs)*time.Second)
 	return NewVerifierClientConfigProviderWithQuerier(vcdb.New(conn, conn.DriverName()), issuers, cache, cfg)
 }
 
 // NewVerifierClientConfigProviderWithQuerier is NewVerifierClientConfigProvider over an existing
 // vcdb.Querier and trusted issuer resolver instead of a database connection and CA directory.
-func NewVerifierClientConfigProviderWithQuerier(q vcdb.Querier, issuers verifierclient.TrustedIssuerResolver,
+func NewVerifierClientConfigProviderWithQuerier(q vcdb.Querier, issuers verifierclientconfig.TrustedIssuerResolver,
 	cache providers.RuntimeStoreProvider, cfg *config.AppConfig) providers.VCVerifierClientConfigProvider {
 	return &verifierClientConfigProvider{
 		q:            q,
@@ -179,9 +179,8 @@ type parsedVerifierClientConfig struct {
 	enforceTrustedIssuer bool
 }
 
-// parseVerifierClientConfig validates row and decodes its JSON columns. Any error means the row is
-// misconfigured; the database CHECK constraints catch most of these on write, this is the
-// read-side safety net.
+// parseVerifierClientConfig validates row and decodes its JSON columns. The schema enforces required
+// fields; protocol-specific values and conditional requirements are validated here when read.
 func parseVerifierClientConfig(row vcdb.VerifierClientConfig) (parsedVerifierClientConfig, error) {
 	var p parsedVerifierClientConfig
 
@@ -199,22 +198,24 @@ func parseVerifierClientConfig(row vcdb.VerifierClientConfig) (parsedVerifierCli
 	}
 	p.individualIDPath = path
 
-	if row.ClientIDScheme.Valid && row.ClientIDScheme.String != "" {
-		p.clientIDScheme = providers.ClientIDScheme(row.ClientIDScheme.String)
-		if !supportedVerifierClientIDSchemes[p.clientIDScheme] {
-			return p, fmt.Errorf("unsupported client_id_scheme %q", p.clientIDScheme)
-		}
+	if strings.TrimSpace(row.ClientIDScheme) == "" {
+		return p, fmt.Errorf("client_id_scheme is empty")
+	}
+	p.clientIDScheme = providers.ClientIDScheme(row.ClientIDScheme)
+	if !supportedVerifierClientIDSchemes[p.clientIDScheme] {
+		return p, fmt.Errorf("unsupported client_id_scheme %q", p.clientIDScheme)
 	}
 	if p.clientIDScheme == providers.ClientIDSchemePreRegistered &&
 		(!row.ClientID.Valid || strings.TrimSpace(row.ClientID.String) == "") {
 		return p, fmt.Errorf("client_id is required for the %q client_id_scheme", p.clientIDScheme)
 	}
 
-	if row.ResponseMode.Valid && row.ResponseMode.String != "" {
-		p.responseMode = providers.ResponseMode(row.ResponseMode.String)
-		if !supportedVerifierResponseModes[p.responseMode] {
-			return p, fmt.Errorf("unsupported response_mode %q", p.responseMode)
-		}
+	if strings.TrimSpace(row.ResponseMode) == "" {
+		return p, fmt.Errorf("response_mode is empty")
+	}
+	p.responseMode = providers.ResponseMode(row.ResponseMode)
+	if !supportedVerifierResponseModes[p.responseMode] {
+		return p, fmt.Errorf("unsupported response_mode %q", p.responseMode)
 	}
 
 	if row.ClaimMappings.Valid && strings.TrimSpace(row.ClaimMappings.String) != "" {

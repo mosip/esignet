@@ -162,11 +162,10 @@ CREATE TABLE esignet.ca_cert_store(
 -- Keep in sync with db_scripts/postgresql/mosip_esignet/ddl/esignet-verifier_client_config.sql
 CREATE TABLE esignet.verifier_client_config(
 	id varchar(100) NOT NULL,
-	wallet_name varchar(1024) NOT NULL,
 	wallet_uri varchar(2048),
-	client_id_scheme varchar(32),
+	client_id_scheme varchar(32) NOT NULL,
 	client_id varchar(2048),
-	response_mode varchar(32),
+	response_mode varchar(32) NOT NULL,
 	credential_format varchar(32) NOT NULL,
 	credential_type varchar(512) NOT NULL,
 	individual_id_claim varchar(256) NOT NULL,
