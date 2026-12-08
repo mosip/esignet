@@ -160,44 +160,103 @@ captcha_box: &captcha_box
     theme: light
     size: normal
 
-# Anchor for otp's required inputs
-otp_inputs: &otp_inputs
-  - ref: username_input
-    identifier: username
-    type: TEXT_INPUT
-    required: true
-  - ref: CAPTCHA_BOX
-    identifier: captcha_token
-    type: CUSTOM
-    required: true
+# Server-side login ID validation rules matching the UI rules above.
+uin_validation: &uin_validation
+  - type: regex
+    value: ^[0-9]+$
+    message: "validation.uin.numeric"
+  - type: maxLength
+    value: 16
+    message: "validation.uin.length"
+  - type: minLength
+    value: 10
+    message: "validation.uin.length"
 
-# Anchor for password's required inputs
-password_inputs: &password_inputs
-  - ref: username_input
-    identifier: username
-    type: TEXT_INPUT
-    required: true
-  - ref: password_input
-    identifier: password
-    type: PASSWORD_INPUT
-    required: true
-    validation:
-      - type: minLength
-        value: 5
-        message: "validation.password.length"
-      - type: regex
-        value: "[a-z]"
-        message: "validation.password.format"
-      - type: regex
-        value: "[A-Z]"
-        message: "validation.password.format"
-      - type: regex
-        value: "[0-9]"
-        message: "validation.password.format"
-  - ref: CAPTCHA_BOX
-    identifier: captcha_token
-    type: CUSTOM
-    required: true
+mobile_validation: &mobile_validation
+  - type: regex
+    value: "^([+]91[0-9]{10}|[+]855[0-9]{9})@phone$"
+    message: "validation.mobile.numeric"
+
+email_validation: &email_validation
+  - type: regex
+    value: "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}@email$"
+    message: "validation.email.format"
+
+# Anchors for login ID inputs submitted by prompt actions
+uin_username_input: &uin_username_input
+  ref: username_input
+  identifier: username
+  type: TEXT_INPUT
+  required: true
+  validation: *uin_validation
+
+mobile_username_input: &mobile_username_input
+  ref: username_input
+  identifier: username
+  type: TEXT_INPUT
+  required: true
+  validation: *mobile_validation
+
+email_username_input: &email_username_input
+  ref: username_input
+  identifier: username
+  type: TEXT_INPUT
+  required: true
+  validation: *email_validation
+
+captcha_input: &captcha_input
+  ref: CAPTCHA_BOX
+  identifier: captcha_token
+  type: CUSTOM
+  required: true
+
+password_field_input: &password_field_input
+  ref: password_input
+  identifier: password
+  type: PASSWORD_INPUT
+  required: true
+  validation:
+    - type: minLength
+      value: 5
+      message: "validation.password.length"
+    - type: regex
+      value: "[a-z]"
+      message: "validation.password.format"
+    - type: regex
+      value: "[A-Z]"
+      message: "validation.password.format"
+    - type: regex
+      value: "[0-9]"
+      message: "validation.password.format"
+
+# Anchor for OTP prompt inputs
+otp_uin_inputs: &otp_uin_inputs
+  - *uin_username_input
+  - *captcha_input
+
+otp_mobile_inputs: &otp_mobile_inputs
+  - *mobile_username_input
+  - *captcha_input
+
+otp_email_inputs: &otp_email_inputs
+  - *email_username_input
+  - *captcha_input
+
+# Anchors for password prompt inputs
+password_uin_inputs: &password_uin_inputs
+  - *uin_username_input
+  - *password_field_input
+  - *captcha_input
+
+password_mobile_inputs: &password_mobile_inputs
+  - *mobile_username_input
+  - *password_field_input
+  - *captcha_input
+
+password_email_inputs: &password_email_inputs
+  - *email_username_input
+  - *password_field_input
+  - *captcha_input
 
 # Anchor for Submit button
 # default id is submit_uin, it can be changed
@@ -371,7 +430,7 @@ nodes:
               id: submit_uin
               label: "{{t(button:get_otp)}}"
     prompts:
-      - inputs: *otp_inputs
+      - inputs: *otp_uin_inputs
         action:
           ref: submit_uin
           nextNode: send_mosip_otp_uin
@@ -401,7 +460,7 @@ nodes:
               id: submit_uin
               label: "{{t(button:get_otp)}}"
     prompts:
-      - inputs: *otp_inputs
+      - inputs: *otp_mobile_inputs
         action:
           ref: submit_uin
           nextNode: send_mosip_otp_mobile
@@ -431,7 +490,7 @@ nodes:
               id: submit_uin
               label: "{{t(button:get_otp)}}"
     prompts:
-      - inputs: *otp_inputs
+      - inputs: *otp_email_inputs
         action:
           ref: submit_uin
           nextNode: send_mosip_otp_email
@@ -588,7 +647,7 @@ nodes:
               id: password_authenticate
               label: "{{t(button:login)}}"
     prompts:
-      - inputs: *password_inputs
+      - inputs: *password_uin_inputs
         action:
           ref: password_authenticate
           nextNode: basic_cred_auth_uin
@@ -621,7 +680,7 @@ nodes:
               id: password_authenticate
               label: "{{t(button:login)}}"
     prompts:
-      - inputs: *password_inputs
+      - inputs: *password_mobile_inputs
         action:
           ref: password_authenticate
           nextNode: basic_cred_auth_mobile
@@ -654,7 +713,7 @@ nodes:
               id: password_authenticate
               label: "{{t(button:login)}}"
     prompts:
-      - inputs: *password_inputs
+      - inputs: *password_email_inputs
         action:
           ref: password_authenticate
           nextNode: basic_cred_auth_email
@@ -742,10 +801,7 @@ nodes:
             - *submit_button
     prompts:
       - inputs:
-          - ref: username_input
-            identifier: username
-            type: TEXT_INPUT
-            required: true
+          - *uin_username_input
         action:
           ref: submit_uin
           nextNode: prompt_biometric
@@ -773,10 +829,7 @@ nodes:
             - *submit_button
     prompts:
       - inputs:
-          - ref: username_input
-            identifier: username
-            type: TEXT_INPUT
-            required: true
+          - *mobile_username_input
         action:
           ref: submit_uin
           nextNode: prompt_biometric
@@ -804,10 +857,7 @@ nodes:
             - *submit_button
     prompts:
       - inputs:
-          - ref: username_input
-            identifier: username
-            type: TEXT_INPUT
-            required: true
+          - *email_username_input
         action:
           ref: submit_uin
           nextNode: prompt_biometric
