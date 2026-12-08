@@ -22,7 +22,7 @@ on:
       - develop
       - develop-go
       - release*
-      - feature/**
+      - feature-**
 
 jobs:
   build_go_esignet:
