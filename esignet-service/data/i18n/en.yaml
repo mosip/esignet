@@ -1048,6 +1048,18 @@ system:
   "flows.executor.errors.nonce_mismatch_desc": The nonce in the ID token claims does not match the expected value
   "flows.executor.errors.openid4vp_expired": The OpenID4VP request expired before a response was received
   "flows.executor.errors.openid4vp_expired_desc": The OpenID4VP presentation request expired before the wallet submitted a response
+  "flows.executor.errors.invalid_user_code": "Incorrect code"
+  "flows.executor.errors.invalid_user_code_desc": "Incorrect code, {{param(attemptsLeft)}} attempt(s) left"
+  "flows.executor.errors.user_code_too_many_attempts": "Too many attempts"
+  "flows.executor.errors.user_code_too_many_attempts_desc": "The code was entered incorrectly too many times. Start again"
+  "flows.executor.errors.user_code_expired": "Code expired"
+  "flows.executor.errors.user_code_expired_desc": "The code expired before it was entered. Start again"
+  "flows.executor.errors.mock_wallet_disabled": "Wallet login is not available"
+  "flows.executor.errors.mock_wallet_disabled_desc": "The mock wallet executor is disabled (MOSIP_ESIGNET_MOCK_WALLET_ENABLED)"
+  "flows.executor.errors.mock_wallet_individual_id_missing": "Wallet login is not configured"
+  "flows.executor.errors.mock_wallet_individual_id_missing_desc": "Set MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID to the identity the mock wallet logs in"
+  "flows.executor.errors.mock_wallet_no_request": "No wallet login in progress"
+  "flows.executor.errors.mock_wallet_no_request_desc": "Scan the QR code with your wallet first, then enter the code shown on your phone"
   "flows.executor.errors.openid4vp_initiate_failed": Failed to initiate the OpenID4VP request
   "flows.executor.errors.openid4vp_initiate_failed_desc": An error occurred while initiating the OpenID4VP presentation request
   "flows.executor.errors.openid4vp_not_configured": OpenID4VP verifier is not configured
@@ -1240,7 +1252,7 @@ button:
   login_password: Login with Password
   login_biometrics: Login with Biometrics
   login_kbi: Login with KBI
-  login_wallet: "Login with Wallet"
+  login_wallet: Login with Wallet
   login_id_uin: UIN/VID
   login_id_mobile: Mobile Number
   login_id_email: Email
@@ -1257,12 +1269,6 @@ otp:
 
 biometric:
   title: Provide your biometrics
-
-wallet:
-  title: "Login with Wallet"
-  scan_instruction: "Scan the QR code with your wallet app and share your credential"
-  user_code_label: "Enter the code shown in your wallet app"
-  refresh_status: "Refresh status"
 
 consent:
   title: "is requesting access to the following:"
@@ -1345,6 +1351,65 @@ app:
   otp.submit: Submit
   back: Back
   esignet_details: eSignet Details
+
+wallet:
+  title: "Login with {{param(walletName)}}"
+  scan_title: "Scan the QR code with your wallet app to log in"
+  default_name: "your digital wallet"
+  qr_alt: "QR code to log in with {{param(walletName)}}"
+  expires_in: "QR code expires in"
+  dont_have_wallet: "Don't have {{param(walletName)}}?"
+  download_now: "Download now"
+  loading_title: "Preparing your login request…"
+  error_title: "We couldn't start the login with {{param(walletName)}}."
+  error_desc: "Check your internet connection, then try again."
+  try_again: "Try again"
+  retry: "Retry"
+  expired_title: "This QR code has expired. Please retry to sign in again."
+  offline_title: "You're offline."
+  offline_desc: "We can't check the status of your login. We'll keep trying."
+  status.pending: "Waiting for you to scan…"
+  status.started_subtitle: "Approve the request on your wallet to continue."
+  status.started: "Continue in your wallet app. Don't close or refresh this page."
+  status.received_subtitle: "You approved the request on your wallet."
+  status.received: "Verifying your credentials. Please don't close or refresh this page."
+  status.failed: "Credential verification failed. Please retry to sign in again."
+  status.verified: "Credential verified."
+  status.verified_desc: "Taking you to the next step…"
+
+user_code:
+  title: "Enter the code shown on your phone"
+  desc: "Your phone is showing a {{param(length)}}-character code. Type it here to finish logging in."
+  input_label: "Login code"
+  expires_in: "Code expires in"
+  expired_title: "This code has expired"
+  expired_desc: "For your security, a code works for a limited time only."
+  expired_desc_minute_one: "For your security, a code works for one minute only."
+  expired_desc_minutes: "For your security, a code works for {{param(count)}} minutes only."
+  expired_desc_seconds: "For your security, a code works for {{param(count)}} seconds only."
+  start_again: "Start again"
+  mismatch: "That code doesn't match. Check your phone and try again."
+  attempt_left_one: "1 attempt left"
+  attempts_left_other: "{{param(count)}} attempts left"
+  invalid_char: "Use letters and numbers only."
+  invalid_char_numeric: "Use numbers only."
+
+code_page:
+  title: "Your login code"
+  desc: "Use this code to finish logging in to {{param(clientName)}}."
+  copy: "Copy code"
+  copied: "Copied"
+  desc_generic: "Use this code to finish logging in."
+  how_title: "How to use it"
+  step_copy: "Copy the code."
+  step_back: "Go back to the eSignet page where you started logging in."
+  step_paste: "Paste or type the code, then click Verify."
+  never_share: "Never share this code with anyone."
+  loading: "Fetching your code…"
+  invalid_title: "This link is no longer valid"
+  invalid_desc: "The link is invalid, has expired or was already used. Start the login again from your wallet."
+  error_title: "Something went wrong"
+  error_desc: "We couldn't fetch your code. Please try again from your wallet."
 
 captcha:
   config.error: CAPTCHA provider configuration is invalid.
