@@ -1262,8 +1262,8 @@ consent:
   authorize_scope: Authorize Scopes
   essential_scope: Essential Permissions
   optional_scope: Voluntary Permissions
-  essential_claims.info: Mandatory user information required by the Service provider
-  optional_claims.info: Additional user information that the resident can choose to share with the Service provider
+  essential_claims.info: Mandatory user information required by the service provider
+  optional_claims.info: Additional User information that resident can choose to share with the service provider.
   optional_claims.toggle_all: Toggle all optional attributes
   authorize_scope.info: Allows Service provider to access these protected services on your behalf
   essential_scope.info: Mandatory access permissions required by the Service provider
