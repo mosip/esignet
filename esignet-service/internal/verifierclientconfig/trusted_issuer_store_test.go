@@ -138,6 +138,16 @@ func (ts *TrustedIssuerStoreTestSuite) TestResolveRejectsTrailingContent() {
 	ts.Assert().ErrorContains(err, "exactly one PEM CERTIFICATE")
 }
 
+func (ts *TrustedIssuerStoreTestSuite) TestResolveAllowsTrailingWhitespace() {
+	c := newTestCert(ts.T(), certOpts{isCA: true})
+	data := append(append([]byte{}, c.pem()...), []byte("\n\t ")...)
+	writeFile(ts.T(), ts.dir, c.thumbprint+".pem", data)
+
+	got, err := ts.store.Resolve(ts.ctx, []string{c.thumbprint})
+	ts.Require().NoError(err)
+	ts.Assert().Contains(got, c.aki)
+}
+
 func (ts *TrustedIssuerStoreTestSuite) TestResolveFailsForNonCA() {
 	c := newTestCert(ts.T(), certOpts{isCA: false})
 	writeTrustedIssuerCA(ts.T(), ts.dir, c)

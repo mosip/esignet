@@ -336,7 +336,14 @@ describing the wallet. The local databases seed none, so a wallet login fails wi
 you add one. Save one of the statements below as `wallet-row.sql`; the `id` must match the flow
 node's `presentation_definition_id` (`esignet-linked-wallet`). The columns are described in the
 [table DDL](../db_scripts/postgresql/mosip_esignet/ddl/esignet-verifier_client_config.sql); the
-provider settings in [configuration guide §13](../docs/configuration.md).
+provider settings are in
+[configuration guide section 13](../docs/configuration.md#13-openid4vp-linked-wallet-login).
+This release accepts only the `dc+sd-jwt` credential format.
+
+The wallet button label comes from the flow and i18n files, not from this table. The existing
+generic wallet option can open any wallet that supports the standard `openid4vp://` URI. A wallet
+that needs a custom URI should have its own verifier row and its own flow option pointing to that
+row's `id`.
 
 **With a real credential issuer.** Put the issuer's CA certificate in the trusted issuers directory as
 `<thumbprint>.pem` (see [`trusted-issuers/README.md`](../esignet-service/data/trusted-issuers/README.md))
@@ -359,7 +366,7 @@ a local machine only, never in a real deployment:
 INSERT INTO verifier_client_config (id, wallet_uri, client_id_scheme, client_id,
   response_mode, credential_format, credential_type, individual_id_claim, trusted_issuers,
   claim_mappings, additional_config, is_active, cr_dtimes) VALUES
-('esignet-linked-wallet', 'openid4vp://', 'pre-registered', 'esignet-verifier',
+('esignet-linked-wallet', 'openid4vp://', 'x509_hash', NULL,
   'direct_post.jwt', 'dc+sd-jwt',
   'https://mosip.io/vct/NationalIDCredential', 'uin', '[]', NULL,
   '{"enforce_trusted_issuer":false}', TRUE, NOW());
@@ -376,6 +383,11 @@ docker compose exec -T database-mysql mysql -uesignetuser -plocaltest mosip_esig
 
 In developer mode, add the same `-f dependent-docker-compose.yaml` (and `-p`) options you used to
 start the stack.
+
+New rows are available immediately because missing rows are not cached. Changes to an existing row,
+including setting `is_active` to `FALSE`, can take up to
+`openid4vp.verifier_client_config_cache_ttl_secs` seconds to appear. Restarting eSignet also clears
+its in-process state.
 
 ---
 

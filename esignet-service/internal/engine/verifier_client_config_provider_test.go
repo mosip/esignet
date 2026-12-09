@@ -13,10 +13,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/jmoiron/sqlx"
 	"github.com/stretchr/testify/suite"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
@@ -50,6 +54,24 @@ func (f *fakeVerifierClientConfigQuerier) GetActiveVerifierClientConfig(_ contex
 type fakeTrustedIssuerResolver struct {
 	byThumbprint map[string]string // thumbprint -> SKI
 	calls        int
+}
+
+type errorRuntimeStore struct {
+	providers.RuntimeStoreProvider
+	getErr error
+	putErr error
+}
+
+func (s *errorRuntimeStore) Get(
+	_ context.Context, _ providers.RuntimeStoreNamespace, _ string,
+) ([]byte, error) {
+	return nil, s.getErr
+}
+
+func (s *errorRuntimeStore) Put(
+	_ context.Context, _ providers.RuntimeStoreNamespace, _ string, _ []byte, _ int64,
+) error {
+	return s.putErr
 }
 
 func (f *fakeTrustedIssuerResolver) Resolve(_ context.Context, thumbprints []string) (
@@ -286,4 +308,50 @@ func (ts *VerifierClientConfigProviderTestSuite) TestWorksWithoutCache() {
 		ts.Require().Nil(svcErr)
 	}
 	ts.Assert().Equal(2, ts.q.calls)
+}
+
+func (ts *VerifierClientConfigProviderTestSuite) TestCacheErrorsDoNotFailConfigLookup() {
+	cacheErr := errors.New("cache unavailable")
+	p := NewVerifierClientConfigProviderWithQuerier(ts.q, ts.issuers,
+		&errorRuntimeStore{getErr: cacheErr, putErr: cacheErr}, ts.cfg)
+
+	config, svcErr := p.GetVCVerifierClientConfigByID(ts.ctx, "esignet-linked-wallet")
+	ts.Require().Nil(svcErr)
+	ts.Require().NotNil(config)
+	ts.Assert().Equal(1, ts.q.calls)
+}
+
+func (ts *VerifierClientConfigProviderTestSuite) TestProviderStartsWhenTrustedIssuerDirectoryIsMissing() {
+	conn, _, err := sqlmock.New()
+	ts.Require().NoError(err)
+	ts.T().Cleanup(func() { _ = conn.Close() })
+	db := sqlx.NewDb(conn, "postgres")
+	cfg := &config.AppConfig{VPConfig: config.VerifiedPresentationConfig{
+		TrustedIssuers: config.TrustedIssuersConfig{
+			Dir:          filepath.Join(ts.T().TempDir(), "missing"),
+			CacheTTLSecs: 60,
+		},
+	}}
+
+	provider, anchors, err := NewVerifierClientConfigProvider(db, nil, cfg)
+	ts.Require().NoError(err)
+	ts.Assert().NotNil(provider)
+	ts.Assert().Empty(anchors)
+}
+
+func (ts *VerifierClientConfigProviderTestSuite) TestProviderRejectsInvalidTrustedIssuerFile() {
+	conn, _, err := sqlmock.New()
+	ts.Require().NoError(err)
+	ts.T().Cleanup(func() { _ = conn.Close() })
+	db := sqlx.NewDb(conn, "postgres")
+	dir := ts.T().TempDir()
+	ts.Require().NoError(os.WriteFile(filepath.Join(dir, "invalid.pem"), []byte("not a certificate"), 0o600))
+	cfg := &config.AppConfig{VPConfig: config.VerifiedPresentationConfig{
+		TrustedIssuers: config.TrustedIssuersConfig{Dir: dir, CacheTTLSecs: 60},
+	}}
+
+	provider, anchors, err := NewVerifierClientConfigProvider(db, nil, cfg)
+	ts.Assert().Error(err)
+	ts.Assert().Nil(provider)
+	ts.Assert().Nil(anchors)
 }

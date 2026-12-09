@@ -6,7 +6,7 @@
 
 -- Linked-wallet (OpenID4VP) login: wallet configurations used by eSignet as the verifier.
 -- Same definition as db_scripts/postgresql/mosip_esignet/ddl/esignet-verifier_client_config.sql.
--- No rows are added: each deployment inserts its own wallet rows (see docs/configuration.md §13).
+-- No rows are added: each deployment inserts its own wallet rows (see docker-compose/README.md).
 CREATE TABLE IF NOT EXISTS esignet.verifier_client_config(
 	id varchar(100) NOT NULL,
 	wallet_uri varchar(2048),

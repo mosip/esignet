@@ -422,10 +422,11 @@ openssl x509 -in issuer-ca.pem -outform DER | sha256sum   # -> <thumbprint>
 cp issuer-ca.pem "$MOSIP_ESIGNET_TRUSTED_ISSUERS_DIR/<thumbprint>.pem"
 ```
 
-No CA file is shipped (`*.pem` is git-ignored); each environment mounts its issuer CAs here (in
-Kubernetes, a ConfigMap or Secret). A file is checked when loaded (PEM `CERTIFICATE`, SHA-256 matches
-the name, CA certificate). At startup every `*.pem` in the directory is also registered as an engine
-trust anchor: an invalid file fails startup, a missing directory is only logged.
+No runtime `.pem` file is shipped (`*.pem` is git-ignored); each environment mounts its issuer CAs
+here with a Kubernetes ConfigMap or Secret. Each file must contain exactly one CA certificate, and
+its SHA-256 hash must match the file name. At startup every `.pem` file is registered as an engine
+trust anchor. An invalid file stops startup; a missing directory is logged and startup continues.
+The public `.pem.example` file in the data directory is ignored by the loader.
 
 **Cache TTLs.** A CA file is cached in memory for `trusted_issuers.cache_ttl_secs` and then re-read,
 so a replaced or removed file takes effect within that time without a restart. A wallet row is

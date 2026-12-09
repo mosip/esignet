@@ -125,7 +125,7 @@ Minimum to start the service:
 | `PORT` | `8088` | HTTP listen port |
 | `MOSIP_ESIGNET_HOST` | `http://localhost:<PORT>` | OIDC issuer / discovery base |
 | `LOG_LEVEL` | `info` | `debug` for verbose tracing |
-| `MOSIP_ESIGNET_TRUSTED_ISSUERS_DIR` | `<DATA_DIR>/trusted-issuers` | Trusted issuer CA files (`<sha256-thumbprint>.pem`) for linked-wallet (OpenID4VP) login; wallets are `verifier_client_config` rows — see [`docs/configuration.md`](../docs/configuration.md) §13 |
+| `MOSIP_ESIGNET_TRUSTED_ISSUERS_DIR` | `<DATA_DIR>/trusted-issuers` | Trusted issuer CA files (`<sha256-thumbprint>.pem`) for linked-wallet login; see [provider settings](../docs/configuration.md#13-openid4vp-linked-wallet-login) and [local setup](../docker-compose/README.md#linked-wallet-openid4vp-login) |
 
 Copy `.env.example` to `.env` for copy-paste local values (including MOSIP/SunbirdRC overrides).
 
