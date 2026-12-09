@@ -12,6 +12,7 @@
 package verifierclientconfig
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha1" //nolint:gosec // RFC 5280 key identifier method, not a security hash.
 	"crypto/sha256"
@@ -69,12 +70,12 @@ type cachedTrustedIssuerCA struct {
 	expiresAt time.Time
 }
 
-// TrustedIssuerStore loads CA certificates from a directory of PEM files, each
+// trustedIssuerStore loads CA certificates from a directory of PEM files, each
 // named after its SHA-256 thumbprint (<thumbprint>.pem). A file is read once
 // and its parsed certificate is cached in memory for the configured TTL; the
 // next lookup after expiry re-reads it, so a replaced or removed file takes
 // effect within one TTL without a restart.
-type TrustedIssuerStore struct {
+type trustedIssuerStore struct {
 	dir    string
 	ttl    time.Duration
 	now    func() time.Time
@@ -84,12 +85,22 @@ type TrustedIssuerStore struct {
 	cache map[string]cachedTrustedIssuerCA
 }
 
-var _ TrustedIssuerResolver = (*TrustedIssuerStore)(nil)
+var _ TrustedIssuerResolver = (*trustedIssuerStore)(nil)
 
-// NewTrustedIssuerStore returns a store reading trusted issuer CAs from dir and
-// caching each for ttl.
-func NewTrustedIssuerStore(dir string, ttl time.Duration) *TrustedIssuerStore {
-	return &TrustedIssuerStore{
+// InitializeTrustedIssuerStore creates the private trusted-issuer store and validates every PEM
+// file that will also be passed to Thunder as an engine trust anchor. The returned resolver remains
+// usable when the directory does not exist, allowing the provider to start for configurations that
+// do not enforce trusted issuers; resolving a configured thumbprint still fails closed.
+func InitializeTrustedIssuerStore(dir string, ttl time.Duration) (
+	TrustedIssuerResolver, []engineconfig.TrustedAnchorEntry, error,
+) {
+	store := newTrustedIssuerStore(dir, ttl)
+	anchors, err := store.initialize()
+	return store, anchors, err
+}
+
+func newTrustedIssuerStore(dir string, ttl time.Duration) *trustedIssuerStore {
+	return &trustedIssuerStore{
 		dir:    dir,
 		ttl:    ttl,
 		now:    time.Now,
@@ -103,7 +114,7 @@ func NewTrustedIssuerStore(dir string, ttl time.Duration) *TrustedIssuerStore {
 // whole call fails, so a misconfigured row fails closed. CAs outside their
 // validity period are skipped (so an expired CA can stay listed during rotation),
 // but at least one must remain.
-func (s *TrustedIssuerStore) Resolve(ctx context.Context, thumbprints []string) (map[string]*x509.Certificate, error) {
+func (s *trustedIssuerStore) Resolve(ctx context.Context, thumbprints []string) (map[string]*x509.Certificate, error) {
 	if len(thumbprints) == 0 {
 		return nil, errors.New("no trusted issuer thumbprints configured")
 	}
@@ -136,7 +147,7 @@ func (s *TrustedIssuerStore) Resolve(ctx context.Context, thumbprints []string) 
 
 // get returns the cached CA for thumbprint, loading it from disk on a miss or
 // after the cached copy expired. Load errors are not cached.
-func (s *TrustedIssuerStore) get(thumbprint string, now time.Time) (trustedIssuerCA, error) {
+func (s *trustedIssuerStore) get(thumbprint string, now time.Time) (trustedIssuerCA, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if c, ok := s.cache[thumbprint]; ok && now.Before(c.expiresAt) {
@@ -161,9 +172,13 @@ func loadTrustedIssuerCA(dir, thumbprint string) (trustedIssuerCA, error) {
 	if err != nil {
 		return trustedIssuerCA{}, fmt.Errorf("read trusted issuer CA %s: %w", thumbprint, err)
 	}
-	block, _ := pem.Decode(data)
+	block, rest := pem.Decode(data)
 	if block == nil || block.Type != "CERTIFICATE" {
 		return trustedIssuerCA{}, fmt.Errorf("trusted issuer CA %s: file is not a PEM CERTIFICATE", thumbprint)
+	}
+	if len(bytes.TrimSpace(rest)) != 0 {
+		return trustedIssuerCA{}, fmt.Errorf(
+			"trusted issuer CA %s: file must contain exactly one PEM CERTIFICATE", thumbprint)
 	}
 	sum := sha256.Sum256(block.Bytes)
 	if hex.EncodeToString(sum[:]) != thumbprint {
@@ -184,31 +199,38 @@ func loadTrustedIssuerCA(dir, thumbprint string) (trustedIssuerCA, error) {
 	return trustedIssuerCA{cert: cert, ski: ski}, nil
 }
 
-// EngineTrustedAnchors lists every trusted issuer CA file in dir as a Thunder engine
-// trust anchor entry (name = thumbprint, absolute cert_file path), after verifying each
-// one. It is read once at startup and is not cached. Thunder's engine needs at least one
-// configured anchor for issuer chain verification to run at all; the per-verifier
-// TrustedAuthorities returned by the provider then restrict which of them a wallet may
-// present. Files without the .pem extension (e.g. a README) are ignored.
-func EngineTrustedAnchors(dir string) ([]engineconfig.TrustedAnchorEntry, error) {
-	absDir, err := filepath.Abs(dir)
+// initialize lists and validates the engine anchors and primes the same private store used by the
+// provider. Thunder uses the global anchors to verify issuers, and the per-verifier
+// TrustedAuthorities restrict which anchors a wallet may present. Non-PEM files and subdirectories
+// are ignored.
+func (s *trustedIssuerStore) initialize() ([]engineconfig.TrustedAnchorEntry, error) {
+	absDir, err := filepath.Abs(s.dir)
 	if err != nil {
-		return nil, fmt.Errorf("resolve trusted issuers directory %q: %w", dir, err)
+		return nil, fmt.Errorf("resolve trusted issuers directory %q: %w", s.dir, err)
 	}
+	s.dir = absDir
 	entries, err := os.ReadDir(absDir)
 	if err != nil {
 		return nil, fmt.Errorf("read trusted issuers directory %q: %w", absDir, err)
 	}
 	var out []engineconfig.TrustedAnchorEntry
+	owners := make(map[string]string, len(entries))
+	now := s.now()
 	for _, e := range entries {
 		name := e.Name()
 		if e.IsDir() || !strings.HasSuffix(name, trustedIssuerFileExt) {
 			continue
 		}
 		tp := strings.TrimSuffix(name, trustedIssuerFileExt)
-		if _, err := loadTrustedIssuerCA(absDir, tp); err != nil {
+		ca, err := loadTrustedIssuerCA(absDir, tp)
+		if err != nil {
 			return nil, err
 		}
+		if owner, ok := owners[ca.ski]; ok {
+			return nil, fmt.Errorf("trusted issuer CAs %s and %s have the same subject key identifier", owner, tp)
+		}
+		owners[ca.ski] = tp
+		s.cache[tp] = cachedTrustedIssuerCA{ca: ca, expiresAt: now.Add(s.ttl)}
 		out = append(out, engineconfig.TrustedAnchorEntry{Name: tp, CertFile: filepath.Join(absDir, name)})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })

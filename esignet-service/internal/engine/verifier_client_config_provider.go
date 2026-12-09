@@ -13,11 +13,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/jmoiron/sqlx"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
+	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	"github.com/mosip/esignet/internal/config"
@@ -30,6 +34,9 @@ import (
 // verifierClientConfigCacheNamespace isolates cached verifier_client_config rows in the shared
 // runtime store.
 const verifierClientConfigCacheNamespace providers.RuntimeStoreNamespace = "verifier:client:config"
+
+// verifierCredentialFormatSDJWT is the credential format supported by this provider.
+const verifierCredentialFormatSDJWT = "dc+sd-jwt"
 
 // verifierClientConfigProvider implements providers.VCVerifierClientConfigProvider on top of the
 // verifier_client_config table and the trusted issuer CA files in VPConfig.TrustedIssuers.Dir.
@@ -47,14 +54,32 @@ type verifierClientConfigProvider struct {
 	enforceKeyBindingDefault bool
 }
 
-// NewVerifierClientConfigProvider returns a providers.VCVerifierClientConfigProvider reading
-// verifier_client_config from conn and the trusted issuer CA files from
-// cfg.VPConfig.TrustedIssuers. cache may be nil (no row caching).
+// NewVerifierClientConfigProvider initializes the provider and the trusted issuer CA files once.
+// The returned anchor entries initialize Thunder's global trust store. cache may be nil.
 func NewVerifierClientConfigProvider(conn *sqlx.DB, cache providers.RuntimeStoreProvider,
-	cfg *config.AppConfig) providers.VCVerifierClientConfigProvider {
-	issuers := verifierclientconfig.NewTrustedIssuerStore(cfg.VPConfig.TrustedIssuers.Dir,
+	cfg *config.AppConfig) (providers.VCVerifierClientConfigProvider, []engineconfig.TrustedAnchorEntry, error) {
+	dir := cfg.VPConfig.TrustedIssuers.Dir
+	issuers, anchors, err := verifierclientconfig.InitializeTrustedIssuerStore(dir,
 		time.Duration(cfg.VPConfig.TrustedIssuers.CacheTTLSecs)*time.Second)
-	return NewVerifierClientConfigProviderWithQuerier(vcdb.New(conn, conn.DriverName()), issuers, cache, cfg)
+	if err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			return nil, nil, fmt.Errorf("initialize trusted issuer CA store: %w", err)
+		}
+		applog.GetLogger().Warn(context.Background(), "trusted issuer CA directory not found; "+
+			"wallet logins that enforce trusted issuers will be rejected", applog.String("dir", dir))
+		anchors = nil
+	} else {
+		if len(anchors) == 0 {
+			applog.GetLogger().Warn(context.Background(), "no trusted issuer CA files found; "+
+				"wallet logins that enforce trusted issuers will be rejected", applog.String("dir", dir))
+		}
+		applog.GetLogger().Info(context.Background(), "trusted issuer CA files loaded",
+			applog.String("dir", dir), applog.Int("count", len(anchors)))
+	}
+
+	provider := NewVerifierClientConfigProviderWithQuerier(
+		vcdb.New(conn, conn.DriverName()), issuers, cache, cfg)
+	return provider, anchors, nil
 }
 
 // NewVerifierClientConfigProviderWithQuerier is NewVerifierClientConfigProvider over an existing
@@ -128,7 +153,7 @@ func (p *verifierClientConfigProvider) toConfig(ctx context.Context, row vcdb.Ve
 
 	return &providers.VCVerifierClientConfig{
 		VerifierID: row.ID,
-		DCQL: buildVerifierDCQL(row.ID, row.CredentialType, parsed.individualIDPath, anchors,
+		DCQL: buildVerifierDCQL(row.ID, row.CredentialFormat, parsed.credentialMeta, parsed.individualIDPath, anchors,
 			requireHolderBinding),
 		// The individual-ID claim is mandatory: a presentation that omits it is rejected.
 		ClaimsOptional:       false,
@@ -142,6 +167,43 @@ func (p *verifierClientConfigProvider) toConfig(ctx context.Context, row vcdb.Ve
 		ResponseMode:         parsed.responseMode,
 		EnforceKeyBinding:    parsed.additional.EnforceKeyBinding,
 	}, nil
+}
+
+// buildVerifierDCQL builds one credential query from validated format-specific metadata. anchors
+// is keyed by base64url SubjectKeyId; sorting the keys keeps the request object deterministic.
+func buildVerifierDCQL(
+	verifierID, credentialFormat string, credentialMeta *providers.DCQLMeta, individualIDPath []interface{},
+	anchors map[string]*x509.Certificate, requireHolderBinding bool,
+) providers.DCQLQuery {
+	credential := providers.DCQLCredentialQuery{
+		ID:                                verifierID,
+		Format:                            credentialFormat,
+		Meta:                              credentialMeta,
+		Claims:                            []providers.DCQLClaimsQuery{{Path: individualIDPath}},
+		RequireCryptographicHolderBinding: requireHolderBinding,
+	}
+	if len(anchors) > 0 {
+		credential.TrustedAuthorities = []providers.DCQLTrustedAuthority{
+			{Type: "aki", Values: slices.Sorted(maps.Keys(anchors))},
+		}
+	}
+	return providers.DCQLQuery{Credentials: []providers.DCQLCredentialQuery{credential}}
+}
+
+// claimPathToSegments converts the configured dotted claim path into DCQL path segments.
+func claimPathToSegments(path string) ([]interface{}, error) {
+	if strings.TrimSpace(path) == "" {
+		return nil, fmt.Errorf("empty claim path")
+	}
+	parts := strings.Split(path, ".")
+	segments := make([]interface{}, 0, len(parts))
+	for _, part := range parts {
+		if part == "" {
+			return nil, fmt.Errorf("malformed claim path %q", path)
+		}
+		segments = append(segments, part)
+	}
+	return segments, nil
 }
 
 // verifierAdditionalConfig is the parsed verifier_client_config.additional_config JSON. Each field
@@ -172,6 +234,7 @@ var supportedVerifierResponseModes = map[providers.ResponseMode]bool{
 type parsedVerifierClientConfig struct {
 	clientIDScheme       providers.ClientIDScheme
 	responseMode         providers.ResponseMode
+	credentialMeta       *providers.DCQLMeta
 	individualIDPath     []interface{}
 	trustedIssuers       []string
 	claimMappings        map[string]string
@@ -184,13 +247,11 @@ type parsedVerifierClientConfig struct {
 func parseVerifierClientConfig(row vcdb.VerifierClientConfig) (parsedVerifierClientConfig, error) {
 	var p parsedVerifierClientConfig
 
-	if row.CredentialFormat != verifierCredentialFormatSDJWT {
-		return p, fmt.Errorf("unsupported credential_format %q (only %q is supported)",
-			row.CredentialFormat, verifierCredentialFormatSDJWT)
+	credentialMeta, err := parseVerifierCredentialMeta(row.CredentialFormat, row.CredentialType)
+	if err != nil {
+		return p, err
 	}
-	if strings.TrimSpace(row.CredentialType) == "" {
-		return p, fmt.Errorf("credential_type is empty")
-	}
+	p.credentialMeta = credentialMeta
 
 	path, err := claimPathToSegments(row.IndividualIDClaim)
 	if err != nil {
@@ -238,6 +299,20 @@ func parseVerifierClientConfig(row vcdb.VerifierClientConfig) (parsedVerifierCli
 		return p, fmt.Errorf("trusted_issuers is empty while enforce_trusted_issuer is on")
 	}
 	return p, nil
+}
+
+// parseVerifierCredentialMeta validates the credential format and builds its DCQL metadata.
+func parseVerifierCredentialMeta(credentialFormat, credentialType string) (*providers.DCQLMeta, error) {
+	if strings.TrimSpace(credentialType) == "" {
+		return nil, fmt.Errorf("credential_type is empty")
+	}
+	switch credentialFormat {
+	case verifierCredentialFormatSDJWT:
+		return &providers.DCQLMeta{VCTValues: []string{credentialType}}, nil
+	default:
+		return nil, fmt.Errorf("unsupported credential_format %q (only %q is supported)",
+			credentialFormat, verifierCredentialFormatSDJWT)
+	}
 }
 
 // getActiveRow returns the active row for id from the cache, falling back to the database and
