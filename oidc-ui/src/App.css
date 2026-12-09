@@ -656,8 +656,9 @@ input[type="password"]::-ms-clear {
 
 .qr-code-status {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  align-items: normal;
+  text-align: center;
+  gap: 0.4rem;
   font-size: 0.875rem;
   color: var(--login-text-color);
 }
@@ -834,6 +835,7 @@ input[type="password"]::-ms-clear {
   border: 2px solid color-mix(in srgb, var(--primary-color) 30%, #ffffff);
   border-top-color: var(--primary-color);
   animation: ui-ring-spin 0.9s linear infinite;
+  margin-top: 2px;
 }
 
 .ui-ring--large {
