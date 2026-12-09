@@ -1054,12 +1054,12 @@ system:
   "flows.executor.errors.user_code_too_many_attempts_desc": "Le code a été saisi incorrectement trop de fois. Recommencez"
   "flows.executor.errors.user_code_expired": "Code expiré"
   "flows.executor.errors.user_code_expired_desc": "Le code a expiré avant d'être saisi. Recommencez"
-  "flows.executor.errors.mock_wallet_disabled": "Wallet login is not available"
-  "flows.executor.errors.mock_wallet_disabled_desc": "The mock wallet executor is disabled (MOSIP_ESIGNET_MOCK_WALLET_ENABLED)"
-  "flows.executor.errors.mock_wallet_individual_id_missing": "Wallet login is not configured"
-  "flows.executor.errors.mock_wallet_individual_id_missing_desc": "Set MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID to the identity the mock wallet logs in"
-  "flows.executor.errors.mock_wallet_no_request": "No wallet login in progress"
-  "flows.executor.errors.mock_wallet_no_request_desc": "Scan the QR code with your wallet first, then enter the code shown on your phone"
+  "flows.executor.errors.mock_wallet_disabled": "La connexion par portefeuille n'est pas disponible"
+  "flows.executor.errors.mock_wallet_disabled_desc": "L'exécuteur du portefeuille simulé est désactivé (MOSIP_ESIGNET_MOCK_WALLET_ENABLED)"
+  "flows.executor.errors.mock_wallet_individual_id_missing": "La connexion par portefeuille n'est pas configurée"
+  "flows.executor.errors.mock_wallet_individual_id_missing_desc": "Définissez MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID sur l'identité avec laquelle le portefeuille simulé se connecte"
+  "flows.executor.errors.mock_wallet_no_request": "Aucune connexion par portefeuille en cours"
+  "flows.executor.errors.mock_wallet_no_request_desc": "Scannez d'abord le code QR avec votre portefeuille, puis saisissez le code affiché sur votre téléphone"
   "flows.executor.errors.openid4vp_initiate_failed": Échec de l'initiation de la requête OpenID4VP
   "flows.executor.errors.openid4vp_initiate_failed_desc": Une erreur s'est produite lors de l'initiation de la requête de présentation OpenID4VP
   "flows.executor.errors.openid4vp_not_configured": Le vérificateur OpenID4VP n'est pas configuré
@@ -1410,6 +1410,8 @@ code_page:
   invalid_desc: "Le lien est invalide, expiré ou déjà utilisé. Relancez la connexion depuis votre portefeuille."
   error_title: "Une erreur s'est produite"
   error_desc: "Impossible de récupérer votre code. Réessayez depuis votre portefeuille."
+  complete_title: "Vous êtes connecté"
+  complete_desc: "Vous pouvez fermer cette page"
 
 captcha:
   config.error: La configuration du fournisseur CAPTCHA n'est pas valide.

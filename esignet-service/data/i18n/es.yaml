@@ -1054,12 +1054,12 @@ system:
   "flows.executor.errors.user_code_too_many_attempts_desc": "El código se introdujo mal demasiadas veces. Empieza de nuevo"
   "flows.executor.errors.user_code_expired": "Código caducado"
   "flows.executor.errors.user_code_expired_desc": "El código caducó antes de introducirse. Empieza de nuevo"
-  "flows.executor.errors.mock_wallet_disabled": "Wallet login is not available"
-  "flows.executor.errors.mock_wallet_disabled_desc": "The mock wallet executor is disabled (MOSIP_ESIGNET_MOCK_WALLET_ENABLED)"
-  "flows.executor.errors.mock_wallet_individual_id_missing": "Wallet login is not configured"
-  "flows.executor.errors.mock_wallet_individual_id_missing_desc": "Set MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID to the identity the mock wallet logs in"
-  "flows.executor.errors.mock_wallet_no_request": "No wallet login in progress"
-  "flows.executor.errors.mock_wallet_no_request_desc": "Scan the QR code with your wallet first, then enter the code shown on your phone"
+  "flows.executor.errors.mock_wallet_disabled": "El inicio de sesión con billetera no está disponible"
+  "flows.executor.errors.mock_wallet_disabled_desc": "El ejecutor de la billetera simulada está deshabilitado (MOSIP_ESIGNET_MOCK_WALLET_ENABLED)"
+  "flows.executor.errors.mock_wallet_individual_id_missing": "El inicio de sesión con billetera no está configurado"
+  "flows.executor.errors.mock_wallet_individual_id_missing_desc": "Configure MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID con la identidad con la que inicia sesión la billetera simulada"
+  "flows.executor.errors.mock_wallet_no_request": "No hay ningún inicio de sesión con billetera en curso"
+  "flows.executor.errors.mock_wallet_no_request_desc": "Escanee primero el código QR con su billetera y luego ingrese el código que se muestra en su teléfono"
   "flows.executor.errors.openid4vp_initiate_failed": Error al iniciar la solicitud OpenID4VP
   "flows.executor.errors.openid4vp_initiate_failed_desc": Se produjo un error al iniciar la solicitud de presentación OpenID4VP
   "flows.executor.errors.openid4vp_not_configured": El verificador OpenID4VP no está configurado
@@ -1410,6 +1410,8 @@ code_page:
   invalid_desc: "El enlace no es válido, ha caducado o ya se usó. Inicia de nuevo el acceso desde tu billetera."
   error_title: "Algo salió mal"
   error_desc: "No pudimos obtener tu código. Inténtalo de nuevo desde tu billetera."
+  complete_title: "Has iniciado sesión"
+  complete_desc: "Puedes cerrar esta página"
 
 captcha:
   config.error: La configuración del proveedor de CAPTCHA no es válida.

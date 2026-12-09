@@ -14,6 +14,7 @@ export default function useCountdown(
 
   useEffect(() => {
     if (!active || expiresAtMs === null) return undefined;
+    setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, [active, expiresAtMs]);

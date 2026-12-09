@@ -1054,12 +1054,12 @@ system:
   "flows.executor.errors.user_code_too_many_attempts_desc": "تم إدخال الرمز بشكل خاطئ مرات كثيرة. ابدأ من جديد"
   "flows.executor.errors.user_code_expired": "انتهت صلاحية الرمز"
   "flows.executor.errors.user_code_expired_desc": "انتهت صلاحية الرمز قبل إدخاله. ابدأ من جديد"
-  "flows.executor.errors.mock_wallet_disabled": "Wallet login is not available"
-  "flows.executor.errors.mock_wallet_disabled_desc": "The mock wallet executor is disabled (MOSIP_ESIGNET_MOCK_WALLET_ENABLED)"
-  "flows.executor.errors.mock_wallet_individual_id_missing": "Wallet login is not configured"
-  "flows.executor.errors.mock_wallet_individual_id_missing_desc": "Set MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID to the identity the mock wallet logs in"
-  "flows.executor.errors.mock_wallet_no_request": "No wallet login in progress"
-  "flows.executor.errors.mock_wallet_no_request_desc": "Scan the QR code with your wallet first, then enter the code shown on your phone"
+  "flows.executor.errors.mock_wallet_disabled": "تسجيل الدخول عبر المحفظة غير متاح"
+  "flows.executor.errors.mock_wallet_disabled_desc": "منفّذ المحفظة التجريبية معطّل (MOSIP_ESIGNET_MOCK_WALLET_ENABLED)"
+  "flows.executor.errors.mock_wallet_individual_id_missing": "تسجيل الدخول عبر المحفظة غير مهيأ"
+  "flows.executor.errors.mock_wallet_individual_id_missing_desc": "اضبط MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID على الهوية التي تسجل بها المحفظة التجريبية الدخول"
+  "flows.executor.errors.mock_wallet_no_request": "لا توجد عملية تسجيل دخول عبر المحفظة قيد التقدم"
+  "flows.executor.errors.mock_wallet_no_request_desc": "امسح رمز الاستجابة السريعة (QR) باستخدام محفظتك أولاً، ثم أدخل الرمز الظاهر على هاتفك"
   "flows.executor.errors.openid4vp_initiate_failed": فشل في بدء طلب OpenID4VP
   "flows.executor.errors.openid4vp_initiate_failed_desc": حدث خطأ أثناء بدء طلب العرض التقديمي OpenID4VP
   "flows.executor.errors.openid4vp_not_configured": مُحقِّق OpenID4VP غير مكوّن
@@ -1410,6 +1410,8 @@ code_page:
   invalid_desc: "الرابط غير صالح أو منتهي الصلاحية أو تم استخدامه من قبل. ابدأ تسجيل الدخول من جديد من محفظتك."
   error_title: "حدث خطأ ما"
   error_desc: "تعذّر جلب الرمز. يرجى المحاولة مرة أخرى من محفظتك."
+  complete_title: "تم تسجيل دخولك"
+  complete_desc: "يمكنك إغلاق هذه الصفحة"
 
 captcha:
   config.error: إعداد موفر خدمة CAPTCHA غير صالح.

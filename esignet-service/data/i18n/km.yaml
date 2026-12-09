@@ -1054,12 +1054,12 @@ system:
   "flows.executor.errors.user_code_too_many_attempts_desc": "កូដត្រូវបានបញ្ចូលខុសច្រើនដងពេក។ ចាប់ផ្ដើមម្ដងទៀត"
   "flows.executor.errors.user_code_expired": "កូដផុតកំណត់"
   "flows.executor.errors.user_code_expired_desc": "កូដបានផុតកំណត់មុនពេលបញ្ចូល។ ចាប់ផ្ដើមម្ដងទៀត"
-  "flows.executor.errors.mock_wallet_disabled": "Wallet login is not available"
-  "flows.executor.errors.mock_wallet_disabled_desc": "The mock wallet executor is disabled (MOSIP_ESIGNET_MOCK_WALLET_ENABLED)"
-  "flows.executor.errors.mock_wallet_individual_id_missing": "Wallet login is not configured"
-  "flows.executor.errors.mock_wallet_individual_id_missing_desc": "Set MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID to the identity the mock wallet logs in"
-  "flows.executor.errors.mock_wallet_no_request": "No wallet login in progress"
-  "flows.executor.errors.mock_wallet_no_request_desc": "Scan the QR code with your wallet first, then enter the code shown on your phone"
+  "flows.executor.errors.mock_wallet_disabled": "ការចូលប្រើប្រាស់តាមរយៈកាបូបឌីជីថលមិនអាចប្រើបានទេ"
+  "flows.executor.errors.mock_wallet_disabled_desc": "កម្មវិធីដំណើរការកាបូបឌីជីថលសាកល្បងត្រូវបានបិទ (MOSIP_ESIGNET_MOCK_WALLET_ENABLED)"
+  "flows.executor.errors.mock_wallet_individual_id_missing": "ការចូលប្រើប្រាស់តាមរយៈកាបូបឌីជីថលមិនទាន់ត្រូវបានកំណត់រចនាសម្ព័ន្ធទេ"
+  "flows.executor.errors.mock_wallet_individual_id_missing_desc": "កំណត់ MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID ទៅជាអត្តសញ្ញាណដែលកាបូបឌីជីថលសាកល្បងប្រើដើម្បីចូល"
+  "flows.executor.errors.mock_wallet_no_request": "មិនមានការចូលប្រើប្រាស់តាមរយៈកាបូបឌីជីថលកំពុងដំណើរការទេ"
+  "flows.executor.errors.mock_wallet_no_request_desc": "ស្កេនកូដ QR ជាមួយកាបូបឌីជីថលរបស់អ្នកជាមុនសិន បន្ទាប់មកបញ្ចូលកូដដែលបង្ហាញនៅលើទូរស័ព្ទរបស់អ្នក"
   "flows.executor.errors.openid4vp_initiate_failed": បរាជ័យក្នុងការចាប់ផ្តើមសំណើ OpenID4VP
   "flows.executor.errors.openid4vp_initiate_failed_desc": មានកំហុសកើតឡើងក្នុងពេលចាប់ផ្តើមសំណើបង្ហាញ OpenID4VP
   "flows.executor.errors.openid4vp_not_configured": OpenID4VP verifier មិនត្រូវបានកំណត់រចនាសម្ព័ន្ធ
@@ -1410,6 +1410,8 @@ code_page:
   invalid_desc: "តំណមិនត្រឹមត្រូវ ផុតកំណត់ ឬត្រូវបានប្រើរួចហើយ។ ចាប់ផ្ដើមការចូលម្ដងទៀតពីកាបូបរបស់អ្នក។"
   error_title: "មានបញ្ហាកើតឡើង"
   error_desc: "យើងមិនអាចទាញយកកូដរបស់អ្នកបានទេ។ សូមព្យាយាមម្ដងទៀតពីកាបូបរបស់អ្នក។"
+  complete_title: "អ្នកបានចូលគណនីហើយ"
+  complete_desc: "អ្នកអាចបិទទំព័រនេះបាន"
 
 captcha:
   config.error: ការកំណត់រចនាសម្ព័ន្ធរបស់អ្នកផ្តល់សេវា CAPTCHA មិនត្រឹមត្រូវទេ។

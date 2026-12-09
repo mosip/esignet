@@ -29,6 +29,8 @@ const I18N = {
   errorTitle: "code_page.error_title",
   errorDesc: "code_page.error_desc",
   inputLabel: "user_code.input_label",
+  completeTitle: "code_page.complete_title",
+  completeDesc: "code_page.complete_desc",
 } as const;
 
 const COPIED_FEEDBACK_MS = 2000;
@@ -96,17 +98,18 @@ export default function UserCodePage() {
     );
   } else if (query.data.completed) {
     body = (
-      <div
-        className="flex flex-col items-center gap-4"
-        data-testid="user-code-page-code"
-      >
-        You are all set. Please proceed for the next step.
-      </div>
-    )
+      <Message
+        testId="user-code-page-completed"
+        title={t(I18N.completeTitle)}
+        description={t(I18N.completeDesc)}
+      />
+    );
   } else {
     const code = query.data.userCode;
     const clientName = query.data.clientName;
-    const boxed = (USER_CODE_LENGTHS as readonly number[]).includes(code.length);
+    const boxed = (USER_CODE_LENGTHS as readonly number[]).includes(
+      code.length,
+    );
     body = (
       <div
         className="flex flex-col items-center gap-4"

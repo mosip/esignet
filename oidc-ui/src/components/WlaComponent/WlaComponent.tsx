@@ -64,7 +64,7 @@ export default function WlaComponent({ component, context }: WlaProps) {
   // Same countdown UserCodeInput runs, so the Verify button disappears together
   // with the boxes when the code expires (Desktop 18).
   const remaining = useCountdown(
-    phase === "user_code" && config.showExpiry ? config.expiresAtMs : null,
+    phase === "user_code" ? config.expiresAtMs : null,
     phase === "user_code",
   );
   const expired = phase === "user_code" && remaining === 0;
@@ -91,6 +91,11 @@ export default function WlaComponent({ component, context }: WlaProps) {
   // submit button in this step for it to pick).
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (phase !== "user_code" || event.key !== "Enter") return;
+    if (
+      !(event.target instanceof HTMLInputElement) ||
+      !event.target.classList.contains("user-code__box")
+    )
+      return;
     event.preventDefault();
     if (canSubmit) submit();
   };

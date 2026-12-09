@@ -1054,12 +1054,12 @@ system:
   "flows.executor.errors.user_code_too_many_attempts_desc": "කේතය වැරදියට බොහෝ වාරයක් ඇතුළත් කර ඇත. නැවත අරඹන්න"
   "flows.executor.errors.user_code_expired": "කේතය කල් ඉකුත් විය"
   "flows.executor.errors.user_code_expired_desc": "ඇතුළත් කිරීමට පෙර කේතය කල් ඉකුත් විය. නැවත අරඹන්න"
-  "flows.executor.errors.mock_wallet_disabled": "Wallet login is not available"
-  "flows.executor.errors.mock_wallet_disabled_desc": "The mock wallet executor is disabled (MOSIP_ESIGNET_MOCK_WALLET_ENABLED)"
-  "flows.executor.errors.mock_wallet_individual_id_missing": "Wallet login is not configured"
-  "flows.executor.errors.mock_wallet_individual_id_missing_desc": "Set MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID to the identity the mock wallet logs in"
-  "flows.executor.errors.mock_wallet_no_request": "No wallet login in progress"
-  "flows.executor.errors.mock_wallet_no_request_desc": "Scan the QR code with your wallet first, then enter the code shown on your phone"
+  "flows.executor.errors.mock_wallet_disabled": "පසුම්බි පිවිසුම ලබා ගත නොහැක"
+  "flows.executor.errors.mock_wallet_disabled_desc": "ආදර්ශ පසුම්බි ක්‍රියාකරු අබල කර ඇත (MOSIP_ESIGNET_MOCK_WALLET_ENABLED)"
+  "flows.executor.errors.mock_wallet_individual_id_missing": "පසුම්බි පිවිසුම වින්‍යාස කර නොමැත"
+  "flows.executor.errors.mock_wallet_individual_id_missing_desc": "ආදර්ශ පසුම්බිය පිවිසෙන අනන්‍යතාවයට MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID සකසන්න"
+  "flows.executor.errors.mock_wallet_no_request": "පසුම්බි පිවිසුමක් සිදු වෙමින් නොමැත"
+  "flows.executor.errors.mock_wallet_no_request_desc": "පළමුව ඔබගේ පසුම්බිය සමඟ QR කේතය ස්කෑන් කරන්න, ඉන්පසු ඔබගේ දුරකථනයේ පෙන්වන කේතය ඇතුළත් කරන්න"
   "flows.executor.errors.openid4vp_initiate_failed": OpenID4VP ඉල්ලීම ආරම්භ කිරීම අසාර්ථක විය
   "flows.executor.errors.openid4vp_initiate_failed_desc": OpenID4VP ඉදිරිපත් කිරීමේ ඉල්ලීම ආරම්භ කිරීමේදී දෝෂයක් සිදු විය
   "flows.executor.errors.openid4vp_not_configured": OpenID4VP සත්‍යාපකය වින්‍යාස කර නොමැත
@@ -1410,6 +1410,8 @@ code_page:
   invalid_desc: "සබැඳිය වලංගු නොවේ, කල් ඉකුත් වී ඇත හෝ දැනටමත් භාවිතා කර ඇත. ඔබේ wallet වෙතින් පිවිසුම නැවත අරඹන්න."
   error_title: "දෝෂයක් ඇතිවිය"
   error_desc: "ඔබේ කේතය ලබා ගැනීමට නොහැකි විය. කරුණාකර ඔබේ wallet වෙතින් නැවත උත්සාහ කරන්න."
+  complete_title: "ඔබ ලොග් වී ඇත"
+  complete_desc: "ඔබට මෙම පිටුව වැසිය හැකිය"
 
 captcha:
   config.error: CAPTCHA සැපයුම්කරුගේ වින්‍යාසය වලංගු නොවේ.

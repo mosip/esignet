@@ -1054,12 +1054,12 @@ system:
   "flows.executor.errors.user_code_too_many_attempts_desc": "कोड कई बार गलत दर्ज किया गया। फिर से शुरू करें"
   "flows.executor.errors.user_code_expired": "कोड की समय-सीमा समाप्त"
   "flows.executor.errors.user_code_expired_desc": "दर्ज करने से पहले कोड की समय-सीमा समाप्त हो गई। फिर से शुरू करें"
-  "flows.executor.errors.mock_wallet_disabled": "Wallet login is not available"
-  "flows.executor.errors.mock_wallet_disabled_desc": "The mock wallet executor is disabled (MOSIP_ESIGNET_MOCK_WALLET_ENABLED)"
-  "flows.executor.errors.mock_wallet_individual_id_missing": "Wallet login is not configured"
-  "flows.executor.errors.mock_wallet_individual_id_missing_desc": "Set MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID to the identity the mock wallet logs in"
-  "flows.executor.errors.mock_wallet_no_request": "No wallet login in progress"
-  "flows.executor.errors.mock_wallet_no_request_desc": "Scan the QR code with your wallet first, then enter the code shown on your phone"
+  "flows.executor.errors.mock_wallet_disabled": "वॉलेट लॉगिन उपलब्ध नहीं है"
+  "flows.executor.errors.mock_wallet_disabled_desc": "मॉक वॉलेट निष्पादक अक्षम है (MOSIP_ESIGNET_MOCK_WALLET_ENABLED)"
+  "flows.executor.errors.mock_wallet_individual_id_missing": "वॉलेट लॉगिन कॉन्फ़िगर नहीं किया गया है"
+  "flows.executor.errors.mock_wallet_individual_id_missing_desc": "MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID को उस पहचान पर सेट करें जिससे मॉक वॉलेट लॉग इन करता है"
+  "flows.executor.errors.mock_wallet_no_request": "कोई वॉलेट लॉगिन प्रगति पर नहीं है"
+  "flows.executor.errors.mock_wallet_no_request_desc": "पहले अपने वॉलेट से क्यूआर (QR) कोड स्कैन करें, फिर अपने फ़ोन पर दिखाई देने वाला कोड दर्ज करें"
   "flows.executor.errors.openid4vp_initiate_failed": OpenID4VP अनुरोध आरंभ करने में विफल
   "flows.executor.errors.openid4vp_initiate_failed_desc": OpenID4VP प्रस्तुति अनुरोध आरंभ करते समय एक त्रुटि हुई
   "flows.executor.errors.openid4vp_not_configured": OpenID4VP वेरिफायर कॉन्फ़िगर नहीं है
@@ -1410,6 +1410,8 @@ code_page:
   invalid_desc: "लिंक अमान्य है, समाप्त हो गया है या पहले ही उपयोग हो चुका है। अपने वॉलेट से लॉगिन फिर से शुरू करें।"
   error_title: "कुछ गलत हो गया"
   error_desc: "हम आपका कोड नहीं ला सके। कृपया अपने वॉलेट से पुनः प्रयास करें।"
+  complete_title: "आप लॉग इन हो चुके हैं"
+  complete_desc: "आप इस पेज को बंद कर सकते हैं"
 
 captcha:
   config.error: CAPTCHA प्रदाता कॉन्फ़िगरेशन अमान्य है।

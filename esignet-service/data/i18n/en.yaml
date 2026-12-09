@@ -1410,6 +1410,8 @@ code_page:
   invalid_desc: "The link is invalid, has expired or was already used. Start the login again from your wallet."
   error_title: "Something went wrong"
   error_desc: "We couldn't fetch your code. Please try again from your wallet."
+  complete_title: "You're logged in"
+  complete_desc: "You can close this page"
 
 captcha:
   config.error: CAPTCHA provider configuration is invalid.

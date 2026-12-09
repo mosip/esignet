@@ -1028,9 +1028,8 @@ nodes:
               # QR phase (QR_CODE options)
               source: openid4vpWalletUri
               size: 200
-              walletLogoUrl: "/images/inji_icon.png"
+              walletLogoUrl: "/images/wallet_icon.svg"
               walletName: Inji
-              appDownloadUri: https://google.com
               pollInterval: 25
               activePollInterval: 20
               # user-code phase (USER_CODE options: length 4|6|8, showDivider, inputMode

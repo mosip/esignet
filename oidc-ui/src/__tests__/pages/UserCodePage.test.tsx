@@ -57,7 +57,7 @@ describe("UserCodePage (Code Page)", () => {
     expect(screen.getByTestId("user-code-page-loading")).toHaveTextContent(
       "Fetching your code…",
     );
-    expect(mockedFetch).toHaveBeenCalledWith("rc-123");
+    expect(mockedFetch).toHaveBeenCalledWith("rc-123", "");
   });
 
   it("shows the code read-only, without an expiry, with a Copy code button and the how-to steps", async () => {

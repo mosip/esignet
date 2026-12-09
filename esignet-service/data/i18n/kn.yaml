@@ -1054,12 +1054,12 @@ system:
   "flows.executor.errors.user_code_too_many_attempts_desc": "ಕೋಡ್ ಅನ್ನು ಹಲವು ಬಾರಿ ತಪ್ಪಾಗಿ ನಮೂದಿಸಲಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಾರಂಭಿಸಿ"
   "flows.executor.errors.user_code_expired": "ಕೋಡ್ ಅವಧಿ ಮುಗಿದಿದೆ"
   "flows.executor.errors.user_code_expired_desc": "ನಮೂದಿಸುವ ಮೊದಲೇ ಕೋಡ್ ಅವಧಿ ಮುಗಿದಿದೆ. ಮತ್ತೆ ಪ್ರಾರಂಭಿಸಿ"
-  "flows.executor.errors.mock_wallet_disabled": "Wallet login is not available"
-  "flows.executor.errors.mock_wallet_disabled_desc": "The mock wallet executor is disabled (MOSIP_ESIGNET_MOCK_WALLET_ENABLED)"
-  "flows.executor.errors.mock_wallet_individual_id_missing": "Wallet login is not configured"
-  "flows.executor.errors.mock_wallet_individual_id_missing_desc": "Set MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID to the identity the mock wallet logs in"
-  "flows.executor.errors.mock_wallet_no_request": "No wallet login in progress"
-  "flows.executor.errors.mock_wallet_no_request_desc": "Scan the QR code with your wallet first, then enter the code shown on your phone"
+  "flows.executor.errors.mock_wallet_disabled": "ವ್ಯಾಲೆಟ್ ಲಾಗಿನ್ ಲಭ್ಯವಿಲ್ಲ"
+  "flows.executor.errors.mock_wallet_disabled_desc": "ಅಣಕು ವ್ಯಾಲೆಟ್ ಎಕ್ಸಿಕ್ಯೂಟರ್ ಅನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ (MOSIP_ESIGNET_MOCK_WALLET_ENABLED)"
+  "flows.executor.errors.mock_wallet_individual_id_missing": "ವ್ಯಾಲೆಟ್ ಲಾಗಿನ್ ಅನ್ನು ಕಾನ್ಫಿಗರ್ ಮಾಡಲಾಗಿಲ್ಲ"
+  "flows.executor.errors.mock_wallet_individual_id_missing_desc": "ಅಣಕು ವ್ಯಾಲೆಟ್ ಲಾಗಿನ್ ಆಗುವ ಗುರುತಿಗೆ MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID ಅನ್ನು ಹೊಂದಿಸಿ"
+  "flows.executor.errors.mock_wallet_no_request": "ಯಾವುದೇ ವ್ಯಾಲೆಟ್ ಲಾಗಿನ್ ಪ್ರಗತಿಯಲ್ಲಿಲ್ಲ"
+  "flows.executor.errors.mock_wallet_no_request_desc": "ಮೊದಲು ನಿಮ್ಮ ವ್ಯಾಲೆಟ್‌ನೊಂದಿಗೆ QR ಕೋಡ್ ಅನ್ನು ಸ್ಕ್ಯಾನ್ ಮಾಡಿ, ನಂತರ ನಿಮ್ಮ ಫೋನ್‌ನಲ್ಲಿ ತೋರಿಸಿರುವ ಕೋಡ್ ಅನ್ನು ನಮೂದಿಸಿ"
   "flows.executor.errors.openid4vp_initiate_failed": OpenID4VP ವಿನಂತಿ ಆರಂಭಿಸಲು ವಿಫಲವಾಗಿದೆ
   "flows.executor.errors.openid4vp_initiate_failed_desc": OpenID4VP ಪ್ರೆಸೆಂಟೇಶನ್ ವಿನಂತಿ ಆರಂಭಿಸುವಾಗ ದೋಷ ಸಂಭವಿಸಿದೆ
   "flows.executor.errors.openid4vp_not_configured": OpenID4VP ಪರಿಶೀಲಕ ಸಂರಚಿಸಲ್ಪಟ್ಟಿಲ್ಲ
@@ -1410,6 +1410,8 @@ code_page:
   invalid_desc: "ಲಿಂಕ್ ಅಮಾನ್ಯವಾಗಿದೆ, ಅವಧಿ ಮುಗಿದಿದೆ ಅಥವಾ ಈಗಾಗಲೇ ಬಳಸಲಾಗಿದೆ. ನಿಮ್ಮ ವಾಲೆಟ್‌ನಿಂದ ಲಾಗಿನ್ ಅನ್ನು ಮತ್ತೆ ಪ್ರಾರಂಭಿಸಿ."
   error_title: "ಏನೋ ತಪ್ಪಾಗಿದೆ"
   error_desc: "ನಿಮ್ಮ ಕೋಡ್ ಪಡೆಯಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ವಾಲೆಟ್‌ನಿಂದ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
+  complete_title: "ನೀವು ಲಾಗ್ ಇನ್ ಆಗಿದ್ದೀರಿ"
+  complete_desc: "ನೀವು ಈ ಪುಟವನ್ನು ಮುಚ್ಚಬಹುದು"
 
 captcha:
   config.error: CAPTCHA ಪೂರೈಕೆದಾರರ ಕಾನ್ಫಿಗರೇಶನ್ ಅಮಾನ್ಯವಾಗಿದೆ.

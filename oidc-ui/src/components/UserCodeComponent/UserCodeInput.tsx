@@ -139,16 +139,25 @@ export default function UserCodeInput({
       reject();
       return;
     }
-    const next = sanitizeUserCode(code.slice(0, index) + typed, mode, length);
+    const next = sanitizeUserCode(
+      code.slice(0, index) + typed + code.slice(index + typed.length),
+      mode,
+      length,
+    );
     commit(next, next.length >= length ? length - 1 : next.length);
     // Separators are tolerated silently; anything else that was dropped is reported.
     const cleaned = text.replace(/[\s-]/g, "");
-    if (sanitizeUserCode(cleaned, mode, cleaned.length).length < cleaned.length) {
+    if (
+      sanitizeUserCode(cleaned, mode, cleaned.length).length < cleaned.length
+    ) {
       setCharError(true);
     }
   };
 
-  const handleChange = (index: number, event: ChangeEvent<HTMLInputElement>) => {
+  const handleChange = (
+    index: number,
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
     const raw = event.target.value;
     if (raw === "") {
       // The character in this box was deleted.
@@ -174,7 +183,10 @@ export default function UserCodeInput({
     commit(chars.join("").slice(0, length), index + 1);
   };
 
-  const handleKeyDown = (index: number, event: KeyboardEvent<HTMLInputElement>) => {
+  const handleKeyDown = (
+    index: number,
+    event: KeyboardEvent<HTMLInputElement>,
+  ) => {
     if (disabled) return;
     switch (event.key) {
       case "Backspace":
@@ -196,13 +208,16 @@ export default function UserCodeInput({
     }
   };
 
-  const handlePaste = (index: number, event: ClipboardEvent<HTMLInputElement>) => {
+  const handlePaste = (
+    index: number,
+    event: ClipboardEvent<HTMLInputElement>,
+  ) => {
     if (disabled) return;
     event.preventDefault();
     insertAt(index, event.clipboardData.getData("text"));
   };
 
-  const remaining = useCountdown(showExpiry ? expiresAtMs : null, true);
+  const remaining = useCountdown(expiresAtMs, true);
   const expired = remaining === 0;
   const expiringSoon =
     remaining !== null && !expired && remaining < expiryWarningSec;
@@ -218,7 +233,9 @@ export default function UserCodeInput({
   }, [expired, onExpire]);
 
   const dividerAt = showDivider ? length / 2 : -1;
-  const shownError = error ?? (charError ? (invalidCharLabel ?? DEFAULT_INVALID_CHAR[mode]) : undefined);
+  const shownError =
+    error ??
+    (charError ? (invalidCharLabel ?? DEFAULT_INVALID_CHAR[mode]) : undefined);
   const describedBy = shownError ? `${id}-error` : undefined;
 
   return (

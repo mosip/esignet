@@ -191,7 +191,7 @@ describe("QrCodeComponent — Desktop 05/06: preparing the request", () => {
         {},
         {
           additionalData: {
-            openid4vpStatus: "PENDING",
+            [QR_DATA_KEYS.status]: "PENDING",
             openid4vpWalletName: "Inji Wallet",
           },
         },
@@ -226,7 +226,7 @@ describe("QrCodeComponent — Desktop 05/06: preparing the request", () => {
       const context = renderQr(
         makeComponent(),
         makeContext({
-          openid4vpStatus: "FAILED",
+          [QR_DATA_KEYS.status]: "FAILED",
           openid4vpWalletName: "Inji",
           openid4vpFailureReason: "Presentation rejected",
         }),
@@ -262,12 +262,12 @@ describe("QrCodeComponent — Desktop 05/06: preparing the request", () => {
       makeComponent(),
       makeContext(
         {
-          openid4vpStatus: "FAILED",
+          [QR_DATA_KEYS.status]: "FAILED",
           openid4vpFailureReason: "Presentation rejected",
         },
         {
           additionalData: {
-            openid4vpStatus: "FAILED",
+            [QR_DATA_KEYS.status]: "FAILED",
             openid4vpFailureReason: "Presentation rejected",
           },
         },
@@ -282,7 +282,7 @@ describe("QrCodeComponent — Desktop 05/06: preparing the request", () => {
   it("hides Retry when the step cannot be submitted", () => {
     renderQr(
       makeComponent(),
-      makeContext({ openid4vpStatus: "FAILED" }, { onSubmit: undefined }),
+      makeContext({ [QR_DATA_KEYS.status]: "FAILED" }, { onSubmit: undefined }),
     );
     expect(screenOf()).toBe("failed");
     expect(screen.queryByTestId("qr-code-retry-button")).toBeNull();
@@ -405,7 +405,7 @@ describe("QrCodeComponent — Desktop 07: waiting to scan", () => {
     renderQr(
       makeComponent(),
       makeContext({
-        openid4vpExpiresAt: new Date(Date.now() + 125_000).toISOString(),
+        [QR_DATA_KEYS.expiresAt]: new Date(Date.now() + 125_000).toISOString(),
       }),
     );
     expect(screen.getByTestId("qr-code-countdown").textContent).toMatch(
@@ -417,10 +417,10 @@ describe("QrCodeComponent — Desktop 07: waiting to scan", () => {
   });
 
   it("accepts a lower-case status and treats an unknown one as pending", () => {
-    renderQr(makeComponent(), makeContext({ openid4vpStatus: "started" }));
+    renderQr(makeComponent(), makeContext({ [QR_DATA_KEYS.status]: "started" }));
     expect(statusOf()).toBe(OpenId4VpStatus.STARTED);
     cleanup();
-    renderQr(makeComponent(), makeContext({ openid4vpStatus: "WHATEVER" }));
+    renderQr(makeComponent(), makeContext({ [QR_DATA_KEYS.status]: "WHATEVER" }));
     expect(statusOf()).toBe(OpenId4VpStatus.PENDING);
     expect(screenOf()).toBe("waiting");
   });
@@ -430,7 +430,7 @@ describe("QrCodeComponent — Desktop 08/09: after the scan", () => {
   it("fades the QR and asks to approve on the phone once the wallet opened the request", () => {
     renderQr(
       makeComponent(),
-      makeContext({ openid4vpStatus: "STARTED", openid4vpExpiresIn: 60 }),
+      makeContext({ [QR_DATA_KEYS.status]: "STARTED", openid4vpExpiresIn: 60 }),
     );
 
     expect(screenOf()).toBe("scanned");
@@ -453,7 +453,7 @@ describe("QrCodeComponent — Desktop 08/09: after the scan", () => {
   it("keeps the faded QR with the approved subtitle and the verifying line once RECEIVED", () => {
     renderQr(
       makeComponent(),
-      makeContext({ openid4vpStatus: "RECEIVED", openid4vpWalletName: "Inji" }),
+      makeContext({ [QR_DATA_KEYS.status]: "RECEIVED", openid4vpWalletName: "Inji" }),
     );
 
     expect(screenOf()).toBe("received");
@@ -473,7 +473,7 @@ describe("QrCodeComponent — Desktop 08/09: after the scan", () => {
   });
 
   it("hides the QR and shows the verifying screen once VERIFIED", () => {
-    renderQr(makeComponent(), makeContext({ openid4vpStatus: "VERIFIED" }));
+    renderQr(makeComponent(), makeContext({ [QR_DATA_KEYS.status]: "VERIFIED" }));
 
     expect(screenOf()).toBe("verifying");
     expect(screen.queryByTestId("qr-svg")).toBeNull();
@@ -485,13 +485,13 @@ describe("QrCodeComponent — Desktop 08/09: after the scan", () => {
   });
 
   it("keeps the verifying screen once verified, also for COMPLETED", () => {
-    renderQr(makeComponent(), makeContext({ openid4vpStatus: "VERIFIED" }));
+    renderQr(makeComponent(), makeContext({ [QR_DATA_KEYS.status]: "VERIFIED" }));
     expect(screenOf()).toBe("verifying");
     expect(screen.getByTestId("qr-code-verifying")).toHaveTextContent(
       "wallet.status.verified",
     );
     cleanup();
-    renderQr(makeComponent(), makeContext({ openid4vpStatus: "COMPLETED" }));
+    renderQr(makeComponent(), makeContext({ [QR_DATA_KEYS.status]: "COMPLETED" }));
     expect(screenOf()).toBe("verifying");
   });
 });
@@ -501,7 +501,7 @@ describe("QrCodeComponent — Desktop 11/12: expired and offline", () => {
     const context = renderQr(
       makeComponent(),
       makeContext({
-        openid4vpStatus: "EXPIRED",
+        [QR_DATA_KEYS.status]: "EXPIRED",
         openid4vpAppDownloadUri: "https://store.example/inji",
       }),
     );
@@ -525,7 +525,7 @@ describe("QrCodeComponent — Desktop 11/12: expired and offline", () => {
   it("hides Retry on the expired screen when the step cannot be submitted", () => {
     renderQr(
       makeComponent(),
-      makeContext({ openid4vpStatus: "EXPIRED" }, { onSubmit: undefined }),
+      makeContext({ [QR_DATA_KEYS.status]: "EXPIRED" }, { onSubmit: undefined }),
     );
     expect(screenOf()).toBe("expired");
     expect(screen.queryByTestId("qr-code-retry-button")).toBeNull();
@@ -578,11 +578,11 @@ describe("QrCodeComponent — Desktop 11/12: expired and offline", () => {
 
   it("keeps the failed and expired screens while offline", () => {
     online = false;
-    renderQr(makeComponent(), makeContext({ openid4vpStatus: "FAILED" }));
+    renderQr(makeComponent(), makeContext({ [QR_DATA_KEYS.status]: "FAILED" }));
     expect(screenOf()).toBe("failed");
     cleanup();
     online = false;
-    renderQr(makeComponent(), makeContext({ openid4vpStatus: "EXPIRED" }));
+    renderQr(makeComponent(), makeContext({ [QR_DATA_KEYS.status]: "EXPIRED" }));
     expect(screenOf()).toBe("expired");
   });
 });
@@ -608,7 +608,7 @@ describe("QrCodeComponent — polling and countdown (fake timers)", () => {
   it("polls faster once the wallet has picked the request up (default 3s)", () => {
     const context = renderQr(
       makeComponent(),
-      makeContext({ openid4vpStatus: "STARTED" }),
+      makeContext({ [QR_DATA_KEYS.status]: "STARTED" }),
     );
     act(() => vi.advanceTimersByTime(3_000));
     expectPollSubmit(context, 1);
@@ -617,7 +617,7 @@ describe("QrCodeComponent — polling and countdown (fake timers)", () => {
   it("keeps polling while verifying and on VERIFIED so the step can complete", () => {
     const context = renderQr(
       makeComponent(),
-      makeContext({ openid4vpStatus: "VERIFIED" }),
+      makeContext({ [QR_DATA_KEYS.status]: "VERIFIED" }),
     );
     act(() => vi.advanceTimersByTime(3_000));
     expectPollSubmit(context, 1);
@@ -633,7 +633,7 @@ describe("QrCodeComponent — polling and countdown (fake timers)", () => {
 
     const overridden = renderQr(
       makeComponent({ pollInterval: 4 }),
-      makeContext({ openid4vpPollInterval: 2 }),
+      makeContext({ [QR_DATA_KEYS.pollInterval]: 2 }),
     );
     act(() => vi.advanceTimersByTime(2_000));
     expectPollSubmit(overridden, 1);
@@ -708,7 +708,7 @@ describe("QrCodeComponent — polling and countdown (fake timers)", () => {
   it("stops the countdown once the QR was scanned: a STARTED request never expires locally", () => {
     renderQr(
       makeComponent(),
-      makeContext({ openid4vpStatus: "STARTED", openid4vpExpiresIn: 1 }),
+      makeContext({ [QR_DATA_KEYS.status]: "STARTED", openid4vpExpiresIn: 1 }),
     );
     act(() => vi.advanceTimersByTime(5_000));
     expect(screenOf()).toBe("scanned");
@@ -718,7 +718,7 @@ describe("QrCodeComponent — polling and countdown (fake timers)", () => {
   it("does not expire a request whose response was already received", () => {
     renderQr(
       makeComponent(),
-      makeContext({ openid4vpStatus: "RECEIVED", openid4vpExpiresIn: 1 }),
+      makeContext({ [QR_DATA_KEYS.status]: "RECEIVED", openid4vpExpiresIn: 1 }),
     );
     act(() => vi.advanceTimersByTime(5_000));
     expect(screenOf()).toBe("received");

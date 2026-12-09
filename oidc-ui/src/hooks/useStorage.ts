@@ -8,7 +8,11 @@ function useSetStorage({ bindingKey, expiresAt }: StorageOptions) {
   if (bindingKey) {
     const key = `binding_key`;
     const payload = { bindingKey, expiresAt };
-    localStorage.setItem(key, JSON.stringify(payload));
+    try {
+      localStorage.setItem(key, JSON.stringify(payload));
+    } catch {
+      // Continue without same-device binding persistence.
+    }
   }
 }
 

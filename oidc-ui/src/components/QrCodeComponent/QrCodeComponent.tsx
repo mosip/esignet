@@ -318,7 +318,13 @@ export default function QrCodeComponent({ component, context }: QrCodeProps) {
           data-testid="qr-code-frame"
           aria-hidden={faded ? "true" : undefined}
         >
-          <div className="qr-code-canvas" onClick={qrClick}>
+          <button
+            type="button"
+            className="qr-code-canvas"
+            onClick={qrClick}
+            disabled={status !== OpenId4VpStatus.PENDING}
+            aria-label={t(I18N.qrAlt, { walletName })}
+          >
             <QRCodeSVG
               value={view.uri}
               size={size}
@@ -350,7 +356,7 @@ export default function QrCodeComponent({ component, context }: QrCodeProps) {
                 <img src={view.walletLogoUrl} alt="" />
               </span>
             )}
-          </div>
+          </button>
         </div>
       )}
 

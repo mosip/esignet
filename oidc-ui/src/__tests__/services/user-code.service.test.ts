@@ -15,10 +15,10 @@ vi.mock("../../services/api.service", () => {
       this.code = code;
     }
   }
-  return { ApiService: { get: vi.fn() }, HttpError };
+  return { ApiService: { post: vi.fn() }, HttpError };
 });
 
-const mockedGet = vi.mocked(ApiService.get);
+const mockedPost = vi.mocked(ApiService.post);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -45,11 +45,11 @@ describe("fetchUserCode", () => {
     await expect(fetchUserCode("", "abc")).rejects.toBeInstanceOf(
       InvalidResponseCodeError,
     );
-    expect(mockedGet).not.toHaveBeenCalled();
+    expect(mockedPost).not.toHaveBeenCalled();
   });
 
   it("calls the user-code endpoint and maps camelCase and snake_case bodies", async () => {
-    mockedGet.mockResolvedValueOnce({
+    mockedPost.mockResolvedValueOnce({
       data: { userCode: "AB12CD", expiresAt: 1700000000000, clientName: "Health" },
     });
     await expect(fetchUserCode("rc-1", "abc")).resolves.toEqual({
@@ -57,11 +57,11 @@ describe("fetchUserCode", () => {
       expiresAt: 1700000000000,
       clientName: "Health",
     });
-    expect(mockedGet).toHaveBeenCalledWith("/openid4vp/user-code", {
+    expect(mockedPost).toHaveBeenCalledWith("/openid4vp/user-code", {
       params: { response_code: "rc-1" },
     });
 
-    mockedGet.mockResolvedValueOnce({
+    mockedPost.mockResolvedValueOnce({
       data: { user_code: " 123456 ", expires_at: "1700000000000" },
     });
     await expect(fetchUserCode("rc-2", "abc")).resolves.toEqual({
@@ -72,30 +72,30 @@ describe("fetchUserCode", () => {
   });
 
   it("treats a body without a code as an invalid link", async () => {
-    mockedGet.mockResolvedValueOnce({ data: {} });
+    mockedPost.mockResolvedValueOnce({ data: {} });
     await expect(fetchUserCode("rc-3", "abc")).rejects.toBeInstanceOf(
       InvalidResponseCodeError,
     );
   });
 
   it("maps 4xx/410 responses to InvalidResponseCodeError and passes other errors through", async () => {
-    mockedGet.mockRejectedValueOnce({ response: { status: 410 } });
+    mockedPost.mockRejectedValueOnce({ response: { status: 410 } });
     await expect(fetchUserCode("rc-4", "abc")).rejects.toMatchObject({
       name: "InvalidResponseCodeError",
       status: 410,
     });
 
-    mockedGet.mockRejectedValueOnce(new HttpError("nope", 404));
+    mockedPost.mockRejectedValueOnce(new HttpError("nope", 404));
     await expect(fetchUserCode("rc-5", "abc")).rejects.toBeInstanceOf(
       InvalidResponseCodeError,
     );
 
-    mockedGet.mockRejectedValueOnce({ response: { status: 500 } });
+    mockedPost.mockRejectedValueOnce({ response: { status: 500 } });
     await expect(fetchUserCode("rc-6", "abc")).rejects.not.toBeInstanceOf(
       InvalidResponseCodeError,
     );
 
-    mockedGet.mockRejectedValueOnce(new Error("network down"));
+    mockedPost.mockRejectedValueOnce(new Error("network down"));
     await expect(fetchUserCode("rc-7", "abc")).rejects.toThrow("network down");
   });
 });

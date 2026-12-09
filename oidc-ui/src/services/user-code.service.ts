@@ -72,10 +72,16 @@ export async function fetchUserCode(
 ): Promise<UserCodeResponse> {
   if (!responseCode) throw new InvalidResponseCodeError();
   try {
-    const bindingData = useGetStorage();
+    const hasBindingData = (data: string | null | undefined): boolean =>
+      data !== undefined && data !== null && data !== "";
+    const binding = useGetStorage();
     const { data } = await ApiService.post<Record<string, unknown>>(
       USER_CODE_API,
-      { [RESPONSE_CODE_PARAM]: responseCode, state, bindingData },
+      {
+        [RESPONSE_CODE_PARAM]: responseCode,
+        state,
+        ...(hasBindingData(binding) && { binding }),
+      },
     );
     const completed = pickBoolean(data, "completed");
     if (completed) {
