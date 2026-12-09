@@ -149,6 +149,15 @@ func main() {
 	resourceProvider := engine.NewResourceProvider(appCfg)
 	runtimeCryptoProvider := engine.NewRuntimeCryptoProvider(appCfg, keyMgrSvc, sigSvc, cryptoSvc, authnProvider)
 
+	vcVerifiers, err := engine.NewVCVerifierProviders(appCfg)
+	if err != nil {
+		logger.Fatal("vc verifier providers", applog.Error(err))
+	}
+	if len(appCfg.VPConfig.LDPVC.TrustedIssuers) == 0 {
+		logger.Warn(context.Background(),
+			"no ldp_vc issuers trusted: verified_presentation.ldp_vc.trusted_issuers is empty, every ldp_vc credential will be rejected")
+	}
+
 	_ = thunderidengine.New(mux,
 		thunderidengine.WithLogConfig(engineconfig.LogConfig{Level: logLevel, Format: "json"}),
 		thunderidengine.WithServerHome(appCfg.DataDir),
@@ -178,7 +187,7 @@ func main() {
 		thunderidengine.WithRuntimeCryptoProvider(runtimeCryptoProvider),
 		thunderidengine.WithOpenID4VPConfig(*config.GetEngineOpenID4VPConfig(appCfg)),
 		thunderidengine.WithVerifierClientConfigProvider(engine.NewVerifierClientConfigProvider(appCfg, runtimeCryptoProvider)),
-		thunderidengine.WithVCVerifierProviders(engine.NewVCVerifierProviders(appCfg)),
+		thunderidengine.WithVCVerifierProviders(vcVerifiers),
 		thunderidengine.WithOriginConfig(originConfig),
 	)
 
