@@ -1048,6 +1048,18 @@ system:
   "flows.executor.errors.nonce_mismatch_desc": ID டோக்கன் கோரிக்கைகளில் உள்ள nonce எதிர்பார்க்கப்பட்ட மதிப்புடன் பொருந்தவில்லை
   "flows.executor.errors.openid4vp_expired": பதில் பெறப்படுவதற்கு முன் OpenID4VP கோரிக்கை காலாவதியானது
   "flows.executor.errors.openid4vp_expired_desc": பணப்பை பதில் சமர்ப்பிப்பதற்கு முன் OpenID4VP வழங்கல் கோரிக்கை காலாவதியானது
+  "flows.executor.errors.invalid_user_code": "தவறான குறியீடு"
+  "flows.executor.errors.invalid_user_code_desc": "தவறான குறியீடு, {{param(attemptsLeft)}} முயற்சி மீதமுள்ளது"
+  "flows.executor.errors.user_code_too_many_attempts": "அதிக முயற்சிகள்"
+  "flows.executor.errors.user_code_too_many_attempts_desc": "குறியீடு பலமுறை தவறாக உள்ளிடப்பட்டது. மீண்டும் தொடங்கவும்"
+  "flows.executor.errors.user_code_expired": "குறியீடு காலாவதியானது"
+  "flows.executor.errors.user_code_expired_desc": "உள்ளிடுவதற்கு முன் குறியீடு காலாவதியானது. மீண்டும் தொடங்கவும்"
+  "flows.executor.errors.mock_wallet_disabled": "Wallet login is not available"
+  "flows.executor.errors.mock_wallet_disabled_desc": "The mock wallet executor is disabled (MOSIP_ESIGNET_MOCK_WALLET_ENABLED)"
+  "flows.executor.errors.mock_wallet_individual_id_missing": "Wallet login is not configured"
+  "flows.executor.errors.mock_wallet_individual_id_missing_desc": "Set MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID to the identity the mock wallet logs in"
+  "flows.executor.errors.mock_wallet_no_request": "No wallet login in progress"
+  "flows.executor.errors.mock_wallet_no_request_desc": "Scan the QR code with your wallet first, then enter the code shown on your phone"
   "flows.executor.errors.openid4vp_initiate_failed": OpenID4VP கோரிக்கையை தொடங்குவதில் தோல்வி
   "flows.executor.errors.openid4vp_initiate_failed_desc": OpenID4VP வழங்கல் கோரிக்கையை தொடங்கும் போது பிழை ஏற்பட்டது
   "flows.executor.errors.openid4vp_not_configured": OpenID4VP சரிபார்ப்பாளர் கட்டமைக்கப்படவில்லை
@@ -1240,7 +1252,7 @@ button:
   login_password: கடவுச்சொல் மூலம் உள்நுழையவும்
   login_biometrics: பயோமெட்ரிக்ஸ் மூலம் உள்நுழையவும்
   login_kbi: KBI மூலம் உள்நுழையவும்
-  login_wallet: "வாலட் மூலம் உள்நுழையவும்"
+  login_wallet: வாலட் மூலம் உள்நுழையவும்
   login_id_uin: யுஐஎன்/விஐடி
   login_id_mobile: மொபைல் எண்
   login_id_email: மின்னஞ்சல்
@@ -1257,12 +1269,6 @@ otp:
 
 biometric:
   title: உங்கள் பயோமெட்ரிக்ஸை வழங்கவும்
-
-wallet:
-  title: "வாலட் மூலம் உள்நுழையவும்"
-  scan_instruction: "உங்கள் வாலட் செயலியில் QR குறியீட்டை ஸ்கேன் செய்து உங்கள் சான்றைப் பகிரவும்"
-  user_code_label: "உங்கள் வாலட் செயலியில் காட்டப்படும் குறியீட்டை உள்ளிடவும்"
-  refresh_status: "நிலையைப் புதுப்பிக்கவும்"
 
 consent:
   title: "பின்வருவனவற்றை அணுக விரும்புகிறது:"
@@ -1345,6 +1351,65 @@ app:
   otp.submit: சமர்ப்பிக்கவும்
   back: பின்னால்
   esignet_details: ஈசிக்னெட் விவரங்கள்
+
+wallet:
+  title: "{{param(walletName)}} மூலம் உள்நுழையவும்"
+  scan_title: "உள்நுழைய உங்கள் வாலட் ஆப் மூலம் QR குறியீட்டை ஸ்கேன் செய்யவும்"
+  default_name: "உங்கள் டிஜிட்டல் வாலட்"
+  qr_alt: "{{param(walletName)}} மூலம் உள்நுழைய QR குறியீடு"
+  expires_in: "QR குறியீடு காலாவதியாக"
+  dont_have_wallet: "{{param(walletName)}} இல்லையா?"
+  download_now: "இப்போது பதிவிறக்கவும்"
+  loading_title: "உங்கள் உள்நுழைவுக் கோரிக்கை தயாரிக்கப்படுகிறது…"
+  error_title: "{{param(walletName)}} மூலம் உள்நுழைவைத் தொடங்க முடியவில்லை."
+  error_desc: "உங்கள் இணைய இணைப்பைச் சரிபார்த்து, மீண்டும் முயற்சிக்கவும்."
+  try_again: "மீண்டும் முயற்சிக்கவும்"
+  retry: "மீண்டும் முயற்சிக்கவும்"
+  expired_title: "இந்த QR குறியீடு காலாவதியானது. மீண்டும் உள்நுழைய மீண்டும் முயற்சிக்கவும்."
+  offline_title: "நீங்கள் ஆஃப்லைனில் உள்ளீர்கள்."
+  offline_desc: "உங்கள் உள்நுழைவின் நிலையைச் சரிபார்க்க முடியவில்லை. நாங்கள் தொடர்ந்து முயற்சிப்போம்."
+  status.pending: "நீங்கள் ஸ்கேன் செய்யக் காத்திருக்கிறோம்…"
+  status.started_subtitle: "தொடர உங்கள் வாலட்டில் கோரிக்கையை அனுமதிக்கவும்."
+  status.started: "உங்கள் வாலட் ஆப்பில் தொடரவும். இந்தப் பக்கத்தை மூடவோ ரீஃப்ரெஷ் செய்யவோ வேண்டாம்."
+  status.received_subtitle: "உங்கள் வாலட்டில் கோரிக்கையை அனுமதித்துவிட்டீர்கள்."
+  status.received: "உங்கள் சான்றுகள் சரிபார்க்கப்படுகின்றன. இந்தப் பக்கத்தை மூடவோ ரீஃப்ரெஷ் செய்யவோ வேண்டாம்."
+  status.failed: "சான்று சரிபார்ப்பு தோல்வியடைந்தது. மீண்டும் உள்நுழைய மீண்டும் முயற்சிக்கவும்."
+  status.verified: "சான்று சரிபார்க்கப்பட்டது."
+  status.verified_desc: "அடுத்த படிக்கு அழைத்துச் செல்கிறோம்…"
+
+user_code:
+  title: "உங்கள் தொலைபேசியில் காட்டப்படும் குறியீட்டை உள்ளிடவும்"
+  desc: "உங்கள் தொலைபேசி {{param(length)}}-எழுத்துக் குறியீட்டைக் காட்டுகிறது. உள்நுழைவை முடிக்க அதை இங்கே உள்ளிடவும்."
+  input_label: "உள்நுழைவுக் குறியீடு"
+  expires_in: "குறியீடு காலாவதியாக"
+  expired_title: "இந்தக் குறியீடு காலாவதியானது"
+  expired_desc: "உங்கள் பாதுகாப்பிற்காக, ஒரு குறியீடு குறிப்பிட்ட நேரம் மட்டுமே செயல்படும்."
+  expired_desc_minute_one: "உங்கள் பாதுகாப்பிற்காக, ஒரு குறியீடு ஒரு நிமிடம் மட்டுமே செயல்படும்."
+  expired_desc_minutes: "உங்கள் பாதுகாப்பிற்காக, ஒரு குறியீடு {{param(count)}} நிமிடங்கள் மட்டுமே செயல்படும்."
+  expired_desc_seconds: "உங்கள் பாதுகாப்பிற்காக, ஒரு குறியீடு {{param(count)}} வினாடிகள் மட்டுமே செயல்படும்."
+  start_again: "மீண்டும் தொடங்கவும்"
+  mismatch: "அந்தக் குறியீடு பொருந்தவில்லை. உங்கள் தொலைபேசியைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்."
+  attempt_left_one: "1 முயற்சி மீதமுள்ளது"
+  attempts_left_other: "{{param(count)}} முயற்சிகள் மீதமுள்ளன"
+  invalid_char: "எழுத்துகள் மற்றும் எண்களை மட்டும் பயன்படுத்தவும்."
+  invalid_char_numeric: "எண்களை மட்டும் பயன்படுத்தவும்."
+
+code_page:
+  title: "உங்கள் உள்நுழைவுக் குறியீடு"
+  desc: "{{param(clientName)}} இல் உள்நுழைவை முடிக்க இந்தக் குறியீட்டைப் பயன்படுத்தவும்."
+  copy: "குறியீட்டை நகலெடு"
+  copied: "நகலெடுக்கப்பட்டது"
+  desc_generic: "உள்நுழைவை முடிக்க இந்தக் குறியீட்டைப் பயன்படுத்தவும்."
+  how_title: "எப்படிப் பயன்படுத்துவது"
+  step_copy: "குறியீட்டை நகலெடுக்கவும்."
+  step_back: "நீங்கள் உள்நுழைவைத் தொடங்கிய eSignet பக்கத்திற்குத் திரும்பவும்."
+  step_paste: "குறியீட்டை ஒட்டவும் அல்லது தட்டச்சு செய்து, பின்னர் சரிபார் என்பதைக் கிளிக் செய்யவும்."
+  never_share: "இந்தக் குறியீட்டை யாருடனும் பகிர வேண்டாம்."
+  loading: "உங்கள் குறியீடு பெறப்படுகிறது…"
+  invalid_title: "இந்த இணைப்பு இனி செல்லுபடியாகாது"
+  invalid_desc: "இணைப்பு தவறானது, காலாவதியானது அல்லது ஏற்கனவே பயன்படுத்தப்பட்டது. உங்கள் வாலட்டிலிருந்து உள்நுழைவை மீண்டும் தொடங்கவும்."
+  error_title: "ஏதோ தவறாகிவிட்டது"
+  error_desc: "உங்கள் குறியீட்டைப் பெற முடியவில்லை. உங்கள் வாலட்டிலிருந்து மீண்டும் முயற்சிக்கவும்."
 
 captcha:
   config.error: கேப்ட்சா வழங்கி உள்ளமைப்பு செல்லாதது.

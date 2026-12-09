@@ -13,6 +13,7 @@ import {
   SOMETHING_WENT_WRONG,
   NETWORK_ERROR,
   OAUTH_ERROR,
+  USER_CODE,
 } from "../constants/routes";
 import { fetchThemeConfig } from "../services/config.service";
 import { getPollingConfig } from "../utils/parsing";
@@ -25,6 +26,7 @@ const LoginPage = lazy(() => import("../pages/LoginPage"));
 const SomethingWrongPage = lazy(() => import("../pages/SomethingWrongPage"));
 const PageNotFoundPage = lazy(() => import("../pages/PageNotFoundPage"));
 const OAuthErrorPage = lazy(() => import("../pages/OAuthErrorPage"));
+const UserCodePage = lazy(() => import("../pages/UserCodePage"));
 
 export default function AppRouter() {
   const [config, setConfig] = useState<ThemeConfig | null>(null);
@@ -176,6 +178,7 @@ export default function AppRouter() {
               />
               <Route path={NETWORK_ERROR} element={<NetworkErrorPage />} />
               <Route path={OAUTH_ERROR} element={<OAuthErrorPage />} />
+              <Route path={USER_CODE} element={<UserCodePage />} />
               <Route path="*" element={<PageNotFoundPage />} />
             </Routes>
           </div>

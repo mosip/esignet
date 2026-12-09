@@ -1048,6 +1048,18 @@ system:
   "flows.executor.errors.nonce_mismatch_desc": ID ಟೋಕನ್ ಕ್ಲೇಮ್‌ಗಳಲ್ಲಿನ ನಾನ್ಸ್ ನಿರೀಕ್ಷಿತ ಮೌಲ್ಯಕ್ಕೆ ಹೊಂದಿಕೆಯಾಗುತ್ತಿಲ್ಲ
   "flows.executor.errors.openid4vp_expired": ಪ್ರತಿಕ್ರಿಯೆ ಸ್ವೀಕರಿಸುವ ಮೊದಲು OpenID4VP ವಿನಂತಿ ಅವಧಿ ಮೀರಿದೆ
   "flows.executor.errors.openid4vp_expired_desc": ವ್ಯಾಲೆಟ್ ಪ್ರತಿಕ್ರಿಯೆ ಸಲ್ಲಿಸುವ ಮೊದಲು OpenID4VP ಪ್ರೆಸೆಂಟೇಶನ್ ವಿನಂತಿ ಅವಧಿ ಮೀರಿದೆ
+  "flows.executor.errors.invalid_user_code": "ತಪ್ಪಾದ ಕೋಡ್"
+  "flows.executor.errors.invalid_user_code_desc": "ತಪ್ಪಾದ ಕೋಡ್, {{param(attemptsLeft)}} ಪ್ರಯತ್ನ ಬಾಕಿ ಇದೆ"
+  "flows.executor.errors.user_code_too_many_attempts": "ಹೆಚ್ಚು ಪ್ರಯತ್ನಗಳು"
+  "flows.executor.errors.user_code_too_many_attempts_desc": "ಕೋಡ್ ಅನ್ನು ಹಲವು ಬಾರಿ ತಪ್ಪಾಗಿ ನಮೂದಿಸಲಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಾರಂಭಿಸಿ"
+  "flows.executor.errors.user_code_expired": "ಕೋಡ್ ಅವಧಿ ಮುಗಿದಿದೆ"
+  "flows.executor.errors.user_code_expired_desc": "ನಮೂದಿಸುವ ಮೊದಲೇ ಕೋಡ್ ಅವಧಿ ಮುಗಿದಿದೆ. ಮತ್ತೆ ಪ್ರಾರಂಭಿಸಿ"
+  "flows.executor.errors.mock_wallet_disabled": "Wallet login is not available"
+  "flows.executor.errors.mock_wallet_disabled_desc": "The mock wallet executor is disabled (MOSIP_ESIGNET_MOCK_WALLET_ENABLED)"
+  "flows.executor.errors.mock_wallet_individual_id_missing": "Wallet login is not configured"
+  "flows.executor.errors.mock_wallet_individual_id_missing_desc": "Set MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID to the identity the mock wallet logs in"
+  "flows.executor.errors.mock_wallet_no_request": "No wallet login in progress"
+  "flows.executor.errors.mock_wallet_no_request_desc": "Scan the QR code with your wallet first, then enter the code shown on your phone"
   "flows.executor.errors.openid4vp_initiate_failed": OpenID4VP ವಿನಂತಿ ಆರಂಭಿಸಲು ವಿಫಲವಾಗಿದೆ
   "flows.executor.errors.openid4vp_initiate_failed_desc": OpenID4VP ಪ್ರೆಸೆಂಟೇಶನ್ ವಿನಂತಿ ಆರಂಭಿಸುವಾಗ ದೋಷ ಸಂಭವಿಸಿದೆ
   "flows.executor.errors.openid4vp_not_configured": OpenID4VP ಪರಿಶೀಲಕ ಸಂರಚಿಸಲ್ಪಟ್ಟಿಲ್ಲ
@@ -1240,7 +1252,7 @@ button:
   login_password: ಪಾಸ್‌ವರ್ಡ್ ಮೂಲಕ ಲಾಗಿನ್ ಮಾಡಿ
   login_biometrics: ಬಯೋಮೆಟ್ರಿಕ್ಸ್ ಮೂಲಕ ಲಾಗಿನ್ ಮಾಡಿ
   login_kbi: KBI ಮೂಲಕ ಲಾಗಿನ್ ಮಾಡಿ
-  login_wallet: "ವಾಲೆಟ್ ಮೂಲಕ ಲಾಗಿನ್ ಮಾಡಿ"
+  login_wallet: ವಾಲೆಟ್ ಮೂಲಕ ಲಾಗಿನ್ ಮಾಡಿ
   login_id_uin: ಯುಐಎನ್/ವಿಐಡಿ
   login_id_mobile: ಮೊಬೈಲ್ ಸಂಖ್ಯೆ
   login_id_email: ಇಮೇಲ್
@@ -1257,12 +1269,6 @@ otp:
 
 biometric:
   title: ನಿಮ್ಮ ಬಯೋಮೆಟ್ರಿಕ್ಸ್ ಅನ್ನು ಒದಗಿಸಿ
-
-wallet:
-  title: "ವಾಲೆಟ್ ಮೂಲಕ ಲಾಗಿನ್ ಮಾಡಿ"
-  scan_instruction: "ನಿಮ್ಮ ವಾಲೆಟ್ ಆ್ಯಪ್‌ನಿಂದ QR ಕೋಡ್ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ ಮತ್ತು ನಿಮ್ಮ ರುಜುವಾತನ್ನು ಹಂಚಿಕೊಳ್ಳಿ"
-  user_code_label: "ನಿಮ್ಮ ವಾಲೆಟ್ ಆ್ಯಪ್‌ನಲ್ಲಿ ತೋರಿಸಿರುವ ಕೋಡ್ ನಮೂದಿಸಿ"
-  refresh_status: "ಸ್ಥಿತಿಯನ್ನು ರಿಫ್ರೆಶ್ ಮಾಡಿ"
 
 consent:
   title: "ಈ ಕೆಳಗಿನ ಪ್ರವೇಶವನ್ನು ವಿನಂತಿಸುತ್ತಿದೆ:"
@@ -1345,6 +1351,65 @@ app:
   otp.submit: ಸಲ್ಲಿಸಿ
   back: ಹಿಂದೆ
   esignet_details: ಈಸಿಗ್ನೆಟ್ ವಿವರಗಳು
+
+wallet:
+  title: "{{param(walletName)}} ಮೂಲಕ ಲಾಗಿನ್ ಮಾಡಿ"
+  scan_title: "ಲಾಗಿನ್ ಮಾಡಲು ನಿಮ್ಮ ವಾಲೆಟ್ ಆ್ಯಪ್ ಮೂಲಕ QR ಕೋಡ್ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ"
+  default_name: "ನಿಮ್ಮ ಡಿಜಿಟಲ್ ವಾಲೆಟ್"
+  qr_alt: "{{param(walletName)}} ಮೂಲಕ ಲಾಗಿನ್ ಮಾಡಲು QR ಕೋಡ್"
+  expires_in: "QR ಕೋಡ್ ಅವಧಿ ಮುಗಿಯಲು"
+  dont_have_wallet: "{{param(walletName)}} ಇಲ್ಲವೇ?"
+  download_now: "ಈಗ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ"
+  loading_title: "ನಿಮ್ಮ ಲಾಗಿನ್ ವಿನಂತಿಯನ್ನು ಸಿದ್ಧಪಡಿಸಲಾಗುತ್ತಿದೆ…"
+  error_title: "{{param(walletName)}} ಮೂಲಕ ಲಾಗಿನ್ ಪ್ರಾರಂಭಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ."
+  error_desc: "ನಿಮ್ಮ ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕವನ್ನು ಪರಿಶೀಲಿಸಿ, ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
+  try_again: "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ"
+  retry: "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ"
+  expired_title: "ಈ QR ಕೋಡ್ ಅವಧಿ ಮುಗಿದಿದೆ. ಮತ್ತೆ ಸೈನ್ ಇನ್ ಮಾಡಲು ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
+  offline_title: "ನೀವು ಆಫ್‌ಲೈನ್‌ನಲ್ಲಿದ್ದೀರಿ."
+  offline_desc: "ನಿಮ್ಮ ಲಾಗಿನ್ ಸ್ಥಿತಿಯನ್ನು ಪರಿಶೀಲಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ. ನಾವು ಪ್ರಯತ್ನಿಸುತ್ತಲೇ ಇರುತ್ತೇವೆ."
+  status.pending: "ನೀವು ಸ್ಕ್ಯಾನ್ ಮಾಡುವವರೆಗೆ ಕಾಯಲಾಗುತ್ತಿದೆ…"
+  status.started_subtitle: "ಮುಂದುವರಿಸಲು ನಿಮ್ಮ ವಾಲೆಟ್‌ನಲ್ಲಿ ವಿನಂತಿಯನ್ನು ಅನುಮೋದಿಸಿ."
+  status.started: "ನಿಮ್ಮ ವಾಲೆಟ್ ಆ್ಯಪ್‌ನಲ್ಲಿ ಮುಂದುವರಿಸಿ. ಈ ಪುಟವನ್ನು ಮುಚ್ಚಬೇಡಿ ಅಥವಾ ರೀಫ್ರೆಶ್ ಮಾಡಬೇಡಿ."
+  status.received_subtitle: "ನೀವು ನಿಮ್ಮ ವಾಲೆಟ್‌ನಲ್ಲಿ ವಿನಂತಿಯನ್ನು ಅನುಮೋದಿಸಿದ್ದೀರಿ."
+  status.received: "ನಿಮ್ಮ ರುಜುವಾತುಗಳನ್ನು ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ. ದಯವಿಟ್ಟು ಈ ಪುಟವನ್ನು ಮುಚ್ಚಬೇಡಿ ಅಥವಾ ರೀಫ್ರೆಶ್ ಮಾಡಬೇಡಿ."
+  status.failed: "ರುಜುವಾತು ಪರಿಶೀಲನೆ ವಿಫಲವಾಗಿದೆ. ಮತ್ತೆ ಸೈನ್ ಇನ್ ಮಾಡಲು ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
+  status.verified: "ರುಜುವಾತು ಪರಿಶೀಲಿಸಲಾಗಿದೆ."
+  status.verified_desc: "ಮುಂದಿನ ಹಂತಕ್ಕೆ ಕರೆದೊಯ್ಯಲಾಗುತ್ತಿದೆ…"
+
+user_code:
+  title: "ನಿಮ್ಮ ಫೋನ್‌ನಲ್ಲಿ ತೋರಿಸಿರುವ ಕೋಡ್ ನಮೂದಿಸಿ"
+  desc: "ನಿಮ್ಮ ಫೋನ್ {{param(length)}}-ಅಕ್ಷರಗಳ ಕೋಡ್ ತೋರಿಸುತ್ತಿದೆ. ಲಾಗಿನ್ ಪೂರ್ಣಗೊಳಿಸಲು ಅದನ್ನು ಇಲ್ಲಿ ಟೈಪ್ ಮಾಡಿ."
+  input_label: "ಲಾಗಿನ್ ಕೋಡ್"
+  expires_in: "ಕೋಡ್ ಅವಧಿ ಮುಗಿಯಲು"
+  expired_title: "ಈ ಕೋಡ್ ಅವಧಿ ಮುಗಿದಿದೆ"
+  expired_desc: "ನಿಮ್ಮ ಸುರಕ್ಷತೆಗಾಗಿ, ಕೋಡ್ ಸೀಮಿತ ಸಮಯ ಮಾತ್ರ ಕೆಲಸ ಮಾಡುತ್ತದೆ."
+  expired_desc_minute_one: "ನಿಮ್ಮ ಸುರಕ್ಷತೆಗಾಗಿ, ಕೋಡ್ ಒಂದು ನಿಮಿಷ ಮಾತ್ರ ಕೆಲಸ ಮಾಡುತ್ತದೆ."
+  expired_desc_minutes: "ನಿಮ್ಮ ಸುರಕ್ಷತೆಗಾಗಿ, ಕೋಡ್ {{param(count)}} ನಿಮಿಷಗಳು ಮಾತ್ರ ಕೆಲಸ ಮಾಡುತ್ತದೆ."
+  expired_desc_seconds: "ನಿಮ್ಮ ಸುರಕ್ಷತೆಗಾಗಿ, ಕೋಡ್ {{param(count)}} ಸೆಕೆಂಡುಗಳು ಮಾತ್ರ ಕೆಲಸ ಮಾಡುತ್ತದೆ."
+  start_again: "ಮತ್ತೆ ಪ್ರಾರಂಭಿಸಿ"
+  mismatch: "ಆ ಕೋಡ್ ಹೊಂದಿಕೆಯಾಗುತ್ತಿಲ್ಲ. ನಿಮ್ಮ ಫೋನ್ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
+  attempt_left_one: "1 ಪ್ರಯತ್ನ ಬಾಕಿ"
+  attempts_left_other: "{{param(count)}} ಪ್ರಯತ್ನಗಳು ಬಾಕಿ"
+  invalid_char: "ಅಕ್ಷರಗಳು ಮತ್ತು ಸಂಖ್ಯೆಗಳನ್ನು ಮಾತ್ರ ಬಳಸಿ."
+  invalid_char_numeric: "ಸಂಖ್ಯೆಗಳನ್ನು ಮಾತ್ರ ಬಳಸಿ."
+
+code_page:
+  title: "ನಿಮ್ಮ ಲಾಗಿನ್ ಕೋಡ್"
+  desc: "{{param(clientName)}} ಗೆ ಲಾಗಿನ್ ಪೂರ್ಣಗೊಳಿಸಲು ಈ ಕೋಡ್ ಬಳಸಿ."
+  copy: "ಕೋಡ್ ನಕಲಿಸಿ"
+  copied: "ನಕಲಿಸಲಾಗಿದೆ"
+  desc_generic: "ಲಾಗಿನ್ ಪೂರ್ಣಗೊಳಿಸಲು ಈ ಕೋಡ್ ಬಳಸಿ."
+  how_title: "ಇದನ್ನು ಹೇಗೆ ಬಳಸುವುದು"
+  step_copy: "ಕೋಡ್ ನಕಲಿಸಿ."
+  step_back: "ನೀವು ಲಾಗಿನ್ ಪ್ರಾರಂಭಿಸಿದ eSignet ಪುಟಕ್ಕೆ ಹಿಂತಿರುಗಿ."
+  step_paste: "ಕೋಡ್ ಅಂಟಿಸಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ, ನಂತರ ಪರಿಶೀಲಿಸಿ ಕ್ಲಿಕ್ ಮಾಡಿ."
+  never_share: "ಈ ಕೋಡ್ ಅನ್ನು ಯಾರೊಂದಿಗೂ ಹಂಚಿಕೊಳ್ಳಬೇಡಿ."
+  loading: "ನಿಮ್ಮ ಕೋಡ್ ಪಡೆಯಲಾಗುತ್ತಿದೆ…"
+  invalid_title: "ಈ ಲಿಂಕ್ ಇನ್ನು ಮಾನ್ಯವಲ್ಲ"
+  invalid_desc: "ಲಿಂಕ್ ಅಮಾನ್ಯವಾಗಿದೆ, ಅವಧಿ ಮುಗಿದಿದೆ ಅಥವಾ ಈಗಾಗಲೇ ಬಳಸಲಾಗಿದೆ. ನಿಮ್ಮ ವಾಲೆಟ್‌ನಿಂದ ಲಾಗಿನ್ ಅನ್ನು ಮತ್ತೆ ಪ್ರಾರಂಭಿಸಿ."
+  error_title: "ಏನೋ ತಪ್ಪಾಗಿದೆ"
+  error_desc: "ನಿಮ್ಮ ಕೋಡ್ ಪಡೆಯಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ವಾಲೆಟ್‌ನಿಂದ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
 
 captcha:
   config.error: CAPTCHA ಪೂರೈಕೆದಾರರ ಕಾನ್ಫಿಗರೇಶನ್ ಅಮಾನ್ಯವಾಗಿದೆ.
