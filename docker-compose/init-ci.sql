@@ -159,6 +159,37 @@ CREATE TABLE esignet.ca_cert_store(
 	CONSTRAINT cert_thumbprint_unique UNIQUE (cert_thumbprint,partner_domain)
 );
 
+-- Keep in sync with db_scripts/postgresql/mosip_esignet/ddl/esignet-verifier_client_config.sql
+CREATE TABLE esignet.verifier_client_config(
+	id varchar(100) NOT NULL,
+	wallet_uri varchar(2048),
+	client_id_scheme varchar(32) NOT NULL,
+	client_id varchar(2048),
+	response_mode varchar(32) NOT NULL,
+	credential_format varchar(32) NOT NULL,
+	credential_type varchar(512) NOT NULL,
+	individual_id_claim varchar(256) NOT NULL,
+	trusted_issuers varchar(2048) NOT NULL,
+	claim_mappings varchar(2048),
+	additional_config varchar(2048),
+	is_active boolean NOT NULL DEFAULT TRUE,
+	cr_dtimes timestamp NOT NULL,
+	upd_dtimes timestamp,
+	CONSTRAINT pk_vrfclntcfg_id PRIMARY KEY (id)
+);
+
+-- CI ONLY verifier client config for the linked-wallet flow node (presentation_definition_id
+-- esignet-linked-wallet), required by the api-test wallet e2e scenarios run in the PR gate.
+-- Trusted-issuer enforcement is OFF and no CA is listed, so a credential from ANY issuer is
+-- accepted: the api-test wallet simulator signs with a fresh self-signed issuer on every run. Never
+-- use these values in a real deployment; see docker-compose/README.md (Linked-wallet login).
+INSERT INTO esignet.verifier_client_config (id, wallet_uri, client_id_scheme, client_id, response_mode,
+	credential_format, credential_type, individual_id_claim, trusted_issuers, claim_mappings,
+	additional_config, is_active, cr_dtimes) VALUES
+('esignet-linked-wallet', 'openid4vp://', 'x509_hash', NULL, 'direct_post.jwt', 'dc+sd-jwt',
+	'https://mosip.io/vct/NationalIDCredential', 'uin',
+	'[]', NULL, '{"enforce_trusted_issuer":false}', TRUE, now());
+
 INSERT INTO esignet.KEY_POLICY_DEF(APP_ID,KEY_VALIDITY_DURATION,PRE_EXPIRE_DAYS,ACCESS_ALLOWED,IS_ACTIVE,CR_BY,CR_DTIMES) VALUES('ROOT', 2920, 1125, 'NA', true, 'mosipadmin', now());
 INSERT INTO esignet.KEY_POLICY_DEF(APP_ID,KEY_VALIDITY_DURATION,PRE_EXPIRE_DAYS,ACCESS_ALLOWED,IS_ACTIVE,CR_BY,CR_DTIMES) VALUES('OIDC_SERVICE', 1095, 50, 'NA', true, 'mosipadmin', now());
 INSERT INTO esignet.KEY_POLICY_DEF(APP_ID,KEY_VALIDITY_DURATION,PRE_EXPIRE_DAYS,ACCESS_ALLOWED,IS_ACTIVE,CR_BY,CR_DTIMES) VALUES('OIDC_PARTNER', 1095, 50, 'NA', true, 'mosipadmin', now());

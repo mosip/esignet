@@ -149,6 +149,15 @@ func main() {
 	resourceProvider := engine.NewResourceProvider(appCfg)
 	runtimeCryptoProvider := engine.NewRuntimeCryptoProvider(appCfg, keyMgrSvc, sigSvc, cryptoSvc, authnProvider)
 
+	// Provider initialization returns the trusted issuer store and the validated anchors used by Thunder.
+	verifierClientConfigProvider, trustedAnchors, err :=
+		engine.NewVerifierClientConfigProvider(sqlxConn, runtimeStore, appCfg)
+	if err != nil {
+		logger.Fatal("failed to initialize verifier client config provider", applog.Error(err))
+	}
+	openID4VPConfig := config.GetEngineOpenID4VPConfig(appCfg)
+	openID4VPConfig.TrustedAnchors = trustedAnchors
+
 	_ = thunderidengine.New(mux,
 		thunderidengine.WithLogConfig(engineconfig.LogConfig{Level: logLevel, Format: "json"}),
 		thunderidengine.WithServerHome(appCfg.DataDir),
@@ -176,8 +185,8 @@ func main() {
 		thunderidengine.WithAttestationProvider(engine.NewAttestationProvider(appCfg)),
 		thunderidengine.WithCaptchaValidationProvider(engine.NewCaptchaProvider(&appCfg.CaptchaConfig, commonHTTPClient)),
 		thunderidengine.WithRuntimeCryptoProvider(runtimeCryptoProvider),
-		thunderidengine.WithOpenID4VPConfig(*config.GetEngineOpenID4VPConfig(appCfg)),
-		thunderidengine.WithVerifierClientConfigProvider(engine.NewVerifierClientConfigProvider(appCfg, runtimeCryptoProvider)),
+		thunderidengine.WithOpenID4VPConfig(*openID4VPConfig),
+		thunderidengine.WithVerifierClientConfigProvider(verifierClientConfigProvider),
 		thunderidengine.WithVCVerifierProviders(engine.NewVCVerifierProviders(appCfg)),
 		thunderidengine.WithOriginConfig(originConfig),
 	)

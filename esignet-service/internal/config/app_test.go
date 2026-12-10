@@ -134,6 +134,23 @@ oauth:
 	ts.Require().EqualValues(120, cfg.OAuth.AuthorizationCode.ValidityPeriod)
 }
 
+func (ts *AppConfigTestSuite) TestLoadAppConfigReadsOpenID4VPBlock() {
+	dir := ts.chdirTemp()
+	ts.writeDeploymentYAML(dir, minimalDeploymentYAML+`
+openid4vp:
+  trusted_issuers:
+    dir: /mnt/trusted-issuers
+    cache_ttl_secs: 7200
+  verifier_client_config_cache_ttl_secs: 600
+`)
+
+	cfg, err := LoadAppConfig()
+	ts.Require().NoError(err)
+	ts.Require().Equal("/mnt/trusted-issuers", cfg.VPConfig.TrustedIssuers.Dir)
+	ts.Require().EqualValues(7200, cfg.VPConfig.TrustedIssuers.CacheTTLSecs)
+	ts.Require().EqualValues(600, cfg.VPConfig.VerifierClientConfigCacheTTLSecs)
+}
+
 // The removed `default` key fails startup, so a stale deployment.yaml is noticed rather than
 // silently losing its fallback resource server.
 func (ts *AppConfigTestSuite) TestLoadAppConfigRejectsResourceServerDefaultKey() {
@@ -621,6 +638,33 @@ func (ts *AppConfigTestSuite) TestApplyDefaultsTTLGuards() {
 	ts.Require().EqualValues(42, cfg.ClientCacheTTLSecs, "positive yaml value preserved")
 	ts.Require().EqualValues(defaultDesignCacheTTLSecs, cfg.DesignCacheTTLSecs)
 	ts.Require().EqualValues(defaultFlowCacheTTLSecs, cfg.FlowCacheTTLSecs)
+}
+
+func (ts *AppConfigTestSuite) TestApplyDefaultsOpenID4VP() {
+	t := ts.T()
+	t.Setenv("DATA_DIR", "/srv/esignet/data")
+
+	cfg := &AppConfig{}
+	applyDefaults(cfg)
+
+	ts.Require().Equal(filepath.Join("/srv/esignet/data", "trusted-issuers"), cfg.VPConfig.TrustedIssuers.Dir)
+	ts.Require().EqualValues(defaultTrustedIssuersCacheTTLSecs, cfg.VPConfig.TrustedIssuers.CacheTTLSecs)
+	ts.Require().EqualValues(defaultVerifierClientConfigCacheTTLSecs, cfg.VPConfig.VerifierClientConfigCacheTTLSecs)
+}
+
+func (ts *AppConfigTestSuite) TestApplyDefaultsOpenID4VPEnvOverrides() {
+	t := ts.T()
+	t.Setenv("MOSIP_ESIGNET_TRUSTED_ISSUERS_DIR", "/mnt/trusted-issuers")
+	t.Setenv("MOSIP_ESIGNET_TRUSTED_ISSUERS_CACHE_TTL_SECS", "172800")
+
+	cfg := &AppConfig{VPConfig: VerifiedPresentationConfig{
+		TrustedIssuers: TrustedIssuersConfig{Dir: "/from/yaml"}, VerifierClientConfigCacheTTLSecs: 60,
+	}}
+	applyDefaults(cfg)
+
+	ts.Require().Equal("/mnt/trusted-issuers", cfg.VPConfig.TrustedIssuers.Dir, "env wins over yaml")
+	ts.Require().EqualValues(172800, cfg.VPConfig.TrustedIssuers.CacheTTLSecs)
+	ts.Require().EqualValues(60, cfg.VPConfig.VerifierClientConfigCacheTTLSecs, "positive yaml value preserved")
 }
 
 func (ts *AppConfigTestSuite) TestApplyHTTPClientDefaults() {

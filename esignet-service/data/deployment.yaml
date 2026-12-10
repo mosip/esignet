@@ -244,3 +244,12 @@ resource_servers:
     identifier: "${INJI_CERTIFY_HOST}/v1/certify/issuance/credential"
     scopes:
       mosip_identity_vc_ldp: "Issue a Verifiable Credential"
+
+# Linked-wallet (OpenID4VP) login. Wallets are rows of the verifier_client_config table; trusted
+# issuer CA certificates are PEM files named <sha256-thumbprint>.pem in trusted_issuers.dir.
+# See docs/configuration.md §13.
+openid4vp:
+  trusted_issuers:
+    dir: ""                # empty = <data_dir>/trusted-issuers; env MOSIP_ESIGNET_TRUSTED_ISSUERS_DIR
+    cache_ttl_secs: 86400  # env MOSIP_ESIGNET_TRUSTED_ISSUERS_CACHE_TTL_SECS
+  verifier_client_config_cache_ttl_secs: 3600

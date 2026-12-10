@@ -39,6 +39,13 @@ const (
 	defaultDesignCacheTTLSecs    = 86400
 	defaultFlowCacheTTLSecs      = 86400
 
+	// defaultVerifierClientConfigCacheTTLSecs is how long a verifier_client_config row is cached
+	// in the runtime store; defaultTrustedIssuersCacheTTLSecs is how long a trusted issuer CA file
+	// is cached in memory before it is re-read from defaultTrustedIssuersDirName (under DataDir).
+	defaultVerifierClientConfigCacheTTLSecs = 3600
+	defaultTrustedIssuersCacheTTLSecs       = 86400
+	defaultTrustedIssuersDirName            = "trusted-issuers"
+
 	// defaultAuthTransactionIDLength is the fixed length MOSIP IDA/mock-identity-system
 	// require for a transaction id, used when neither deployment.yaml nor
 	// MOSIP_ESIGNET_AUTH_TRANSACTION_ID_LENGTH sets one.
@@ -126,7 +133,7 @@ type AppConfig struct {
 	SupportedEncAlgorithms     []string                         `yaml:"supported_enc_algorithms"`
 	AllowedOriginRegex         string                           `yaml:"allowed_origin_regex"`
 	PProfConfig                PProfConfig                      `yaml:"-"`
-	VPConfig                   VerifiedPresentationConfig       `yaml:"verified_presentation"`
+	VPConfig                   VerifiedPresentationConfig       `yaml:"openid4vp"`
 }
 
 // PProfConfig defines application pprof configuration
@@ -242,7 +249,7 @@ type InboundHTTPServerConfig struct {
 	IdleTimeoutSecs       int `yaml:"idle_timeout_secs"`
 }
 
-// VerifiedPresentationConfig defines the OpenID4VP configuration for the engine. sss
+// VerifiedPresentationConfig defines the OpenID4VP configuration (deployment.yaml openid4vp).
 type VerifiedPresentationConfig struct {
 	RequestValiditySeconds     int `yaml:"request_validity_seconds" json:"request_validity_seconds"`
 	StateTTLSeconds            int `yaml:"state_ttl_seconds" json:"state_ttl_seconds"`
@@ -255,6 +262,20 @@ type VerifiedPresentationConfig struct {
 	UserCodeTTLSeconds int `yaml:"user_code_ttl_seconds" json:"user_code_ttl_seconds"`
 	// UserCodeMaxAttempts is the number of wrong user code submissions after which the request fails.
 	UserCodeMaxAttempts int `yaml:"user_code_max_attempts" json:"user_code_max_attempts"`
+	// TrustedIssuers locates the trusted issuer CA certificates.
+	TrustedIssuers TrustedIssuersConfig `yaml:"trusted_issuers" json:"trusted_issuers"`
+	// VerifierClientConfigCacheTTLSecs is how long a verifier_client_config row is cached.
+	VerifierClientConfigCacheTTLSecs int64 `yaml:"verifier_client_config_cache_ttl_secs" json:"verifier_client_config_cache_ttl_secs"` //nolint:lll
+}
+
+// TrustedIssuersConfig locates the trusted issuer CA certificates referenced by
+// verifier_client_config.trusted_issuers: one PEM file per CA named <sha256-thumbprint>.pem. The
+// same files also become the engine's trust anchors at startup.
+type TrustedIssuersConfig struct {
+	// Dir is the directory holding the CA files; empty means <DataDir>/trusted-issuers.
+	Dir string `yaml:"dir" json:"dir"`
+	// CacheTTLSecs is how long a loaded CA file is cached before it is re-read.
+	CacheTTLSecs int64 `yaml:"cache_ttl_secs" json:"cache_ttl_secs"`
 }
 
 // LoadAppConfig loads the application configuration from the default data directory.
@@ -463,6 +484,15 @@ func applyDefaults(cfg *AppConfig) {
 
 	if cfg.FlowCacheTTLSecs <= 0 {
 		cfg.FlowCacheTTLSecs = defaultFlowCacheTTLSecs
+	}
+
+	cfg.VPConfig.TrustedIssuers.Dir = envOrConfigOrDefault("MOSIP_ESIGNET_TRUSTED_ISSUERS_DIR",
+		cfg.VPConfig.TrustedIssuers.Dir, filepath.Join(cfg.DataDir, defaultTrustedIssuersDirName))
+	cfg.VPConfig.TrustedIssuers.CacheTTLSecs = int64(envIntOrConfigOrDefault(
+		"MOSIP_ESIGNET_TRUSTED_ISSUERS_CACHE_TTL_SECS",
+		int(cfg.VPConfig.TrustedIssuers.CacheTTLSecs), defaultTrustedIssuersCacheTTLSecs))
+	if cfg.VPConfig.VerifierClientConfigCacheTTLSecs <= 0 {
+		cfg.VPConfig.VerifierClientConfigCacheTTLSecs = defaultVerifierClientConfigCacheTTLSecs
 	}
 
 	cfg.AuthTransactionIDLength = envIntOrConfigOrDefault(

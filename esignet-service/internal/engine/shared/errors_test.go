@@ -28,6 +28,7 @@ func (ts *ErrorsTestSuite) TestServiceErrorsAreWellFormed() {
 		{"SendOTPFailedError", SendOTPFailedError},
 		{"FileNotFoundError", FileNotFoundError},
 		{"FileUnmarshallError", FileUnmarshallError},
+		{"VerifierClientConfigNotFoundError", VerifierClientConfigNotFoundError},
 	}
 
 	seenCodes := make(map[string]string, len(cases))
@@ -54,6 +55,19 @@ func (ts *ErrorsTestSuite) TestServiceErrorsAreWellFormed() {
 			seenCodes[c.err.Code] = c.name
 		})
 	}
+}
+
+// TestVerifierClientConfigInvalidErrorIsServerError checks the one server-side error: a
+// misconfigured verifier client is the deployment's fault, not the caller's.
+func (ts *ErrorsTestSuite) TestVerifierClientConfigInvalidErrorIsServerError() {
+	e := VerifierClientConfigInvalidError
+	ts.Require().NotNil(e)
+	ts.Assert().Equal(common.ServerErrorType, e.Type)
+	ts.Assert().NotEqual(VerifierClientConfigNotFoundError.Code, e.Code)
+	ts.Assert().NotEmpty(e.Error.Key)
+	ts.Assert().NotEmpty(e.Error.DefaultValue)
+	ts.Assert().NotEmpty(e.ErrorDescription.Key)
+	ts.Assert().NotEmpty(e.ErrorDescription.DefaultValue)
 }
 
 type ErrorsTestSuite struct {

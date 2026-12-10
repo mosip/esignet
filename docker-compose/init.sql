@@ -159,6 +159,25 @@ CREATE TABLE esignet.ca_cert_store(
 	CONSTRAINT cert_thumbprint_unique UNIQUE (cert_thumbprint,partner_domain)
 );
 
+-- Keep in sync with db_scripts/postgresql/mosip_esignet/ddl/esignet-verifier_client_config.sql
+CREATE TABLE esignet.verifier_client_config(
+	id varchar(100) NOT NULL,
+	wallet_uri varchar(2048),
+	client_id_scheme varchar(32) NOT NULL,
+	client_id varchar(2048),
+	response_mode varchar(32) NOT NULL,
+	credential_format varchar(32) NOT NULL,
+	credential_type varchar(512) NOT NULL,
+	individual_id_claim varchar(256) NOT NULL,
+	trusted_issuers varchar(2048) NOT NULL,
+	claim_mappings varchar(2048),
+	additional_config varchar(2048),
+	is_active boolean NOT NULL DEFAULT TRUE,
+	cr_dtimes timestamp NOT NULL,
+	upd_dtimes timestamp,
+	CONSTRAINT pk_vrfclntcfg_id PRIMARY KEY (id)
+);
+
 INSERT INTO esignet.KEY_POLICY_DEF(APP_ID,KEY_VALIDITY_DURATION,PRE_EXPIRE_DAYS,ACCESS_ALLOWED,IS_ACTIVE,CR_BY,CR_DTIMES) VALUES('ROOT', 2920, 1125, 'NA', true, 'mosipadmin', now());
 INSERT INTO esignet.KEY_POLICY_DEF(APP_ID,KEY_VALIDITY_DURATION,PRE_EXPIRE_DAYS,ACCESS_ALLOWED,IS_ACTIVE,CR_BY,CR_DTIMES) VALUES('OIDC_SERVICE', 1095, 50, 'NA', true, 'mosipadmin', now());
 INSERT INTO esignet.KEY_POLICY_DEF(APP_ID,KEY_VALIDITY_DURATION,PRE_EXPIRE_DAYS,ACCESS_ALLOWED,IS_ACTIVE,CR_BY,CR_DTIMES) VALUES('OIDC_PARTNER', 1095, 50, 'NA', true, 'mosipadmin', now());
