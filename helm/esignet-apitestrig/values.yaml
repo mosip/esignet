@@ -385,17 +385,18 @@ reports:
   s3:
     enabled: false
     image:
-      registry: quay.io
-      repository: minio/mc
-      tag: RELEASE.2025-05-21T01-59-54Z
+      registry: docker.io
+      repository: bitnamilegacy/minio-client
+      tag: 2025.7.21-debian-12-r3
       pullPolicy: IfNotPresent
     ## e.g. https://s3.amazonaws.com or http://minio.minio:9000
     endpoint: ""
     ## Set true for a self-signed cert or a plain-http endpoint.
     insecure: false
-    bucket: ""
+    bucket: "esignet-apitestrig"
     ## Each run lands under <pathPrefix>/<UTC timestamp>/ in the bucket.
-    pathPrefix: "apitestrig"
+    ##Ensure that the pathPrefix is updated separately for each use case (e.g., esignet-mock for mock used case and esignet-mosipid for mosipid usedcase).
+    pathPrefix: ""
     ## Preferred: reference a Secret you manage out-of-band containing
     ## these two keys.
     existingSecret: ""
