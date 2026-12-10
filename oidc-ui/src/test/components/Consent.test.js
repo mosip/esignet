@@ -315,6 +315,37 @@ describe('Consent Component', () => {
     });
   });
 
+  test('keeps the query already in the redirect URI', async () => {
+    mockAuthService.post_AuthCode.mockResolvedValueOnce({
+      response: {
+        redirectUri: 'http://localhost/callback?foo=bar',
+        code: '123',
+        state: 'abc',
+      },
+      errors: null,
+    });
+
+    render(
+      <Consent
+        authService={mockAuthService}
+        consentAction="CAPTURE"
+        authTime={Math.floor(Date.now() / 1000)}
+        openIDConnectService={mockOIDCService}
+      />
+    );
+
+    const allowBtn = await screen.findByText('allow');
+    fireEvent.click(allowBtn);
+
+    await waitFor(() => {
+      expect(window.location.replace).toHaveBeenCalled();
+    });
+    const url = new URL(window.location.replace.mock.calls[0][0]);
+    expect(url.searchParams.get('foo')).toBe('bar');
+    expect(url.searchParams.get('state')).toBe('abc');
+    expect(url.searchParams.get('code')).toBe('123');
+  });
+
   test('opens cancel popup when cancel button clicked', async () => {
     render(
       <Consent

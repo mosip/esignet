@@ -1,4 +1,5 @@
 import {
+  buildRedirectUrl,
   encodeString,
   decodeHash,
   checkConfigProperty,
@@ -124,6 +125,51 @@ describe('Utility functions', () => {
       process.env.REACT_APP_ESIGNET_API_URL = 'http://localhost:3000';
       const config = getPollingConfig();
       expect(config.url).toBe('http://localhost:3000/actuator/health');
+    });
+  });
+
+  describe('buildRedirectUrl', () => {
+    it('starts a query when the redirect URI has none', () => {
+      expect(
+        buildRedirectUrl('https://client.example/cb', {
+          state: 'xyz',
+          code: 'abc',
+        })
+      ).toBe('https://client.example/cb?state=xyz&code=abc');
+    });
+
+    it('keeps an existing query and adds the parameters to it', () => {
+      expect(
+        buildRedirectUrl('https://client.example/cb?foo=bar', {
+          state: 'xyz',
+          code: 'abc',
+        })
+      ).toBe('https://client.example/cb?foo=bar&state=xyz&code=abc');
+    });
+
+    it('accepts URLSearchParams', () => {
+      const params = new URLSearchParams({ error: 'access_denied' });
+      params.set('state', 'xyz');
+      expect(buildRedirectUrl('https://client.example/cb?a=1', params)).toBe(
+        'https://client.example/cb?a=1&error=access_denied&state=xyz'
+      );
+    });
+
+    it('encodes parameter values', () => {
+      const url = new URL(
+        buildRedirectUrl('https://client.example/cb?foo=bar', {
+          state: 'a&b=c?d',
+        })
+      );
+      expect(url.searchParams.get('foo')).toBe('bar');
+      expect(url.searchParams.get('state')).toBe('a&b=c?d');
+    });
+
+    it('does not throw on a redirect URI that is not absolute', () => {
+      expect(buildRedirectUrl('cb?foo=bar', { state: 'xyz' })).toBe(
+        'cb?foo=bar&state=xyz'
+      );
+      expect(buildRedirectUrl('cb', { state: 'xyz' })).toBe('cb?state=xyz');
     });
   });
 });

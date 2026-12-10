@@ -6,7 +6,11 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 import openIDConnectService from '../services/openIDConnectService';
 import DefaultError from '../components/DefaultError';
 import { errorCodeObj } from '../constants/clientConstants';
-import { getOauthDetailsHash, decodeHash } from '../helpers/utils';
+import {
+  buildRedirectUrl,
+  getOauthDetailsHash,
+  decodeHash,
+} from '../helpers/utils';
 import { IMAGES } from '../constants/publicAssets';
 
 export default function ConsentPage() {
@@ -35,7 +39,7 @@ export default function ConsentPage() {
     urlInfoParams.set('error', errorCode);
 
     // Redirect to the redirect URI with the error parameters (load the relying party screen)
-    window.location.replace(`${redirect_uri}?${urlInfoParams}`);
+    window.location.replace(buildRedirectUrl(redirect_uri, urlInfoParams));
   };
 
   useEffect(() => {
