@@ -1048,6 +1048,18 @@ system:
   "flows.executor.errors.nonce_mismatch_desc": nonce នៅក្នុង claims ID token មិនត្រូវនឹងតម្លៃដែលរំពឹងទុក
   "flows.executor.errors.openid4vp_expired": សំណើ OpenID4VP ផុតកំណត់មុនពេលទទួលបានការឆ្លើយតប
   "flows.executor.errors.openid4vp_expired_desc": សំណើបង្ហាញ OpenID4VP ផុតកំណត់មុនពេល wallet បញ្ជូនការឆ្លើយតប
+  "flows.executor.errors.invalid_user_code": "កូដមិនត្រឹមត្រូវ"
+  "flows.executor.errors.invalid_user_code_desc": "កូដមិនត្រឹមត្រូវ នៅសល់ {{param(attemptsLeft)}} ដង"
+  "flows.executor.errors.user_code_too_many_attempts": "ព្យាយាមច្រើនដងពេក"
+  "flows.executor.errors.user_code_too_many_attempts_desc": "កូដត្រូវបានបញ្ចូលខុសច្រើនដងពេក។ ចាប់ផ្ដើមម្ដងទៀត"
+  "flows.executor.errors.user_code_expired": "កូដផុតកំណត់"
+  "flows.executor.errors.user_code_expired_desc": "កូដបានផុតកំណត់មុនពេលបញ្ចូល។ ចាប់ផ្ដើមម្ដងទៀត"
+  "flows.executor.errors.mock_wallet_disabled": "ការចូលប្រើប្រាស់តាមរយៈកាបូបឌីជីថលមិនអាចប្រើបានទេ"
+  "flows.executor.errors.mock_wallet_disabled_desc": "កម្មវិធីដំណើរការកាបូបឌីជីថលសាកល្បងត្រូវបានបិទ (MOSIP_ESIGNET_MOCK_WALLET_ENABLED)"
+  "flows.executor.errors.mock_wallet_individual_id_missing": "ការចូលប្រើប្រាស់តាមរយៈកាបូបឌីជីថលមិនទាន់ត្រូវបានកំណត់រចនាសម្ព័ន្ធទេ"
+  "flows.executor.errors.mock_wallet_individual_id_missing_desc": "កំណត់ MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID ទៅជាអត្តសញ្ញាណដែលកាបូបឌីជីថលសាកល្បងប្រើដើម្បីចូល"
+  "flows.executor.errors.mock_wallet_no_request": "មិនមានការចូលប្រើប្រាស់តាមរយៈកាបូបឌីជីថលកំពុងដំណើរការទេ"
+  "flows.executor.errors.mock_wallet_no_request_desc": "ស្កេនកូដ QR ជាមួយកាបូបឌីជីថលរបស់អ្នកជាមុនសិន បន្ទាប់មកបញ្ចូលកូដដែលបង្ហាញនៅលើទូរស័ព្ទរបស់អ្នក"
   "flows.executor.errors.openid4vp_initiate_failed": បរាជ័យក្នុងការចាប់ផ្តើមសំណើ OpenID4VP
   "flows.executor.errors.openid4vp_initiate_failed_desc": មានកំហុសកើតឡើងក្នុងពេលចាប់ផ្តើមសំណើបង្ហាញ OpenID4VP
   "flows.executor.errors.openid4vp_not_configured": OpenID4VP verifier មិនត្រូវបានកំណត់រចនាសម្ព័ន្ធ
@@ -1240,7 +1252,7 @@ button:
   login_password: ចូលដោយពាក្យសម្ងាត់
   login_biometrics: ចូលដោយជីវមាត្រ
   login_kbi: ចូលដោយ KBI
-  login_wallet: "ចូលដោយកាបូប"
+  login_wallet: ចូលដោយកាបូបឌីជីថល
   login_id_uin: យូអ៊ីន/វីឌី
   login_id_mobile: លេខទូរស័ព្ទ
   login_id_email: អ៊ីមែល
@@ -1257,12 +1269,6 @@ otp:
 
 biometric:
   title: ផ្តល់ជីវមាត្ររបស់អ្នក
-
-wallet:
-  title: "ចូលដោយកាបូប"
-  scan_instruction: "ស្កេនកូដ QR ដោយកម្មវិធីកាបូបរបស់អ្នក ហើយចែករំលែកអត្តសញ្ញាណប័ណ្ណរបស់អ្នក"
-  user_code_label: "បញ្ចូលកូដដែលបង្ហាញក្នុងកម្មវិធីកាបូបរបស់អ្នក"
-  refresh_status: "ធ្វើឱ្យស្ថានភាពថ្មី"
 
 consent:
   title: "កំពុងស្នើសុំចូលប្រើព័ត៌មានដូចខាងក្រោម៖"
@@ -1345,6 +1351,67 @@ app:
   otp.submit: ដាក់ស្នើ
   back: ថយក្រោយ
   esignet_details: ព័ត៌មានលម្អិត eSignet
+
+wallet:
+  title: "ចូលដោយ {{param(walletName)}}"
+  scan_title: "ស្កេនកូដ QR ដោយកម្មវិធីកាបូបរបស់អ្នក ដើម្បីចូល"
+  default_name: "កាបូបឌីជីថលរបស់អ្នក"
+  qr_alt: "កូដ QR សម្រាប់ចូលដោយ {{param(walletName)}}"
+  expires_in: "កូដ QR ផុតកំណត់ក្នុង"
+  dont_have_wallet: "មិនមាន {{param(walletName)}} ទេ?"
+  download_now: "ទាញយកឥឡូវនេះ"
+  loading_title: "កំពុងរៀបចំសំណើចូលរបស់អ្នក…"
+  error_title: "យើងមិនអាចចាប់ផ្ដើមការចូលដោយ {{param(walletName)}} បានទេ។"
+  error_desc: "ពិនិត្យការតភ្ជាប់អ៊ីនធឺណិតរបស់អ្នក រួចព្យាយាមម្ដងទៀត។"
+  try_again: "ព្យាយាមម្ដងទៀត"
+  retry: "ព្យាយាមម្ដងទៀត"
+  expired_title: "កូដ QR នេះបានផុតកំណត់។ សូមព្យាយាមម្ដងទៀតដើម្បីចូលម្ដងទៀត។"
+  offline_title: "អ្នកនៅក្រៅបណ្ដាញ។"
+  offline_desc: "យើងមិនអាចពិនិត្យស្ថានភាពនៃការចូលរបស់អ្នកបានទេ។ យើងនឹងបន្តព្យាយាម។"
+  status.pending: "កំពុងរង់ចាំអ្នកស្កេន…"
+  status.started_subtitle: "អនុម័តសំណើនៅក្នុងកាបូបរបស់អ្នកដើម្បីបន្ត។"
+  status.started: "បន្តនៅក្នុងកម្មវិធីកាបូបរបស់អ្នក។ កុំបិទ ឬផ្ទុកទំព័រនេះឡើងវិញ។"
+  status.received_subtitle: "អ្នកបានអនុម័តសំណើនៅក្នុងកាបូបរបស់អ្នក។"
+  status.received: "កំពុងផ្ទៀងផ្ទាត់លិខិតសម្គាល់របស់អ្នក។ សូមកុំបិទ ឬផ្ទុកទំព័រនេះឡើងវិញ។"
+  status.failed: "ការផ្ទៀងផ្ទាត់លិខិតសម្គាល់បានបរាជ័យ។ សូមព្យាយាមម្ដងទៀតដើម្បីចូលម្ដងទៀត។"
+  status.verified: "លិខិតសម្គាល់ត្រូវបានផ្ទៀងផ្ទាត់។"
+  status.verified_desc: "កំពុងនាំអ្នកទៅជំហានបន្ទាប់…"
+
+user_code:
+  title: "បញ្ចូលកូដដែលបង្ហាញនៅលើទូរសព្ទរបស់អ្នក"
+  desc: "ទូរសព្ទរបស់អ្នកកំពុងបង្ហាញកូដ {{param(length)}} តួអក្សរ។ វាយវានៅទីនេះដើម្បីបញ្ចប់ការចូល។"
+  input_label: "កូដចូល"
+  expires_in: "កូដផុតកំណត់ក្នុង"
+  expired_title: "កូដនេះបានផុតកំណត់"
+  expired_desc: "ដើម្បីសុវត្ថិភាពរបស់អ្នក កូដមួយប្រើបានក្នុងរយៈពេលកំណត់ប៉ុណ្ណោះ។"
+  expired_desc_minute_one: "ដើម្បីសុវត្ថិភាពរបស់អ្នក កូដមួយប្រើបានតែមួយនាទីប៉ុណ្ណោះ។"
+  expired_desc_minutes: "ដើម្បីសុវត្ថិភាពរបស់អ្នក កូដមួយប្រើបានតែ {{param(count)}} នាទីប៉ុណ្ណោះ។"
+  expired_desc_seconds: "ដើម្បីសុវត្ថិភាពរបស់អ្នក កូដមួយប្រើបានតែ {{param(count)}} វិនាទីប៉ុណ្ណោះ។"
+  start_again: "ចាប់ផ្ដើមម្ដងទៀត"
+  mismatch: "កូដនោះមិនត្រូវគ្នាទេ។ ពិនិត្យទូរសព្ទរបស់អ្នក រួចព្យាយាមម្ដងទៀត។"
+  attempt_left_one: "នៅសល់ 1 ដង"
+  attempts_left_other: "នៅសល់ {{param(count)}} ដង"
+  invalid_char: "ប្រើតែអក្សរ និងលេខប៉ុណ្ណោះ។"
+  invalid_char_numeric: "ប្រើតែលេខប៉ុណ្ណោះ។"
+
+code_page:
+  title: "កូដចូលរបស់អ្នក"
+  desc: "ប្រើកូដនេះដើម្បីបញ្ចប់ការចូលទៅ {{param(clientName)}}។"
+  copy: "ចម្លងកូដ"
+  copied: "បានចម្លង"
+  desc_generic: "ប្រើកូដនេះដើម្បីបញ្ចប់ការចូល។"
+  how_title: "របៀបប្រើ"
+  step_copy: "ចម្លងកូដ។"
+  step_back: "ត្រឡប់ទៅទំព័រ eSignet ដែលអ្នកបានចាប់ផ្ដើមចូល។"
+  step_paste: "បិទភ្ជាប់ ឬវាយកូដ រួចចុច ផ្ទៀងផ្ទាត់។"
+  never_share: "កុំចែករំលែកកូដនេះជាមួយនរណាម្នាក់ឡើយ។"
+  loading: "កំពុងទាញយកកូដរបស់អ្នក…"
+  invalid_title: "តំណនេះលែងមានសុពលភាពទៀតហើយ"
+  invalid_desc: "តំណមិនត្រឹមត្រូវ ផុតកំណត់ ឬត្រូវបានប្រើរួចហើយ។ ចាប់ផ្ដើមការចូលម្ដងទៀតពីកាបូបរបស់អ្នក។"
+  error_title: "មានបញ្ហាកើតឡើង"
+  error_desc: "យើងមិនអាចទាញយកកូដរបស់អ្នកបានទេ។ សូមព្យាយាមម្ដងទៀតពីកាបូបរបស់អ្នក។"
+  complete_title: "អ្នកបានចូលគណនីហើយ"
+  complete_desc: "អ្នកអាចបិទទំព័រនេះបាន"
 
 captcha:
   config.error: ការកំណត់រចនាសម្ព័ន្ធរបស់អ្នកផ្តល់សេវា CAPTCHA មិនត្រឹមត្រូវទេ។

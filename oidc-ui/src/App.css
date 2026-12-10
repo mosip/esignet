@@ -596,3 +596,484 @@ input[type="password"]::-ms-clear {
   font-size: 0.875rem;
   color: var(--login-id-dropdown-placeholder-color);
 }
+
+/* Wallet login (OpenID4VP): QR_CODE renderer, USER_CODE field, Code Page.
+   Layout and copy follow the eSignet UXD frames Desktop 05–18 + Code Page. */
+.qr-code-subtitle {
+  font-size: 0.875rem;
+  text-align: center;
+  color: var(--login-subheader-text-color);
+}
+
+.qr-code-frame {
+  display: inline-block;
+  padding: 0.625rem;
+  background: #ffffff;
+  border: 1.5px solid var(--qrcode-border-color);
+  border-radius: 0.5rem;
+  line-height: 0;
+  transition: opacity 0.3s ease;
+}
+
+/* Once the wallet has picked the request up the QR must not be scanned again. */
+.qr-code-frame--faded {
+  opacity: 0.3;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* The QR SVG only excavates its centre; the wallet logo sits in a rounded
+   white tile drawn over it. Sizes are percentages of the rendered QR so the
+   tile scales with the SVG on narrow screens (tile = the excavated 25 %). */
+.qr-code-canvas {
+  position: relative;
+  display: inline-block;
+  line-height: 0;
+}
+
+.qr-code-logo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 25%;
+  aspect-ratio: 1 / 1;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 4%;
+  background: #ffffff;
+  border-radius: 22%;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+}
+
+.qr-code-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.qr-code-status {
+  display: flex;
+  align-items: normal;
+  text-align: center;
+  gap: 0.4rem;
+  font-size: 0.875rem;
+  color: var(--login-text-color);
+}
+
+.qr-code-countdown,
+.user-code__expiry {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--login-subheader-text-color);
+}
+
+.qr-code-countdown strong,
+.user-code__expiry strong {
+  color: var(--login-text-color);
+  font-weight: 700;
+}
+
+/* Fewer than 30 s left: amber pill (eSignet UXD). */
+.qr-code-countdown--warning,
+.user-code__expiry--warning {
+  padding: 0.375rem 0.875rem;
+  border-radius: 9999px;
+  background: var(--qr-code-expiring-bg, #fff4e5);
+  color: var(--qr-code-expiring-color, #9a4a00);
+  transition:
+    background 0.3s ease,
+    color 0.3s ease;
+}
+
+.qr-code-countdown--warning strong,
+.user-code__expiry--warning strong {
+  color: inherit;
+}
+
+.qr-code-download {
+  font-size: 0.8125rem;
+  text-align: center;
+  color: var(--login-subheader-text-color);
+}
+
+.qr-code-download__link {
+  margin-inline-start: 0.25rem;
+  color: var(--primary-color);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.qr-code-download__link:hover,
+.qr-code-download__link:focus-visible {
+  text-decoration: underline;
+}
+
+/* Centered spinner states (preparing the request, verifying the credential) */
+.qr-code-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem 0;
+  text-align: center;
+}
+
+.qr-code-state__title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--login-text-color);
+}
+
+.qr-code-state__text {
+  font-size: 0.8125rem;
+  color: var(--login-subheader-text-color);
+}
+
+.qr-code-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  width: 100%;
+}
+
+/* Error (red) and offline (amber) banners */
+.qr-code-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  font-size: 0.8125rem;
+  text-align: start;
+}
+
+.qr-code-banner .ui-icon {
+  flex: 0 0 auto;
+  margin-top: 0.125rem;
+}
+
+.qr-code-banner__title {
+  font-weight: 600;
+}
+
+.qr-code-banner__desc {
+  color: var(--login-text-color);
+}
+
+.qr-code-banner--error {
+  background: var(--qr-code-error-bg, #fef2f2);
+  color: var(--qr-code-error-color, #dc2626);
+}
+
+.qr-code-banner--warning {
+  background: var(--qr-code-warning-bg, #fefce8);
+  color: var(--qr-code-warning-color, #a16207);
+}
+
+.qr-code-inline-error,
+.user-code__error {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--qr-code-error-color, #dc2626);
+}
+
+/* Full-width primary action (Try again, Start again, Copy Code) */
+.qr-code-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--primary-button-border-color);
+  background: var(--primary-button-bg-color);
+  color: var(--primary-button-color);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.qr-code-button:hover,
+.qr-code-button:focus-visible {
+  background: var(--primary-button-hover-bg-color);
+  border-color: var(--primary-button-hover-border-color);
+  color: var(--primary-button-hover-color);
+}
+
+/* Verify (WLA) waits for every box to be filled. */
+.qr-code-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.qr-code-button:disabled:hover {
+  background: var(--primary-button-bg-color);
+  border-color: var(--primary-button-border-color);
+  color: var(--primary-button-color);
+}
+
+/* WLA renderer: QR_CODE and USER_CODE in one step. The phase is on the
+   wrapper (.wla--qr / .wla--user_code) for theme overrides. */
+.wla {
+  width: 100%;
+}
+
+/* Thin ring spinner */
+.ui-ring {
+  display: inline-block;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--primary-color) 30%, #ffffff);
+  border-top-color: var(--primary-color);
+  animation: ui-ring-spin 0.9s linear infinite;
+  margin-top: 2px;
+}
+
+.ui-ring--large {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+.ui-ring--small {
+  width: 1rem;
+  height: 1rem;
+  border-width: 1.5px;
+}
+
+@keyframes ui-ring-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ui-icon {
+  display: inline-block;
+  flex: 0 0 auto;
+  vertical-align: middle;
+}
+
+.ui-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  background: #f2f4f7;
+  color: #475467;
+}
+
+/* USER_CODE field (Desktop 13–18) and the Code Page */
+.user-code {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.user-code__boxes {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.user-code__box {
+  width: 2.75rem;
+  height: 2.75rem;
+  text-align: center;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--login-text-color);
+  background: #ffffff;
+  border: 1px solid var(--user-code-border-color, #d0d5dd);
+  border-radius: 0.5rem;
+  outline: none;
+  caret-color: var(--primary-color);
+}
+
+.user-code__box:focus {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px
+    color-mix(in srgb, var(--primary-color) 20%, transparent);
+}
+
+/* A read-only code looks exactly like an editable one on purpose. */
+.user-code--readonly .user-code__box {
+  cursor: default;
+}
+
+.user-code__box--error {
+  border-color: var(--qr-code-error-color, #dc2626);
+  background: var(--qr-code-error-bg, #fef2f2);
+}
+
+.user-code__divider {
+  width: 0.625rem;
+  height: 1.5px;
+  margin: 0 0.125rem;
+  border-radius: 1px;
+  background: var(--user-code-divider-color, #98a2b3);
+}
+
+.user-code__pill {
+  display: inline-block;
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  background: var(--qr-code-warning-bg, #fef9c3);
+  color: var(--qr-code-warning-color, #854d0e);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.user-code__expiry--expired {
+  color: var(--qr-code-error-color, #dc2626);
+}
+
+/* Desktop 18: once the code expired there is nothing to verify, so the step's
+   own submit button goes away. The renderer cannot reach it, hence CSS. */
+form:has(.user-code-field__expired) [data-testid="thunderid-signin-submit"] {
+  display: none;
+}
+
+.user-code__plain {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: 0.25em;
+  color: var(--login-text-color);
+}
+
+.user-code-field__title,
+.user-code-page__title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-align: center;
+  color: var(--login-header-text-color);
+}
+
+.user-code-field__desc,
+.user-code-page__desc {
+  max-width: 22rem;
+  font-size: 0.8125rem;
+  color: var(--login-subheader-text-color);
+}
+
+.user-code-field__expired {
+  padding: 0.5rem 0;
+  text-align: center;
+}
+
+.user-code-page__strip {
+  height: 1.75rem;
+  margin: 0 -1.5rem 1.25rem;
+  background: linear-gradient(
+    to bottom,
+    #ffffff,
+    color-mix(in srgb, var(--primary-color) 8%, #ffffff)
+  );
+}
+
+.user-code-page__copy {
+  background: color-mix(in srgb, var(--primary-button-bg-color) 85%, #ffffff);
+  border-color: color-mix(in srgb, var(--primary-button-border-color) 85%, #ffffff);
+}
+
+/* Code Page (Figma "User Code"): bigger title, "Copied" in green, how-to list. */
+.user-code-page__title {
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+.user-code-page__desc {
+  font-size: 0.9375rem;
+}
+
+.qr-code-button.user-code-page__copy--done,
+.qr-code-button.user-code-page__copy--done:hover,
+.qr-code-button.user-code-page__copy--done:focus-visible {
+  background: var(--user-code-copied-bg, #16a34a);
+  border-color: var(--user-code-copied-bg, #16a34a);
+  color: #ffffff;
+}
+
+.user-code-page__divider {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--qrcode-border-color, #e5e7eb);
+  margin: 0.25rem 0;
+}
+
+.user-code-page__how {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  width: 100%;
+}
+
+.user-code-page__how-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--login-header-text-color);
+}
+
+.user-code-page__steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.user-code-page__steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  color: var(--login-subheader-text-color);
+}
+
+.user-code-page__step-no {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.0625rem;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--primary-color) 12%, #ffffff);
+  color: var(--primary-color);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.user-code-page__note {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--login-subheader-text-color);
+}
+
+@media (max-width: 400px) {
+  .user-code__boxes {
+    gap: 0.375rem;
+  }
+
+  .user-code__box {
+    width: 2.25rem;
+    height: 2.5rem;
+    font-size: 1.125rem;
+  }
+
+}

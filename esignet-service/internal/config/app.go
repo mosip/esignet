@@ -285,7 +285,7 @@ func GetEngineOpenID4VPConfig(cfg *AppConfig) *engineconfig.OpenID4VPConfig {
 	enforceKeyBinding := true
 	return &engineconfig.OpenID4VPConfig{
 		SigningKeyID:               OIDCServiceAppID,
-		ResultRedirectURI:          cfg.Server.PublicURL + "/user-code",
+		ResultRedirectURI:          cfg.Issuer + "/user-code",
 		RequestAudience:            "https://self-issued.me/v2",
 		ResponseEncValues:          []string{"A128GCM", "A256GCM"},
 		RequestValiditySeconds:     0,

@@ -1048,6 +1048,18 @@ system:
   "flows.executor.errors.nonce_mismatch_desc": ID ටෝකන ප්‍රකාශනවල ඇති nonce අපේක්ෂිත අගයට නොගැලපේ
   "flows.executor.errors.openid4vp_expired": ප්‍රතිචාරයක් ලැබීමට පෙර OpenID4VP ඉල්ලීම කල් ඉකුත්වී ඇත
   "flows.executor.errors.openid4vp_expired_desc": වොලට් එකෙන් ප්‍රතිචාරයක් ඉදිරිපත් කිරීමට පෙර OpenID4VP ඉදිරිපත් කිරීමේ ඉල්ලීම කල් ඉකුත්වී ඇත
+  "flows.executor.errors.invalid_user_code": "වැරදි කේතයකි"
+  "flows.executor.errors.invalid_user_code_desc": "වැරදි කේතයකි, උත්සාහ {{param(attemptsLeft)}} ක් ඉතිරිය"
+  "flows.executor.errors.user_code_too_many_attempts": "උත්සාහයන් වැඩියි"
+  "flows.executor.errors.user_code_too_many_attempts_desc": "කේතය වැරදියට බොහෝ වාරයක් ඇතුළත් කර ඇත. නැවත අරඹන්න"
+  "flows.executor.errors.user_code_expired": "කේතය කල් ඉකුත් විය"
+  "flows.executor.errors.user_code_expired_desc": "ඇතුළත් කිරීමට පෙර කේතය කල් ඉකුත් විය. නැවත අරඹන්න"
+  "flows.executor.errors.mock_wallet_disabled": "පසුම්බි පිවිසුම ලබා ගත නොහැක"
+  "flows.executor.errors.mock_wallet_disabled_desc": "ආදර්ශ පසුම්බි ක්‍රියාකරු අබල කර ඇත (MOSIP_ESIGNET_MOCK_WALLET_ENABLED)"
+  "flows.executor.errors.mock_wallet_individual_id_missing": "පසුම්බි පිවිසුම වින්‍යාස කර නොමැත"
+  "flows.executor.errors.mock_wallet_individual_id_missing_desc": "ආදර්ශ පසුම්බිය පිවිසෙන අනන්‍යතාවයට MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID සකසන්න"
+  "flows.executor.errors.mock_wallet_no_request": "පසුම්බි පිවිසුමක් සිදු වෙමින් නොමැත"
+  "flows.executor.errors.mock_wallet_no_request_desc": "පළමුව ඔබගේ පසුම්බිය සමඟ QR කේතය ස්කෑන් කරන්න, ඉන්පසු ඔබගේ දුරකථනයේ පෙන්වන කේතය ඇතුළත් කරන්න"
   "flows.executor.errors.openid4vp_initiate_failed": OpenID4VP ඉල්ලීම ආරම්භ කිරීම අසාර්ථක විය
   "flows.executor.errors.openid4vp_initiate_failed_desc": OpenID4VP ඉදිරිපත් කිරීමේ ඉල්ලීම ආරම්භ කිරීමේදී දෝෂයක් සිදු විය
   "flows.executor.errors.openid4vp_not_configured": OpenID4VP සත්‍යාපකය වින්‍යාස කර නොමැත
@@ -1240,7 +1252,7 @@ button:
   login_password: මුරපදය සමඟ පිවිසෙන්න
   login_biometrics: ජෛවමිතික සමඟ පිවිසෙන්න
   login_kbi: KBI සමඟ පිවිසෙන්න
-  login_wallet: "පසුම්බිය සමඟ පිවිසෙන්න"
+  login_wallet: පසුම්බිය සමඟ පිවිසෙන්න
   login_id_uin: යුඅයිඑන්/වීඅයිඩී
   login_id_mobile: ජංගම දුරකථන අංකය
   login_id_email: විද්‍යුත් තැපෑල
@@ -1257,12 +1269,6 @@ otp:
 
 biometric:
   title: ඔබගේ ජෛවමිතික ලබා දෙන්න
-
-wallet:
-  title: "පසුම්බිය සමඟ පිවිසෙන්න"
-  scan_instruction: "ඔබගේ පසුම්බි යෙදුමෙන් QR කේතය ස්කෑන් කර ඔබගේ අක්තපත්‍රය බෙදා ගන්න"
-  user_code_label: "ඔබගේ පසුම්බි යෙදුමේ පෙන්වා ඇති කේතය ඇතුළත් කරන්න"
-  refresh_status: "තත්ත්වය යාවත්කාලීන කරන්න"
 
 consent:
   title: "පහත සඳහන් දේවලට ප්‍රවේශය ඉල්ලා සිටී:"
@@ -1345,6 +1351,67 @@ app:
   otp.submit: ඉදිරිපත් කරන්න
   back: ආපසු
   esignet_details: eSignet විස්තර
+
+wallet:
+  title: "{{param(walletName)}} සමඟ පිවිසෙන්න"
+  scan_title: "පිවිසීමට ඔබේ wallet යෙදුම සමඟ QR කේතය ස්කෑන් කරන්න"
+  default_name: "ඔබේ ඩිජිටල් wallet"
+  qr_alt: "{{param(walletName)}} සමඟ පිවිසීමට QR කේතය"
+  expires_in: "QR කේතය කල් ඉකුත් වීමට"
+  dont_have_wallet: "{{param(walletName)}} නැද්ද?"
+  download_now: "දැන් බාගන්න"
+  loading_title: "ඔබේ පිවිසුම් ඉල්ලීම සූදානම් කරමින්…"
+  error_title: "{{param(walletName)}} සමඟ පිවිසුම ආරම්භ කළ නොහැකි විය."
+  error_desc: "ඔබේ අන්තර්ජාල සම්බන්ධතාවය පරීක්ෂා කර නැවත උත්සාහ කරන්න."
+  try_again: "නැවත උත්සාහ කරන්න"
+  retry: "නැවත උත්සාහ කරන්න"
+  expired_title: "මෙම QR කේතය කල් ඉකුත් වී ඇත. නැවත පුරනය වීමට කරුණාකර නැවත උත්සාහ කරන්න."
+  offline_title: "ඔබ නොබැඳිව සිටී."
+  offline_desc: "ඔබේ පිවිසුමේ තත්ත්වය පරීක්ෂා කළ නොහැක. අපි දිගටම උත්සාහ කරන්නෙමු."
+  status.pending: "ඔබ ස්කෑන් කරන තෙක් රැඳී සිටිමින්…"
+  status.started_subtitle: "ඉදිරියට යාමට ඔබේ wallet එකෙන් ඉල්ලීම අනුමත කරන්න."
+  status.started: "ඔබේ wallet යෙදුමේ ඉදිරියට යන්න. මෙම පිටුව වසා නොදමන්න හෝ නැවත පූරණය නොකරන්න."
+  status.received_subtitle: "ඔබ ඔබේ wallet එකෙන් ඉල්ලීම අනුමත කර ඇත."
+  status.received: "ඔබේ අක්තපත්‍ර සත්‍යාපනය කරමින්. කරුණාකර මෙම පිටුව වසා නොදමන්න හෝ නැවත පූරණය නොකරන්න."
+  status.failed: "අක්තපත්‍ර සත්‍යාපනය අසාර්ථක විය. නැවත පුරනය වීමට කරුණාකර නැවත උත්සාහ කරන්න."
+  status.verified: "අක්තපත්‍රය සත්‍යාපනය විය."
+  status.verified_desc: "ඊළඟ පියවරට ගෙන යමින්…"
+
+user_code:
+  title: "ඔබේ දුරකථනයේ පෙන්වන කේතය ඇතුළත් කරන්න"
+  desc: "ඔබේ දුරකථනය අක්ෂර {{param(length)}}ක කේතයක් පෙන්වයි. පිවිසුම අවසන් කිරීමට එය මෙහි ටයිප් කරන්න."
+  input_label: "පිවිසුම් කේතය"
+  expires_in: "කේතය කල් ඉකුත් වීමට"
+  expired_title: "මෙම කේතය කල් ඉකුත් වී ඇත"
+  expired_desc: "ඔබේ ආරක්ෂාව සඳහා, කේතයක් ක්‍රියා කරන්නේ සීමිත කාලයක් පමණි."
+  expired_desc_minute_one: "ඔබේ ආරක්ෂාව සඳහා, කේතයක් ක්‍රියා කරන්නේ විනාඩියක් පමණි."
+  expired_desc_minutes: "ඔබේ ආරක්ෂාව සඳහා, කේතයක් ක්‍රියා කරන්නේ විනාඩි {{param(count)}}ක් පමණි."
+  expired_desc_seconds: "ඔබේ ආරක්ෂාව සඳහා, කේතයක් ක්‍රියා කරන්නේ තත්පර {{param(count)}}ක් පමණි."
+  start_again: "නැවත අරඹන්න"
+  mismatch: "එම කේතය නොගැළපේ. ඔබේ දුරකථනය පරීක්ෂා කර නැවත උත්සාහ කරන්න."
+  attempt_left_one: "උත්සාහයන් 1ක් ඉතිරිය"
+  attempts_left_other: "උත්සාහයන් {{param(count)}}ක් ඉතිරිය"
+  invalid_char: "අකුරු සහ අංක පමණක් භාවිතා කරන්න."
+  invalid_char_numeric: "අංක පමණක් භාවිතා කරන්න."
+
+code_page:
+  title: "ඔබේ පිවිසුම් කේතය"
+  desc: "{{param(clientName)}} වෙත පිවිසුම අවසන් කිරීමට මෙම කේතය භාවිතා කරන්න."
+  copy: "කේතය පිටපත් කරන්න"
+  copied: "පිටපත් විය"
+  desc_generic: "පිවිසුම අවසන් කිරීමට මෙම කේතය භාවිතා කරන්න."
+  how_title: "භාවිතා කරන ආකාරය"
+  step_copy: "කේතය පිටපත් කරන්න."
+  step_back: "ඔබ පිවිසුම ආරම්භ කළ eSignet පිටුවට ආපසු යන්න."
+  step_paste: "කේතය අලවන්න හෝ ටයිප් කර, ඉන්පසු සත්‍යාපනය ක්ලික් කරන්න."
+  never_share: "මෙම කේතය කිසිවෙකු සමඟ බෙදා නොගන්න."
+  loading: "ඔබේ කේතය ලබා ගනිමින්…"
+  invalid_title: "මෙම සබැඳිය තවදුරටත් වලංගු නොවේ"
+  invalid_desc: "සබැඳිය වලංගු නොවේ, කල් ඉකුත් වී ඇත හෝ දැනටමත් භාවිතා කර ඇත. ඔබේ wallet වෙතින් පිවිසුම නැවත අරඹන්න."
+  error_title: "දෝෂයක් ඇතිවිය"
+  error_desc: "ඔබේ කේතය ලබා ගැනීමට නොහැකි විය. කරුණාකර ඔබේ wallet වෙතින් නැවත උත්සාහ කරන්න."
+  complete_title: "ඔබ ලොග් වී ඇත"
+  complete_desc: "ඔබට මෙම පිටුව වැසිය හැකිය"
 
 captcha:
   config.error: CAPTCHA සැපයුම්කරුගේ වින්‍යාසය වලංගු නොවේ.

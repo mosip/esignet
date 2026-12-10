@@ -1048,6 +1048,18 @@ system:
   "flows.executor.errors.nonce_mismatch_desc": Le nonce dans les revendications du jeton d'identité ne correspond pas à la valeur attendue
   "flows.executor.errors.openid4vp_expired": La requête OpenID4VP a expiré avant qu'une réponse ne soit reçue
   "flows.executor.errors.openid4vp_expired_desc": La requête de présentation OpenID4VP a expiré avant que le portefeuille ne soumette une réponse
+  "flows.executor.errors.invalid_user_code": "Code incorrect"
+  "flows.executor.errors.invalid_user_code_desc": "Code incorrect, {{param(attemptsLeft)}} tentative(s) restante(s)"
+  "flows.executor.errors.user_code_too_many_attempts": "Trop de tentatives"
+  "flows.executor.errors.user_code_too_many_attempts_desc": "Le code a été saisi incorrectement trop de fois. Recommencez"
+  "flows.executor.errors.user_code_expired": "Code expiré"
+  "flows.executor.errors.user_code_expired_desc": "Le code a expiré avant d'être saisi. Recommencez"
+  "flows.executor.errors.mock_wallet_disabled": "La connexion par portefeuille n'est pas disponible"
+  "flows.executor.errors.mock_wallet_disabled_desc": "L'exécuteur du portefeuille simulé est désactivé (MOSIP_ESIGNET_MOCK_WALLET_ENABLED)"
+  "flows.executor.errors.mock_wallet_individual_id_missing": "La connexion par portefeuille n'est pas configurée"
+  "flows.executor.errors.mock_wallet_individual_id_missing_desc": "Définissez MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID sur l'identité avec laquelle le portefeuille simulé se connecte"
+  "flows.executor.errors.mock_wallet_no_request": "Aucune connexion par portefeuille en cours"
+  "flows.executor.errors.mock_wallet_no_request_desc": "Scannez d'abord le code QR avec votre portefeuille, puis saisissez le code affiché sur votre téléphone"
   "flows.executor.errors.openid4vp_initiate_failed": Échec de l'initiation de la requête OpenID4VP
   "flows.executor.errors.openid4vp_initiate_failed_desc": Une erreur s'est produite lors de l'initiation de la requête de présentation OpenID4VP
   "flows.executor.errors.openid4vp_not_configured": Le vérificateur OpenID4VP n'est pas configuré
@@ -1240,7 +1252,7 @@ button:
   login_password: Connexion avec mot de passe
   login_biometrics: Connexion avec biométrie
   login_kbi: Connexion avec KBI
-  login_wallet: "Connexion avec le portefeuille"
+  login_wallet: Connexion avec le portefeuille
   login_id_uin: UIN/VID
   login_id_mobile: Numéro de téléphone
   login_id_email: E-mail
@@ -1257,12 +1269,6 @@ otp:
 
 biometric:
   title: Fournissez vos données biométriques
-
-wallet:
-  title: "Connexion avec le portefeuille"
-  scan_instruction: "Scannez le code QR avec votre application de portefeuille et partagez votre attestation"
-  user_code_label: "Saisissez le code affiché dans votre application de portefeuille"
-  refresh_status: "Actualiser le statut"
 
 consent:
   title: "demande l'accès aux informations suivantes :"
@@ -1345,6 +1351,67 @@ app:
   otp.submit: Soumettre
   back: Retour
   esignet_details: Détails eSignet
+
+wallet:
+  title: "Connexion avec {{param(walletName)}}"
+  scan_title: "Scannez le code QR avec votre application portefeuille pour vous connecter"
+  default_name: "votre portefeuille numérique"
+  qr_alt: "Code QR pour se connecter avec {{param(walletName)}}"
+  expires_in: "Le code QR expire dans"
+  dont_have_wallet: "Vous n'avez pas {{param(walletName)}} ?"
+  download_now: "Télécharger"
+  loading_title: "Préparation de votre demande de connexion…"
+  error_title: "Impossible de démarrer la connexion avec {{param(walletName)}}."
+  error_desc: "Vérifiez votre connexion internet, puis réessayez."
+  try_again: "Réessayer"
+  retry: "Réessayer"
+  expired_title: "Ce code QR a expiré. Veuillez réessayer pour vous reconnecter."
+  offline_title: "Vous êtes hors ligne."
+  offline_desc: "Nous ne pouvons pas vérifier l'état de votre connexion. Nous continuons d'essayer."
+  status.pending: "En attente de votre scan…"
+  status.started_subtitle: "Approuvez la demande dans votre portefeuille pour continuer."
+  status.started: "Continuez dans votre application portefeuille. Ne fermez pas et n'actualisez pas cette page."
+  status.received_subtitle: "Vous avez approuvé la demande dans votre portefeuille."
+  status.received: "Vérification de vos attestations. Veuillez ne pas fermer ni actualiser cette page."
+  status.failed: "La vérification de l'attestation a échoué. Veuillez réessayer pour vous reconnecter."
+  status.verified: "Attestation vérifiée."
+  status.verified_desc: "Passage à l'étape suivante…"
+
+user_code:
+  title: "Saisissez le code affiché sur votre téléphone"
+  desc: "Votre téléphone affiche un code à {{param(length)}} caractères. Saisissez-le ici pour terminer la connexion."
+  input_label: "Code de connexion"
+  expires_in: "Le code expire dans"
+  expired_title: "Ce code a expiré"
+  expired_desc: "Pour votre sécurité, un code n'est valable que pendant une durée limitée."
+  expired_desc_minute_one: "Pour votre sécurité, un code n'est valable qu'une minute."
+  expired_desc_minutes: "Pour votre sécurité, un code n'est valable que {{param(count)}} minutes."
+  expired_desc_seconds: "Pour votre sécurité, un code n'est valable que {{param(count)}} secondes."
+  start_again: "Recommencer"
+  mismatch: "Ce code ne correspond pas. Vérifiez votre téléphone et réessayez."
+  attempt_left_one: "1 tentative restante"
+  attempts_left_other: "{{param(count)}} tentatives restantes"
+  invalid_char: "Utilisez uniquement des lettres et des chiffres."
+  invalid_char_numeric: "Utilisez uniquement des chiffres."
+
+code_page:
+  title: "Votre code de connexion"
+  desc: "Utilisez ce code pour terminer la connexion à {{param(clientName)}}."
+  copy: "Copier le code"
+  copied: "Copié"
+  desc_generic: "Utilisez ce code pour terminer la connexion."
+  how_title: "Comment l'utiliser"
+  step_copy: "Copiez le code."
+  step_back: "Revenez à la page eSignet où vous avez commencé la connexion."
+  step_paste: "Collez ou saisissez le code, puis cliquez sur Vérifier."
+  never_share: "Ne partagez jamais ce code avec qui que ce soit."
+  loading: "Récupération de votre code…"
+  invalid_title: "Ce lien n'est plus valide"
+  invalid_desc: "Le lien est invalide, expiré ou déjà utilisé. Relancez la connexion depuis votre portefeuille."
+  error_title: "Une erreur s'est produite"
+  error_desc: "Impossible de récupérer votre code. Réessayez depuis votre portefeuille."
+  complete_title: "Vous êtes connecté"
+  complete_desc: "Vous pouvez fermer cette page"
 
 captcha:
   config.error: La configuration du fournisseur CAPTCHA n'est pas valide.

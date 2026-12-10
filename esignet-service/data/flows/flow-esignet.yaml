@@ -995,10 +995,14 @@ nodes:
     onSuccess: authorization_check
     onIncomplete: prompt_wallet
 
-  # Wait view for the wallet step. The UI renders OPENID4VP_QR from additionalData and re-submits
-  # action_wallet_poll to poll. When the presentation finished on another device the executor
-  # sets additionalData.openid4vpUserCodeRequired=true and asks for user_code, which the user
-  # reads off the wallet and submits with action_wallet_confirm.
+  # Wallet login view (eSignet UXD Desktop 05–18) in one step, rendered by oidc-ui's WLA
+  # renderer, which combines QR_CODE and USER_CODE and takes every option of both:
+  #  - QR phase: the component creates the request on mount and polls by submitting its own id
+  #    as the action (the first prompt below); the executor re-emits the QR data on every poll.
+  #  - user-code phase: once the presentation finished on another device the executor sets
+  #    additionalData.openid4vpUserCodeRequired=true and asks for user_code; the component swaps
+  #    the QR for the code boxes and its Verify button submits `submitAction` with the code the
+  #    user reads off the wallet (the second prompt). Both actions route back to openid4vp_verify.
   - id: prompt_wallet
     type: PROMPT
     meta:
@@ -1006,45 +1010,47 @@ nodes:
         - *heading_details
         - id: block_wallet
           type: BLOCK
-          category: BLOCK
-          resourceType: ELEMENT
           components:
+            # "Login with <wallet>", centred; the wallet name comes from the executor's
+            # additionalData (openid4vpWalletName) once it has answered (see oidc-ui README).
             - <<: *page_title
               label: "{{t(wallet:title)}}"
-            - id: text_wallet_instruction
-              type: TEXT
-              label: "{{t(wallet:scan_instruction)}}"
-              variant: BODY_1
-              category: DISPLAY
-              resourceType: ELEMENT
-            - id: OPENID4VP_QR
-              ref: openid4vp_qr
-              type: CUSTOM
+              align: center
+              labelParams:
+                walletName:
+                  source: openid4vpWalletName
+                  default: "{{t(wallet:default_name)}}"
+            - id: wallet_login
+              ref: wallet_login
+              type: WLA
               category: MISCELLANEOUS
               resourceType: ELEMENT
-            - id: user_code_input
-              ref: user_code
-              type: OTP_INPUT
-              label: "{{t(wallet:user_code_label)}}"
-              category: FIELD
-              required: false
-            - <<: *submit_button
-              id: action_wallet_confirm
-              label: "{{t(button:verify)}}"
-            - <<: *trigger_button
-              id: action_wallet_poll
-              label: "{{t(wallet:refresh_status)}}"
+              # QR phase (QR_CODE options)
+              source: openid4vpWalletUri
+              size: 200
+              walletLogoUrl: "/images/wallet_icon.svg"
+              walletName: Inji
+              pollInterval: 25
+              activePollInterval: 20
+              # user-code phase (USER_CODE options: length 4|6|8, showDivider, inputMode
+              # numeric|alphanumeric, disabled, value, showExpiry; all have defaults)
+              length: 6
+              inputMode: alphanumeric
+              showDivider: true
+              showExpiry: true
+              # Verify submits this action with the code under `user_code`
+              submitAction: submit_user_code
     prompts:
+      - action:
+          ref: wallet_login
+          nextNode: openid4vp_verify
       - inputs:
-          - ref: user_code_input
+          - ref: wallet_login
             identifier: user_code
             type: OTP_INPUT
             required: true
         action:
-          ref: action_wallet_confirm
-          nextNode: openid4vp_verify
-      - action:
-          ref: action_wallet_poll
+          ref: submit_user_code
           nextNode: openid4vp_verify
       - action:
           ref: BACK_BUTTON

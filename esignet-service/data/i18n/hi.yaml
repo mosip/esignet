@@ -1048,6 +1048,18 @@ system:
   "flows.executor.errors.nonce_mismatch_desc": ID token क्लेम में nonce अपेक्षित मान से मेल नहीं खाता
   "flows.executor.errors.openid4vp_expired": प्रतिक्रिया प्राप्त होने से पहले OpenID4VP अनुरोध समाप्त हो गया
   "flows.executor.errors.openid4vp_expired_desc": वॉलेट द्वारा प्रतिक्रिया सबमिट करने से पहले OpenID4VP प्रस्तुति अनुरोध समाप्त हो गया
+  "flows.executor.errors.invalid_user_code": "गलत कोड"
+  "flows.executor.errors.invalid_user_code_desc": "गलत कोड, {{param(attemptsLeft)}} प्रयास शेष"
+  "flows.executor.errors.user_code_too_many_attempts": "बहुत अधिक प्रयास"
+  "flows.executor.errors.user_code_too_many_attempts_desc": "कोड कई बार गलत दर्ज किया गया। फिर से शुरू करें"
+  "flows.executor.errors.user_code_expired": "कोड की समय-सीमा समाप्त"
+  "flows.executor.errors.user_code_expired_desc": "दर्ज करने से पहले कोड की समय-सीमा समाप्त हो गई। फिर से शुरू करें"
+  "flows.executor.errors.mock_wallet_disabled": "वॉलेट लॉगिन उपलब्ध नहीं है"
+  "flows.executor.errors.mock_wallet_disabled_desc": "मॉक वॉलेट निष्पादक अक्षम है (MOSIP_ESIGNET_MOCK_WALLET_ENABLED)"
+  "flows.executor.errors.mock_wallet_individual_id_missing": "वॉलेट लॉगिन कॉन्फ़िगर नहीं किया गया है"
+  "flows.executor.errors.mock_wallet_individual_id_missing_desc": "MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID को उस पहचान पर सेट करें जिससे मॉक वॉलेट लॉग इन करता है"
+  "flows.executor.errors.mock_wallet_no_request": "कोई वॉलेट लॉगिन प्रगति पर नहीं है"
+  "flows.executor.errors.mock_wallet_no_request_desc": "पहले अपने वॉलेट से क्यूआर (QR) कोड स्कैन करें, फिर अपने फ़ोन पर दिखाई देने वाला कोड दर्ज करें"
   "flows.executor.errors.openid4vp_initiate_failed": OpenID4VP अनुरोध आरंभ करने में विफल
   "flows.executor.errors.openid4vp_initiate_failed_desc": OpenID4VP प्रस्तुति अनुरोध आरंभ करते समय एक त्रुटि हुई
   "flows.executor.errors.openid4vp_not_configured": OpenID4VP वेरिफायर कॉन्फ़िगर नहीं है
@@ -1240,7 +1252,7 @@ button:
   login_password: पासवर्ड से लॉगिन करें
   login_biometrics: बायोमेट्रिक्स से लॉगिन करें
   login_kbi: केबीआई से लॉगिन करें
-  login_wallet: "वॉलेट से लॉगिन करें"
+  login_wallet: वॉलेट से लॉगिन करें
   login_id_uin: यूआईएन/वीआईडी
   login_id_mobile: मोबाइल नंबर
   login_id_email: ईमेल
@@ -1257,12 +1269,6 @@ otp:
 
 biometric:
   title: अपनी बायोमेट्रिक्स प्रदान करें
-
-wallet:
-  title: "वॉलेट से लॉगिन करें"
-  scan_instruction: "अपने वॉलेट ऐप से QR कोड स्कैन करें और अपना क्रेडेंशियल साझा करें"
-  user_code_label: "अपने वॉलेट ऐप में दिखाया गया कोड दर्ज करें"
-  refresh_status: "स्थिति रीफ़्रेश करें"
 
 consent:
   title: "निम्नलिखित तक पहुंच का अनुरोध कर रहा है:"
@@ -1345,6 +1351,67 @@ app:
   otp.submit: सबमिट करें
   back: पीछे
   esignet_details: ईसिग्नेट विवरण
+
+wallet:
+  title: "{{param(walletName)}} से लॉगिन करें"
+  scan_title: "लॉगिन करने के लिए अपने वॉलेट ऐप से QR कोड स्कैन करें"
+  default_name: "अपने डिजिटल वॉलेट"
+  qr_alt: "{{param(walletName)}} से लॉगिन करने के लिए QR कोड"
+  expires_in: "QR कोड समाप्त होगा"
+  dont_have_wallet: "{{param(walletName)}} नहीं है?"
+  download_now: "अभी डाउनलोड करें"
+  loading_title: "आपका लॉगिन अनुरोध तैयार किया जा रहा है…"
+  error_title: "हम {{param(walletName)}} से लॉगिन शुरू नहीं कर सके।"
+  error_desc: "अपना इंटरनेट कनेक्शन जाँचें, फिर पुनः प्रयास करें।"
+  try_again: "पुनः प्रयास करें"
+  retry: "पुनः प्रयास करें"
+  expired_title: "यह QR कोड समाप्त हो गया है। दोबारा साइन इन करने के लिए कृपया पुनः प्रयास करें।"
+  offline_title: "आप ऑफ़लाइन हैं।"
+  offline_desc: "हम आपके लॉगिन की स्थिति नहीं जाँच पा रहे हैं। हम प्रयास करते रहेंगे।"
+  status.pending: "आपके स्कैन करने की प्रतीक्षा है…"
+  status.started_subtitle: "जारी रखने के लिए अपने वॉलेट में अनुरोध स्वीकृत करें।"
+  status.started: "अपने वॉलेट ऐप में जारी रखें। इस पेज को बंद या रीफ़्रेश न करें।"
+  status.received_subtitle: "आपने अपने वॉलेट में अनुरोध स्वीकृत कर दिया है।"
+  status.received: "आपके क्रेडेंशियल की जाँच हो रही है। कृपया इस पेज को बंद या रीफ़्रेश न करें।"
+  status.failed: "क्रेडेंशियल सत्यापन विफल रहा। दोबारा साइन इन करने के लिए कृपया पुनः प्रयास करें।"
+  status.verified: "क्रेडेंशियल सत्यापित हो गया।"
+  status.verified_desc: "आपको अगले चरण पर ले जाया जा रहा है…"
+
+user_code:
+  title: "अपने फ़ोन पर दिखाया गया कोड दर्ज करें"
+  desc: "आपका फ़ोन {{param(length)}}-अक्षरों का कोड दिखा रहा है। लॉगिन पूरा करने के लिए उसे यहाँ टाइप करें।"
+  input_label: "लॉगिन कोड"
+  expires_in: "कोड समाप्त होगा"
+  expired_title: "यह कोड समाप्त हो गया है"
+  expired_desc: "आपकी सुरक्षा के लिए, कोड केवल सीमित समय तक काम करता है।"
+  expired_desc_minute_one: "आपकी सुरक्षा के लिए, कोड केवल एक मिनट तक काम करता है।"
+  expired_desc_minutes: "आपकी सुरक्षा के लिए, कोड केवल {{param(count)}} मिनट तक काम करता है।"
+  expired_desc_seconds: "आपकी सुरक्षा के लिए, कोड केवल {{param(count)}} सेकंड तक काम करता है।"
+  start_again: "फिर से शुरू करें"
+  mismatch: "यह कोड मेल नहीं खाता। अपना फ़ोन जाँचें और पुनः प्रयास करें।"
+  attempt_left_one: "1 प्रयास शेष"
+  attempts_left_other: "{{param(count)}} प्रयास शेष"
+  invalid_char: "केवल अक्षर और अंक उपयोग करें।"
+  invalid_char_numeric: "केवल अंक उपयोग करें।"
+
+code_page:
+  title: "आपका लॉगिन कोड"
+  desc: "{{param(clientName)}} में लॉगिन पूरा करने के लिए इस कोड का उपयोग करें।"
+  copy: "कोड कॉपी करें"
+  copied: "कॉपी हो गया"
+  desc_generic: "लॉगिन पूरा करने के लिए इस कोड का उपयोग करें।"
+  how_title: "इसका उपयोग कैसे करें"
+  step_copy: "कोड कॉपी करें।"
+  step_back: "उस eSignet पेज पर वापस जाएँ जहाँ आपने लॉगिन शुरू किया था।"
+  step_paste: "कोड पेस्ट करें या टाइप करें, फिर सत्यापित करें पर क्लिक करें।"
+  never_share: "यह कोड किसी के साथ साझा न करें।"
+  loading: "आपका कोड लाया जा रहा है…"
+  invalid_title: "यह लिंक अब मान्य नहीं है"
+  invalid_desc: "लिंक अमान्य है, समाप्त हो गया है या पहले ही उपयोग हो चुका है। अपने वॉलेट से लॉगिन फिर से शुरू करें।"
+  error_title: "कुछ गलत हो गया"
+  error_desc: "हम आपका कोड नहीं ला सके। कृपया अपने वॉलेट से पुनः प्रयास करें।"
+  complete_title: "आप लॉग इन हो चुके हैं"
+  complete_desc: "आप इस पेज को बंद कर सकते हैं"
 
 captcha:
   config.error: CAPTCHA प्रदाता कॉन्फ़िगरेशन अमान्य है।

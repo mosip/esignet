@@ -1048,6 +1048,18 @@ system:
   "flows.executor.errors.nonce_mismatch_desc": El nonce en las reclamaciones del ID token no coincide con el valor esperado
   "flows.executor.errors.openid4vp_expired": La solicitud OpenID4VP expiró antes de recibir una respuesta
   "flows.executor.errors.openid4vp_expired_desc": La solicitud de presentación OpenID4VP expiró antes de que la billetera enviara una respuesta
+  "flows.executor.errors.invalid_user_code": "Código incorrecto"
+  "flows.executor.errors.invalid_user_code_desc": "Código incorrecto, queda(n) {{param(attemptsLeft)}} intento(s)"
+  "flows.executor.errors.user_code_too_many_attempts": "Demasiados intentos"
+  "flows.executor.errors.user_code_too_many_attempts_desc": "El código se introdujo mal demasiadas veces. Empieza de nuevo"
+  "flows.executor.errors.user_code_expired": "Código caducado"
+  "flows.executor.errors.user_code_expired_desc": "El código caducó antes de introducirse. Empieza de nuevo"
+  "flows.executor.errors.mock_wallet_disabled": "El inicio de sesión con billetera no está disponible"
+  "flows.executor.errors.mock_wallet_disabled_desc": "El ejecutor de la billetera simulada está deshabilitado (MOSIP_ESIGNET_MOCK_WALLET_ENABLED)"
+  "flows.executor.errors.mock_wallet_individual_id_missing": "El inicio de sesión con billetera no está configurado"
+  "flows.executor.errors.mock_wallet_individual_id_missing_desc": "Configure MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID con la identidad con la que inicia sesión la billetera simulada"
+  "flows.executor.errors.mock_wallet_no_request": "No hay ningún inicio de sesión con billetera en curso"
+  "flows.executor.errors.mock_wallet_no_request_desc": "Escanee primero el código QR con su billetera y luego ingrese el código que se muestra en su teléfono"
   "flows.executor.errors.openid4vp_initiate_failed": Error al iniciar la solicitud OpenID4VP
   "flows.executor.errors.openid4vp_initiate_failed_desc": Se produjo un error al iniciar la solicitud de presentación OpenID4VP
   "flows.executor.errors.openid4vp_not_configured": El verificador OpenID4VP no está configurado
@@ -1240,7 +1252,7 @@ button:
   login_password: Iniciar sesión con contraseña
   login_biometrics: Iniciar sesión con biometría
   login_kbi: Iniciar sesión con KBI
-  login_wallet: "Iniciar sesión con billetera"
+  login_wallet: Iniciar sesión con billetera
   login_id_uin: UIN/VID
   login_id_mobile: Número de teléfono
   login_id_email: Correo electrónico
@@ -1257,12 +1269,6 @@ otp:
 
 biometric:
   title: Proporcione sus datos biométricos
-
-wallet:
-  title: "Iniciar sesión con billetera"
-  scan_instruction: "Escanee el código QR con su aplicación de billetera y comparta su credencial"
-  user_code_label: "Introduzca el código que aparece en su aplicación de billetera"
-  refresh_status: "Actualizar estado"
 
 consent:
   title: "solicita acceso a lo siguiente:"
@@ -1345,6 +1351,67 @@ app:
   otp.submit: Enviar
   back: Atrás
   esignet_details: Detalles de eSignet
+
+wallet:
+  title: "Iniciar sesión con {{param(walletName)}}"
+  scan_title: "Escanea el código QR con tu aplicación de billetera para iniciar sesión"
+  default_name: "tu billetera digital"
+  qr_alt: "Código QR para iniciar sesión con {{param(walletName)}}"
+  expires_in: "El código QR caduca en"
+  dont_have_wallet: "¿No tienes {{param(walletName)}}?"
+  download_now: "Descargar ahora"
+  loading_title: "Preparando tu solicitud de inicio de sesión…"
+  error_title: "No pudimos iniciar la sesión con {{param(walletName)}}."
+  error_desc: "Comprueba tu conexión a internet e inténtalo de nuevo."
+  try_again: "Reintentar"
+  retry: "Reintentar"
+  expired_title: "Este código QR ha caducado. Reintenta para iniciar sesión de nuevo."
+  offline_title: "Sin conexión."
+  offline_desc: "No podemos comprobar el estado de tu inicio de sesión. Seguiremos intentándolo."
+  status.pending: "Esperando a que escanees…"
+  status.started_subtitle: "Aprueba la solicitud en tu billetera para continuar."
+  status.started: "Continúa en tu aplicación de billetera. No cierres ni actualices esta página."
+  status.received_subtitle: "Aprobaste la solicitud en tu billetera."
+  status.received: "Verificando tus credenciales. No cierres ni actualices esta página."
+  status.failed: "La verificación de la credencial falló. Reintenta para iniciar sesión de nuevo."
+  status.verified: "Credencial verificada."
+  status.verified_desc: "Llevándote al siguiente paso…"
+
+user_code:
+  title: "Introduce el código que aparece en tu teléfono"
+  desc: "Tu teléfono muestra un código de {{param(length)}} caracteres. Escríbelo aquí para terminar de iniciar sesión."
+  input_label: "Código de acceso"
+  expires_in: "El código caduca en"
+  expired_title: "Este código ha caducado"
+  expired_desc: "Por tu seguridad, un código solo funciona durante un tiempo limitado."
+  expired_desc_minute_one: "Por tu seguridad, un código solo funciona durante un minuto."
+  expired_desc_minutes: "Por tu seguridad, un código solo funciona durante {{param(count)}} minutos."
+  expired_desc_seconds: "Por tu seguridad, un código solo funciona durante {{param(count)}} segundos."
+  start_again: "Empezar de nuevo"
+  mismatch: "Ese código no coincide. Revisa tu teléfono e inténtalo de nuevo."
+  attempt_left_one: "Queda 1 intento"
+  attempts_left_other: "Quedan {{param(count)}} intentos"
+  invalid_char: "Usa solo letras y números."
+  invalid_char_numeric: "Usa solo números."
+
+code_page:
+  title: "Tu código de inicio de sesión"
+  desc: "Usa este código para terminar de iniciar sesión en {{param(clientName)}}."
+  copy: "Copiar código"
+  copied: "Copiado"
+  desc_generic: "Usa este código para terminar de iniciar sesión."
+  how_title: "Cómo usarlo"
+  step_copy: "Copia el código."
+  step_back: "Vuelve a la página de eSignet donde empezaste a iniciar sesión."
+  step_paste: "Pega o escribe el código y luego pulsa Verificar."
+  never_share: "Nunca compartas este código con nadie."
+  loading: "Obteniendo tu código…"
+  invalid_title: "Este enlace ya no es válido"
+  invalid_desc: "El enlace no es válido, ha caducado o ya se usó. Inicia de nuevo el acceso desde tu billetera."
+  error_title: "Algo salió mal"
+  error_desc: "No pudimos obtener tu código. Inténtalo de nuevo desde tu billetera."
+  complete_title: "Has iniciado sesión"
+  complete_desc: "Puedes cerrar esta página"
 
 captcha:
   config.error: La configuración del proveedor de CAPTCHA no es válida.

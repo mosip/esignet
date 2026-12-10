@@ -1048,6 +1048,18 @@ system:
   "flows.executor.errors.nonce_mismatch_desc": nonce في مطالبات رمز ID لا يطابق القيمة المتوقعة
   "flows.executor.errors.openid4vp_expired": انتهت صلاحية طلب OpenID4VP قبل استلام استجابة
   "flows.executor.errors.openid4vp_expired_desc": انتهت صلاحية طلب العرض التقديمي OpenID4VP قبل أن يرسل المحفظة استجابة
+  "flows.executor.errors.invalid_user_code": "رمز غير صحيح"
+  "flows.executor.errors.invalid_user_code_desc": "رمز غير صحيح، تبقّى {{param(attemptsLeft)}} محاولة"
+  "flows.executor.errors.user_code_too_many_attempts": "محاولات كثيرة جدًا"
+  "flows.executor.errors.user_code_too_many_attempts_desc": "تم إدخال الرمز بشكل خاطئ مرات كثيرة. ابدأ من جديد"
+  "flows.executor.errors.user_code_expired": "انتهت صلاحية الرمز"
+  "flows.executor.errors.user_code_expired_desc": "انتهت صلاحية الرمز قبل إدخاله. ابدأ من جديد"
+  "flows.executor.errors.mock_wallet_disabled": "تسجيل الدخول عبر المحفظة غير متاح"
+  "flows.executor.errors.mock_wallet_disabled_desc": "منفّذ المحفظة التجريبية معطّل (MOSIP_ESIGNET_MOCK_WALLET_ENABLED)"
+  "flows.executor.errors.mock_wallet_individual_id_missing": "تسجيل الدخول عبر المحفظة غير مهيأ"
+  "flows.executor.errors.mock_wallet_individual_id_missing_desc": "اضبط MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID على الهوية التي تسجل بها المحفظة التجريبية الدخول"
+  "flows.executor.errors.mock_wallet_no_request": "لا توجد عملية تسجيل دخول عبر المحفظة قيد التقدم"
+  "flows.executor.errors.mock_wallet_no_request_desc": "امسح رمز الاستجابة السريعة (QR) باستخدام محفظتك أولاً، ثم أدخل الرمز الظاهر على هاتفك"
   "flows.executor.errors.openid4vp_initiate_failed": فشل في بدء طلب OpenID4VP
   "flows.executor.errors.openid4vp_initiate_failed_desc": حدث خطأ أثناء بدء طلب العرض التقديمي OpenID4VP
   "flows.executor.errors.openid4vp_not_configured": مُحقِّق OpenID4VP غير مكوّن
@@ -1240,7 +1252,7 @@ button:
   login_password: تسجيل الدخول بكلمة المرور
   login_biometrics: تسجيل الدخول بالقياسات الحيوية
   login_kbi: تسجيل الدخول بـ KBI
-  login_wallet: "تسجيل الدخول بالمحفظة"
+  login_wallet: تسجيل الدخول بالمحفظة
   login_id_uin: يو آي إن/فيد
   login_id_mobile: رقم الهاتف المحمول
   login_id_email: البريد الإلكتروني
@@ -1257,12 +1269,6 @@ otp:
 
 biometric:
   title: قدم بياناتك الحيوية
-
-wallet:
-  title: "تسجيل الدخول بالمحفظة"
-  scan_instruction: "امسح رمز QR باستخدام تطبيق المحفظة وشارك بيانات اعتمادك"
-  user_code_label: "أدخل الرمز الظاهر في تطبيق المحفظة"
-  refresh_status: "تحديث الحالة"
 
 consent:
   title: "يطلب الوصول إلى ما يلي:"
@@ -1345,6 +1351,67 @@ app:
   otp.submit: إرسال
   back: رجوع
   esignet_details: تفاصيل eSignet
+
+wallet:
+  title: "تسجيل الدخول باستخدام {{param(walletName)}}"
+  scan_title: "امسح رمز QR باستخدام تطبيق المحفظة لتسجيل الدخول"
+  default_name: "محفظتك الرقمية"
+  qr_alt: "رمز QR لتسجيل الدخول باستخدام {{param(walletName)}}"
+  expires_in: "تنتهي صلاحية رمز QR خلال"
+  dont_have_wallet: "ليس لديك {{param(walletName)}}؟"
+  download_now: "نزّله الآن"
+  loading_title: "جارٍ تجهيز طلب تسجيل الدخول…"
+  error_title: "تعذّر بدء تسجيل الدخول باستخدام {{param(walletName)}}."
+  error_desc: "تحقق من اتصالك بالإنترنت ثم حاول مرة أخرى."
+  try_again: "حاول مرة أخرى"
+  retry: "إعادة المحاولة"
+  expired_title: "انتهت صلاحية رمز QR هذا. يرجى إعادة المحاولة لتسجيل الدخول مجددًا."
+  offline_title: "أنت غير متصل بالإنترنت."
+  offline_desc: "لا يمكننا التحقق من حالة تسجيل دخولك. سنواصل المحاولة."
+  status.pending: "في انتظار المسح…"
+  status.started_subtitle: "وافق على الطلب في محفظتك للمتابعة."
+  status.started: "تابع في تطبيق المحفظة. لا تغلق هذه الصفحة أو تحدّثها."
+  status.received_subtitle: "لقد وافقت على الطلب في محفظتك."
+  status.received: "جارٍ التحقق من بيانات اعتمادك. يرجى عدم إغلاق هذه الصفحة أو تحديثها."
+  status.failed: "فشل التحقق من بيانات الاعتماد. يرجى إعادة المحاولة لتسجيل الدخول مجددًا."
+  status.verified: "تم التحقق من بيانات الاعتماد."
+  status.verified_desc: "جارٍ نقلك إلى الخطوة التالية…"
+
+user_code:
+  title: "أدخل الرمز الظاهر على هاتفك"
+  desc: "يعرض هاتفك رمزًا من {{param(length)}} خانات. اكتبه هنا لإتمام تسجيل الدخول."
+  input_label: "رمز تسجيل الدخول"
+  expires_in: "تنتهي صلاحية الرمز خلال"
+  expired_title: "انتهت صلاحية هذا الرمز"
+  expired_desc: "من أجل أمانك، يعمل الرمز لفترة محدودة فقط."
+  expired_desc_minute_one: "من أجل أمانك، يعمل الرمز لمدة دقيقة واحدة فقط."
+  expired_desc_minutes: "من أجل أمانك، يعمل الرمز لمدة {{param(count)}} دقائق فقط."
+  expired_desc_seconds: "من أجل أمانك، يعمل الرمز لمدة {{param(count)}} ثانية فقط."
+  start_again: "ابدأ من جديد"
+  mismatch: "هذا الرمز غير مطابق. تحقق من هاتفك وحاول مرة أخرى."
+  attempt_left_one: "تبقّت محاولة واحدة"
+  attempts_left_other: "تبقّى {{param(count)}} محاولات"
+  invalid_char: "استخدم الحروف والأرقام فقط."
+  invalid_char_numeric: "استخدم الأرقام فقط."
+
+code_page:
+  title: "رمز تسجيل الدخول الخاص بك"
+  desc: "استخدم هذا الرمز لإتمام تسجيل الدخول إلى {{param(clientName)}}."
+  copy: "نسخ الرمز"
+  copied: "تم النسخ"
+  desc_generic: "استخدم هذا الرمز لإتمام تسجيل الدخول."
+  how_title: "كيفية الاستخدام"
+  step_copy: "انسخ الرمز."
+  step_back: "ارجع إلى صفحة eSignet التي بدأت منها تسجيل الدخول."
+  step_paste: "الصق الرمز أو اكتبه، ثم انقر على تحقق."
+  never_share: "لا تشارك هذا الرمز مع أي شخص أبدًا."
+  loading: "جارٍ جلب الرمز…"
+  invalid_title: "لم يعد هذا الرابط صالحًا"
+  invalid_desc: "الرابط غير صالح أو منتهي الصلاحية أو تم استخدامه من قبل. ابدأ تسجيل الدخول من جديد من محفظتك."
+  error_title: "حدث خطأ ما"
+  error_desc: "تعذّر جلب الرمز. يرجى المحاولة مرة أخرى من محفظتك."
+  complete_title: "تم تسجيل دخولك"
+  complete_desc: "يمكنك إغلاق هذه الصفحة"
 
 captcha:
   config.error: إعداد موفر خدمة CAPTCHA غير صالح.
