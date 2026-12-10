@@ -59,6 +59,14 @@ public class DpopValidationFilter extends OncePerRequestFilter {
     @Value("#{${mosip.esignet.discovery.key-values}}")
     private Map<String, Object> discoveryMap;
 
+    /**
+     * The same list is advertised as dpop_signing_alg_values_supported in both
+     * the OpenID and the OAuth server metadata, so a proof signed with any
+     * advertised algorithm is accepted.
+     */
+    @Value("#{${mosip.esignet.supported.dpop.signing.algorithms:{'RS256','PS256','ES256'}}}")
+    private List<String> supportedDpopSigningAlgorithms;
+
     private static final Set<String> REQUIRED_CLAIMS = Set.of("htm", "htu", "iat", "jti");
 
     private static final String ALGO_SHA_256 = "SHA-256";
@@ -197,10 +205,8 @@ public class DpopValidationFilter extends OncePerRequestFilter {
                 throw new InvalidDpopHeaderException();
             }
 
-            List<String> supportedClaims = (List<String>) discoveryMap.get("dpop_signing_alg_values_supported");
-
             String alg = header.getAlgorithm() != null ? header.getAlgorithm().getName() : null;
-            if (alg == null || !supportedClaims.contains(alg)) {
+            if (alg == null || supportedDpopSigningAlgorithms == null || !supportedDpopSigningAlgorithms.contains(alg)) {
                 log.error("Invalid or unsupported alg header");
                 throw new InvalidDpopHeaderException();
             }
