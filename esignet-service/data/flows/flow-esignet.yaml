@@ -1,3 +1,35 @@
+# Anchor for logo details
+logo_details: &logo_details
+  id: logo_block
+  type: STACK
+  resourceType: ELEMENT
+  direction: col
+  justify: center
+  components:
+    - category: DISPLAY
+      id: client_logo
+      resourceType: ELEMENT
+      type: IMAGE
+      src: "{{meta(application.logoUrl)}}"
+      alt: "{{t(signin:images.app_logo.alt)}}"
+      height: 52px
+      width: 52px
+    - category: DISPLAY
+      id: logo_divider
+      label: "&#x21CB;"
+      resourceType: ELEMENT
+      type: RICH_TEXT
+      height: 24px
+      width: 24px
+    - category: DISPLAY
+      id: app_logo
+      resourceType: ELEMENT
+      type: IMAGE
+      src: "/logo.png"
+      alt: "{{t(signin:images.app_logo.alt)}}"
+      height: 52px
+      width: 52px
+
 # Anchor for heading details
 # it contains heading & subheading details
 # logo of main application & client
@@ -23,35 +55,7 @@ heading_details: &heading_details
       type: RICH_TEXT
       variant: SUBTITLE_2
       align: center
-    - id: logo_block
-      type: STACK
-      resourceType: ELEMENT
-      direction: col
-      justify: center
-      components:
-        - category: DISPLAY
-          id: client_logo
-          resourceType: ELEMENT
-          type: IMAGE
-          src: "{{meta(application.logoUrl)}}"
-          alt: "{{t(signin:images.app_logo.alt)}}"
-          height: 52px
-          width: 52px
-        - category: DISPLAY
-          id: logo_divider
-          label: "&#x21CB;"
-          resourceType: ELEMENT
-          type: RICH_TEXT
-          height: 24px
-          width: 24px
-        - category: DISPLAY
-          id: app_logo
-          resourceType: ELEMENT
-          type: IMAGE
-          src: "/logo.png"
-          alt: "{{t(signin:images.app_logo.alt)}}"
-          height: 52px
-          width: 52px
+    - *logo_details
     - id: divider_block
       type: DIVIDER
 
@@ -1011,6 +1015,7 @@ nodes:
           resourceType: ELEMENT
           align: center
           classes: font-weight-700
+        - *logo_details
         - id: block_consent
           type: BLOCK
           category: BLOCK
