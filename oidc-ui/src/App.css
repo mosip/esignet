@@ -280,7 +280,6 @@ input[type="password"]::-ms-clear {
 
 /* consent block css */
 .consent-block {
-  line-height: 100% !important;
   letter-spacing: 0% !important;
 
   /* Removing margin bottom of claims title container */
@@ -324,6 +323,16 @@ input[type="password"]::-ms-clear {
     &:last-child {
       border-bottom: none;
     }
+  }
+
+  /* Secondary button on consent screen */
+  & .thunderid-button__secondary {
+    color: black;
+    background-color: white;
+  }
+
+  & .thunderid-button__outline {
+    border-color: lightgray;
   }
 }
 
