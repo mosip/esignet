@@ -218,11 +218,11 @@ func main() {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {
-		logger.Warn(context.Background(), "graceful shutdown timed out, closing forcibly", applog.Error(err))
+		logger.Warn(shutdownCtx, "graceful shutdown timed out, closing forcibly", applog.Error(err))
 		_ = srv.Close()
 	}
 	if err := metricsSrv.Shutdown(shutdownCtx); err != nil {
-		logger.Warn(context.Background(), "metrics server graceful shutdown timed out, closing forcibly", applog.Error(err))
+		logger.Warn(shutdownCtx, "metrics server graceful shutdown timed out, closing forcibly", applog.Error(err))
 		_ = metricsSrv.Close()
 	}
 }

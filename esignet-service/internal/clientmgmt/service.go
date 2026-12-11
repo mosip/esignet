@@ -493,59 +493,15 @@ func (s *Service) invalidateCache(ctx context.Context, clientID string) error {
 // It reads the stored name only when one of its two components must be retained.
 func preparePatchParams(clientID string, req PatchClientRequest, fields PatchFields, storedName string) (db.PatchClientParams, error) {
 	params := db.PatchClientParams{ID: clientID}
-	if fields.ClientName || fields.ClientNameLangMap {
-		clientName, langMap := req.ClientName, req.ClientNameLangMap
-		if !fields.ClientName || !fields.ClientNameLangMap {
-			storedClientName, storedLangMap, err := parseClientName(storedName)
-			if err != nil {
-				return db.PatchClientParams{}, err
-			}
-			if !fields.ClientName {
-				clientName = storedClientName
-			}
-			if !fields.ClientNameLangMap {
-				langMap = storedLangMap
-			}
-		}
-		name := make(map[string]string, len(langMap)+1)
-		for code, value := range langMap {
-			name[code] = value
-		}
-		name["@none"] = clientName
-		encoded, err := json.Marshal(name)
-		if err != nil {
-			return db.PatchClientParams{}, fmt.Errorf("marshal client name: %w", err)
-		}
-		params.Fields.Name = true
-		params.Name = string(encoded)
+	if err := applyPatchClientName(&params, req, fields, storedName); err != nil {
+		return db.PatchClientParams{}, err
 	}
 	if fields.LogoURI {
 		params.Fields.LogoURI = true
 		params.LogoURI = req.LogoURI
 	}
-	// These list fields share the same replacement and JSON storage behavior.
-	for _, field := range []struct {
-		selected bool
-		label    string
-		request  []string
-		value    *string
-		mask     *bool
-	}{
-		{fields.RedirectURIs, "redirect_uris", req.RedirectURIs, &params.RedirectUris, &params.Fields.RedirectURIs},
-		{fields.Claims, "claims", req.Claims, &params.Claims, &params.Fields.Claims},
-		{fields.AcrValues, "acr_values", req.AcrValues, &params.AcrValues, &params.Fields.AcrValues},
-		{fields.GrantTypes, "grant_types", req.GrantTypes, &params.GrantTypes, &params.Fields.GrantTypes},
-		{fields.AuthMethods, "auth_methods", req.AuthMethods, &params.AuthMethods, &params.Fields.AuthMethods},
-	} {
-		if !field.selected {
-			continue
-		}
-		encoded, err := marshalStringSlice(field.request)
-		if err != nil {
-			return db.PatchClientParams{}, fmt.Errorf("marshal %s: %w", field.label, err)
-		}
-		*field.value = encoded
-		*field.mask = true
+	if err := applyPatchListFields(&params, req, fields); err != nil {
+		return db.PatchClientParams{}, err
 	}
 	if fields.Status {
 		params.Fields.Status = true
@@ -559,18 +515,90 @@ func preparePatchParams(clientID string, req PatchClientRequest, fields PatchFie
 		params.Fields.AdditionalConfig = true
 		params.AdditionalConfig = value
 	}
-	if fields.EncPublicKey {
-		params.Fields.EncPublicKey = true
-		if !req.EncPublicKey.IsNull {
-			pkJSON, err := marshalJWK(req.EncPublicKey.Value)
-			if err != nil {
-				return db.PatchClientParams{}, fmt.Errorf("marshal enc_public_key: %w", err)
-			}
-			params.EncPublicKey = sql.NullString{String: pkJSON, Valid: true}
-			params.EncPublicKeyHash = sql.NullString{String: hashJWK(req.EncPublicKey.Value), Valid: true}
-		}
+	if err := applyPatchEncPublicKey(&params, req, fields); err != nil {
+		return db.PatchClientParams{}, err
 	}
 	return params, nil
+}
+
+func applyPatchClientName(params *db.PatchClientParams, req PatchClientRequest, fields PatchFields, storedName string) error {
+	if !fields.ClientName && !fields.ClientNameLangMap {
+		return nil
+	}
+	clientName, langMap := req.ClientName, req.ClientNameLangMap
+	if !fields.ClientName || !fields.ClientNameLangMap {
+		storedClientName, storedLangMap, err := parseClientName(storedName)
+		if err != nil {
+			return err
+		}
+		if !fields.ClientName {
+			clientName = storedClientName
+		}
+		if !fields.ClientNameLangMap {
+			langMap = storedLangMap
+		}
+	}
+
+	name := make(map[string]string, len(langMap)+1)
+	for code, value := range langMap {
+		name[code] = value
+	}
+	name["@none"] = clientName
+
+	encoded, err := json.Marshal(name)
+	if err != nil {
+		return fmt.Errorf("marshal client name: %w", err)
+	}
+	params.Fields.Name = true
+	params.Name = string(encoded)
+	return nil
+}
+
+type patchListField struct {
+	selected bool
+	label    string
+	request  []string
+	value    *string
+	mask     *bool
+}
+
+func applyPatchListFields(params *db.PatchClientParams, req PatchClientRequest, fields PatchFields) error {
+	listFields := []patchListField{
+		{fields.RedirectURIs, "redirect_uris", req.RedirectURIs, &params.RedirectUris, &params.Fields.RedirectURIs},
+		{fields.Claims, "claims", req.Claims, &params.Claims, &params.Fields.Claims},
+		{fields.AcrValues, "acr_values", req.AcrValues, &params.AcrValues, &params.Fields.AcrValues},
+		{fields.GrantTypes, "grant_types", req.GrantTypes, &params.GrantTypes, &params.Fields.GrantTypes},
+		{fields.AuthMethods, "auth_methods", req.AuthMethods, &params.AuthMethods, &params.Fields.AuthMethods},
+	}
+	for _, field := range listFields {
+		if !field.selected {
+			continue
+		}
+		encoded, err := marshalStringSlice(field.request)
+		if err != nil {
+			return fmt.Errorf("marshal %s: %w", field.label, err)
+		}
+		*field.value = encoded
+		*field.mask = true
+	}
+	return nil
+}
+
+func applyPatchEncPublicKey(params *db.PatchClientParams, req PatchClientRequest, fields PatchFields) error {
+	if !fields.EncPublicKey {
+		return nil
+	}
+	params.Fields.EncPublicKey = true
+	if req.EncPublicKey.IsNull {
+		return nil
+	}
+	pkJSON, err := marshalJWK(req.EncPublicKey.Value)
+	if err != nil {
+		return fmt.Errorf("marshal enc_public_key: %w", err)
+	}
+	params.EncPublicKey = sql.NullString{String: pkJSON, Valid: true}
+	params.EncPublicKeyHash = sql.NullString{String: hashJWK(req.EncPublicKey.Value), Valid: true}
+	return nil
 }
 
 func marshalClientName(clientName string, langMap map[string]string, profile Profile) string {

@@ -870,9 +870,7 @@ func mapSendOTPError(err error) *common.ServiceError {
 func (p *mosipAuthnProvider) callSendOtpEndpoint(
 	ctx context.Context,
 	requestBody []byte, // already marshaled JSON of IdaKycAuthRequest
-	signature string, // from helperService.getRequestSignature(requestBody)
-	relyingPartyID string,
-	clientID string,
+	signature, relyingPartyID, clientID string, // from helperService.getRequestSignature(requestBody)
 ) (*shared.SendOTPResult, error) {
 	endpointURL, err := buildIDAEndpointURL(ctx, p.cfg.SendOTPBaseURL, relyingPartyID, clientID)
 	if err != nil {
@@ -969,9 +967,7 @@ func (p *mosipAuthnProvider) performKycAuth(ctx context.Context, idaKycAuthReque
 func (p *mosipAuthnProvider) callKycAuthEndpoint(
 	ctx context.Context,
 	requestBody []byte, // already marshaled JSON of IdaKycAuthRequest
-	signature string, // from helperService.getRequestSignature(requestBody)
-	relyingPartyID string,
-	clientID string,
+	signature, relyingPartyID, clientID string, // from helperService.getRequestSignature(requestBody)
 	_ bool,
 ) (string, string, error) {
 	endpointURL, err := buildIDAEndpointURL(ctx, p.cfg.KYCAuthBaseURL, relyingPartyID, clientID)
@@ -1031,9 +1027,7 @@ func (p *mosipAuthnProvider) callKycAuthEndpoint(
 func (p *mosipAuthnProvider) callKycExchangeEndpoint(
 	ctx context.Context,
 	requestBody []byte,
-	signature string,
-	relyingPartyID string,
-	clientID string,
+	signature, relyingPartyID, clientID string,
 ) (*providers.AttributesResponse, error) {
 	endpointURL, err := buildIDAEndpointURL(ctx, p.cfg.KYCExchangeBaseURL, relyingPartyID, clientID)
 	if err != nil {
