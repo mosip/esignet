@@ -395,7 +395,7 @@ reports:
     insecure: false
     bucket: "esignet-apitestrig"
     ## Each run lands under <pathPrefix>/<UTC timestamp>/ in the bucket.
-    ##Ensure that the pathPrefix is updated separately for each use case (e.g., esignet-mock for mock used case and esignet-mosipid for mosipid usedcase).
+    ## Ensure that the pathPrefix is updated separately for each use case (e.g., esignet-mock for mock used case and esignet-mosipid for mosipid usedcase).
     pathPrefix: ""
     ## Preferred: reference a Secret you manage out-of-band containing
     ## these two keys.
