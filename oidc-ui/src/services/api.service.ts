@@ -1,6 +1,4 @@
 import axios from "axios";
-import { SOMETHING_WENT_WRONG } from "../constants/routes";
-import type { NavigateFunction } from "react-router-dom";
 
 const API_BASE_URL = import.meta.env.DEV
   ? (import.meta.env.VITE_API_URL ?? "")
