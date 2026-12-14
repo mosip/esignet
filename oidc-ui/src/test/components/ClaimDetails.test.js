@@ -140,9 +140,38 @@ test('handles consentAction: NOCAPTURE with redirect success', async () => {
   render(<ClaimDetails />);
   await waitFor(() => {
     expect(window.location.replace).toHaveBeenCalledWith(
-      expect.stringContaining('http://example.com?state=mockState')
+      expect.stringContaining('http://example.com/?state=mockState')
     );
   });
+});
+
+test('NOCAPTURE redirect keeps the query already in the redirect URI', async () => {
+  mockAuthService.getClaimDetails.mockResolvedValue({
+    response: {
+      claimStatus: [],
+      profileUpdateRequired: false,
+      consentAction: 'NOCAPTURE',
+    },
+    errors: [],
+  });
+
+  mockAuthService.post_AuthCode = jest.fn().mockResolvedValue({
+    response: {
+      redirectUri: 'https://client.example/cb?foo=bar',
+      state: 'mockState',
+      code: 'mockCode',
+    },
+    errors: [],
+  });
+
+  render(<ClaimDetails />);
+  await waitFor(() => {
+    expect(window.location.replace).toHaveBeenCalled();
+  });
+  const url = new URL(window.location.replace.mock.calls.at(-1)[0]);
+  expect(url.searchParams.get('foo')).toBe('bar');
+  expect(url.searchParams.get('state')).toBe('mockState');
+  expect(url.searchParams.get('code')).toBe('mockCode');
 });
 
 test('handles post_AuthCode error', async () => {
