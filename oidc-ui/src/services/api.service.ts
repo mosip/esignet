@@ -19,23 +19,3 @@ export const ApiService = axios.create({
   withCredentials: true,
   baseURL: API_BASE_URL,
 });
-
-/**
- * Sets up the response interceptor to navigate to error pages on HTTP errors.
- * Call once at app init with the router's navigate function.
- */
-export function setupResponseInterceptor(navigate: NavigateFunction): void {
-  ApiService.interceptors.response.use(
-    (response) => response,
-    (error) => {
-      const status = (error as { response?: { status?: number } })?.response
-        ?.status;
-      if (status && status >= 400) {
-        navigate(SOMETHING_WENT_WRONG, { state: { code: status } });
-      }
-      return Promise.reject(
-        error instanceof Error ? error : new Error(String(error)),
-      );
-    },
-  );
-}

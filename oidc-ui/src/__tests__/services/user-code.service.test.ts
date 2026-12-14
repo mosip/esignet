@@ -26,14 +26,16 @@ beforeEach(() => {
 
 describe("readResponseCode", () => {
   it("reads the code from the query string, the fragment, or nothing", () => {
-    expect(readResponseCode("https://ui.test/user-code?response_code=abc")).toBe(
-      "abc",
-    );
-    expect(readResponseCode("https://ui.test/user-code#response_code=xyz&x=1")).toBe(
-      "xyz",
-    );
     expect(
-      readResponseCode("https://ui.test/user-code?response_code=q#response_code=h"),
+      readResponseCode("https://ui.test/user-code?response_code=abc"),
+    ).toBe("abc");
+    expect(
+      readResponseCode("https://ui.test/user-code#response_code=xyz&x=1"),
+    ).toBe("xyz");
+    expect(
+      readResponseCode(
+        "https://ui.test/user-code?response_code=q#response_code=h",
+      ),
     ).toBe("q");
     expect(readResponseCode("https://ui.test/user-code")).toBe("");
     expect(readResponseCode("not a url")).toBe("");
@@ -50,15 +52,21 @@ describe("fetchUserCode", () => {
 
   it("calls the user-code endpoint and maps camelCase and snake_case bodies", async () => {
     mockedPost.mockResolvedValueOnce({
-      data: { userCode: "AB12CD", expiresAt: 1700000000000, clientName: "Health" },
+      data: {
+        userCode: "AB12CD",
+        expiresAt: 1700000000000,
+        clientName: "Health",
+      },
     });
     await expect(fetchUserCode("rc-1", "abc")).resolves.toEqual({
       userCode: "AB12CD",
       expiresAt: 1700000000000,
+      completed: false,
       clientName: "Health",
     });
-    expect(mockedPost).toHaveBeenCalledWith("/openid4vp/user-code", {
-      params: { response_code: "rc-1" },
+    expect(mockedPost).toHaveBeenCalledWith("/openid4vp/response-code", {
+      response_code: "rc-1",
+      state: "abc",
     });
 
     mockedPost.mockResolvedValueOnce({
@@ -67,6 +75,7 @@ describe("fetchUserCode", () => {
     await expect(fetchUserCode("rc-2", "abc")).resolves.toEqual({
       userCode: "123456",
       expiresAt: 1700000000000,
+      completed: false,
       clientName: undefined,
     });
   });

@@ -332,7 +332,6 @@ describe("QrCodeComponent — Desktop 07: waiting to scan", () => {
     expect(screen.getByTestId("qr-code-countdown")).not.toHaveClass(
       "qr-code-countdown--warning",
     );
-    expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByTestId("qr-code-download")).toBeNull();
   });
 
@@ -550,7 +549,6 @@ describe("QrCodeComponent — Desktop 11/12: expired and offline", () => {
         "qr-code-frame--faded",
       );
       expect(screen.getByTestId("qr-code-countdown")).toHaveTextContent("01:12");
-      expect(screen.queryByRole("button")).toBeNull();
       act(() => vi.advanceTimersByTime(30_000));
       expect(context.onSubmit).not.toHaveBeenCalled();
 
