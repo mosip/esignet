@@ -61,7 +61,7 @@ cd esignet-service
 
 If `go build` fails with a missing module, run `go mod download` first.
 
-The checked-in `go.mod` `replace` directive pins a Thunder backend fork until the upstream release is available. Refresh it with `./make.sh update-thunder`, which resolves the latest commit on `THUNDER_BRANCH` (default `feature/thunderid-engine-impr`) of `github.com/thunder-id/thunderid` and points the `replace` directive at `THUNDER_MODULE` (default `github.com/thunder-id/thunderid/backend`).
+The checked-in `go.mod` `replace` directive pins a Thunder backend fork until the upstream release is available. Refresh it with `./make.sh update-thunder`, which resolves the latest commit on `THUNDER_BRANCH` (default `1.2.x`) of `github.com/thunder-id/thunderid` and points the `replace` directive at `THUNDER_MODULE` (default `github.com/thunder-id/thunderid/backend`).
 
 ## Run
 

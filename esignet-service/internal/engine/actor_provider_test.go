@@ -324,7 +324,7 @@ func (ts *ActorProviderTestSuite) TestActorProvider_GetActor() {
 	t := ts.T()
 	p := NewActorProvider(newActorTestService(testClientRow()), &config.AppConfig{})
 
-	entity, svcErr := p.GetActor("client-001")
+	entity, svcErr := p.GetActor(context.Background(), "client-001")
 	if svcErr != nil {
 		t.Fatalf("GetActor: %v", svcErr)
 	}
@@ -332,7 +332,7 @@ func (ts *ActorProviderTestSuite) TestActorProvider_GetActor() {
 		t.Errorf("entity = %+v, unexpected ID/OUID", entity)
 	}
 
-	if _, svcErr := p.GetActor("no-such-client"); svcErr == nil {
+	if _, svcErr := p.GetActor(context.Background(), "no-such-client"); svcErr == nil {
 		t.Fatal("expected error for unknown client")
 	}
 }
@@ -342,7 +342,7 @@ func (ts *ActorProviderTestSuite) TestActorProvider_GetActor_NameLangMap() {
 
 	t.Run("no lang map: name stays plain", func(t *testing.T) {
 		p := NewActorProvider(newActorTestService(testClientRow()), &config.AppConfig{})
-		entity, svcErr := p.GetActor("client-001")
+		entity, svcErr := p.GetActor(context.Background(), "client-001")
 		if svcErr != nil {
 			t.Fatalf("GetActor: %v", svcErr)
 		}
@@ -360,7 +360,7 @@ func (ts *ActorProviderTestSuite) TestActorProvider_GetActor_NameLangMap() {
 		row.Name = `{"@none":"Test App","hin":"टेस्ट ऐप"}`
 		p := NewActorProvider(newActorTestService(row), &config.AppConfig{})
 
-		entity, svcErr := p.GetActor("client-001")
+		entity, svcErr := p.GetActor(context.Background(), "client-001")
 		if svcErr != nil {
 			t.Fatalf("GetActor: %v", svcErr)
 		}
@@ -380,7 +380,7 @@ func (ts *ActorProviderTestSuite) TestActorProvider_GetActor_ServerError() {
 	svc := newTestClientService(&dbErrorQuerier{}, nil, 0, nil)
 	p := NewActorProvider(svc, &config.AppConfig{})
 
-	entity, svcErr := p.GetActor("any-client")
+	entity, svcErr := p.GetActor(context.Background(), "any-client")
 	if entity != nil {
 		t.Fatalf("expected nil entity on server error, got %v", entity)
 	}
@@ -398,7 +398,7 @@ func (ts *ActorProviderTestSuite) TestActorProvider_GetActor_ServerError() {
 func (ts *ActorProviderTestSuite) TestActorProvider_GetActorGroups() {
 	t := ts.T()
 	p := NewActorProvider(newActorTestService(testClientRow()), &config.AppConfig{})
-	groups, svcErr := p.GetActorGroups("client-001")
+	groups, svcErr := p.GetActorGroups(context.Background(), "client-001")
 	if groups != nil || svcErr != nil {
 		t.Errorf("GetActorGroups() = (%v, %v), want (nil, nil)", groups, svcErr)
 	}

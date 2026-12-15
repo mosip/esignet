@@ -56,7 +56,7 @@ SIGNING_CERT=$KEY_DIR/signing.crt
 : "${SIGNING_KEY_PATH:=./$SIGNING_KEY}"
 : "${DOCKER_IMAGE:=esignet:latest}"
 : "${GOLANGCI_LINT_VERSION:=latest}"
-: "${THUNDER_BRANCH:=fix/issue-5734}"
+: "${THUNDER_BRANCH:=1.2.x}"
 : "${THUNDER_REPO:=https://github.com/thunder-id/thunderid.git}"
 : "${RACE:=1}"   # set RACE=0 if no C toolchain (go test -race needs gcc on Windows)
 # Local builds default to a static, cgo-free binary, which drops the PKCS11

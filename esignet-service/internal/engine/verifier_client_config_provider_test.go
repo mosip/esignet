@@ -193,7 +193,8 @@ func (ts *VerifierClientConfigProviderTestSuite) TestNullableColumnsUseEngineDef
 	ts.Assert().Equal(providers.ResponseModeDirectPostJWT, cfg.ResponseMode)
 	ts.Assert().Nil(cfg.ClaimMappings)
 	ts.Assert().True(*cfg.EnforceTrustedIssuer)
-	ts.Assert().True(cfg.DCQL.Credentials[0].RequireCryptographicHolderBinding)
+	ts.Require().NotNil(cfg.DCQL.Credentials[0].RequireCryptographicHolderBinding)
+	ts.Assert().True(*cfg.DCQL.Credentials[0].RequireCryptographicHolderBinding)
 }
 
 func (ts *VerifierClientConfigProviderTestSuite) TestAdditionalConfigOverrides() {
@@ -203,7 +204,8 @@ func (ts *VerifierClientConfigProviderTestSuite) TestAdditionalConfigOverrides()
 	ts.Assert().False(*cfg.EnforceTrustedIssuer)
 	ts.Require().NotNil(cfg.EnforceKeyBinding)
 	ts.Assert().False(*cfg.EnforceKeyBinding)
-	ts.Assert().False(cfg.DCQL.Credentials[0].RequireCryptographicHolderBinding)
+	ts.Require().NotNil(cfg.DCQL.Credentials[0].RequireCryptographicHolderBinding)
+	ts.Assert().False(*cfg.DCQL.Credentials[0].RequireCryptographicHolderBinding)
 	ts.Assert().Len(cfg.TrustedAuthorities, 1, "listed CAs are still resolved and sent as a hint")
 }
 

@@ -180,7 +180,7 @@ func buildVerifierDCQL(
 		Format:                            credentialFormat,
 		Meta:                              credentialMeta,
 		Claims:                            []providers.DCQLClaimsQuery{{Path: individualIDPath}},
-		RequireCryptographicHolderBinding: requireHolderBinding,
+		RequireCryptographicHolderBinding: &requireHolderBinding,
 	}
 	if len(anchors) > 0 {
 		credential.TrustedAuthorities = []providers.DCQLTrustedAuthority{

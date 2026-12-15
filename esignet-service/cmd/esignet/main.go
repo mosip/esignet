@@ -187,7 +187,6 @@ func main() {
 		thunderidengine.WithRuntimeCryptoProvider(runtimeCryptoProvider),
 		thunderidengine.WithOpenID4VPConfig(*openID4VPConfig),
 		thunderidengine.WithVerifierClientConfigProvider(verifierClientConfigProvider),
-		thunderidengine.WithVCVerifierProviders(engine.NewVCVerifierProviders(appCfg)),
 		thunderidengine.WithOriginConfig(originConfig),
 	)
 

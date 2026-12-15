@@ -204,13 +204,13 @@ func (p *actorProvider) AuthenticateActor(
 	return shared.NotImplementedError
 }
 
-func (p *actorProvider) GetActor(id string) (*providers.Entity, *common.ServiceError) {
-	client, err := p.clientSvc.GetActiveClient(context.Background(), id)
+func (p *actorProvider) GetActor(ctx context.Context, id string) (*providers.Entity, *common.ServiceError) {
+	client, err := p.clientSvc.GetActiveClient(ctx, id)
 	if err != nil {
 		if errors.Is(err, clientmgmt.ErrClientNotFound) {
 			return nil, shared.ClientNotFoundError
 		}
-		applog.GetLogger().Error(context.Background(), "actor lookup failed", applog.String("clientId", id), applog.Error(err))
+		applog.GetLogger().Error(ctx, "actor lookup failed", applog.String("clientId", id), applog.Error(err))
 		return nil, shared.InternalServerError
 	}
 
@@ -224,7 +224,7 @@ func (p *actorProvider) GetActor(id string) (*providers.Entity, *common.ServiceE
 	}
 	data, err := json.Marshal(clientAttributes)
 	if err != nil {
-		applog.GetLogger().Warn(context.Background(), "failed to marshal client attributes", applog.Error(err))
+		applog.GetLogger().Warn(ctx, "failed to marshal client attributes", applog.Error(err))
 	}
 
 	return &providers.Entity{
@@ -239,15 +239,17 @@ func (p *actorProvider) GetActor(id string) (*providers.Entity, *common.ServiceE
 	}, nil
 }
 
-func (p *actorProvider) GetActorGroups(_ string) ([]providers.EntityGroup, *common.ServiceError) {
+func (p *actorProvider) GetActorGroups(_ context.Context, _ string) ([]providers.EntityGroup, *common.ServiceError) {
 	return nil, nil
 }
 
-func (p *actorProvider) GetActorRoles(_ string, _ []string) ([]string, *common.ServiceError) {
+func (p *actorProvider) GetActorRoles(_ context.Context, _ string, _ []string) ([]string, *common.ServiceError) {
 	return nil, nil
 }
 
-func (p *actorProvider) GetTransitiveGroupAncestors(_ string) ([]string, *common.ServiceError) {
+func (p *actorProvider) GetTransitiveGroupAncestors(
+	_ context.Context, _ string,
+) ([]string, *common.ServiceError) {
 	return nil, nil
 }
 
