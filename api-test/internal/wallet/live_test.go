@@ -54,7 +54,7 @@ func TestLiveAgainstESignet(t *testing.T) {
 		if err != nil || !ex.Completed {
 			t.Fatalf("ExchangeResponseCode = %+v, %v; want completed", ex, err)
 		}
-		lf.expectLoggedIn(t, lf.execute(t, "action_wallet_poll", nil))
+		lf.expectLoggedIn(t, lf.execute(t, ActionPoll, nil))
 	})
 
 	t.Run("other device confirms with a user code", func(t *testing.T) {
@@ -69,11 +69,11 @@ func TestLiveAgainstESignet(t *testing.T) {
 		if err != nil || ex.UserCode == "" {
 			t.Fatalf("ExchangeResponseCode = %+v, %v; want a user code", ex, err)
 		}
-		step := lf.execute(t, "action_wallet_poll", nil)
+		step := lf.execute(t, ActionPoll, nil)
 		if step.Data.AdditionalData["openid4vpUserCodeRequired"] != "true" {
 			t.Fatalf("poll did not ask for the user code: %+v", step)
 		}
-		lf.expectLoggedIn(t, lf.execute(t, "action_wallet_confirm", map[string]string{"user_code": ex.UserCode}))
+		lf.expectLoggedIn(t, lf.execute(t, ActionSubmitUserCode, map[string]string{"user_code": ex.UserCode}))
 	})
 
 	t.Run("wrong nonce is rejected and fails the login", func(t *testing.T) {
@@ -85,7 +85,7 @@ func TestLiveAgainstESignet(t *testing.T) {
 		if !errors.As(err, &se) || se.Status != http.StatusBadRequest || se.Code != "EUDI-1003" {
 			t.Fatalf("Present = %v, want 400 EUDI-1003", err)
 		}
-		step := lf.execute(t, "action_wallet_poll", nil)
+		step := lf.execute(t, ActionPoll, nil)
 		if step.FlowStatus != "ERROR" || step.Error.Code != "FET-1079" {
 			t.Fatalf("poll after rejection = %s %s, want ERROR FET-1079", step.FlowStatus, step.Error.Code)
 		}

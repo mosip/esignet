@@ -38,6 +38,16 @@ import (
 	"github.com/mosip/esignet/api-test/internal/result"
 )
 
+// Actions the login browser submits on /flow/execute at the wallet step. They are the action refs of
+// the prompt_wallet node in esignet-service/data/flows/flow-esignet.yaml and must match it exactly;
+// TestWalletActionsMatchFlowDefinition (internal/e2e) fails when they do not.
+const (
+	// ActionPoll asks whether the wallet has answered yet.
+	ActionPoll = "wallet_login"
+	// ActionSubmitUserCode submits the code shown on the wallet device.
+	ActionSubmitUserCode = "submit_user_code"
+)
+
 // Wallet is a simulated holder wallet. The zero value is not usable; use New.
 type Wallet struct {
 	// Client sends every request. Set its TLS and timeout policy as for any other harness call.

@@ -90,8 +90,8 @@ func (p *mockAuthnProvider) Authenticate(ctx context.Context, identifiers, crede
 		return nil, shared.ClientNotFoundError
 	}
 
-	individualID, ok := identifiers[identifierKeyIndividualID].(string)
-	if !ok || individualID == "" {
+	individualID := individualIDFrom(identifiers, credentials)
+	if individualID == "" {
 		return nil, shared.InvalidIndividualIDError
 	}
 
@@ -325,6 +325,18 @@ func (p *mockAuthnProvider) fetchSigningCertificates(ctx context.Context) ([]sha
 	return nil, shared.CertificateFetchFailed
 }
 
+// individualIDFrom returns the individual ID to authenticate, or "" when there is none. A wallet login
+// is identified only by the subject of its verified credential, which the engine passes inside the
+// credentials map; every other factor is identified by the individual ID the user entered.
+func individualIDFrom(identifiers, credentials map[string]any) string {
+	if vp, ok := credentials[credentialOpenID4VP]; ok {
+		cred, _ := parseOpenID4VPCredential(vp)
+		return cred.Subject
+	}
+	individualID, _ := identifiers[identifierKeyIndividualID].(string)
+	return individualID
+}
+
 // setChallenge inspects identifiers and credentials for a supported auth factor and
 // populates the corresponding field on the kyc-auth request. Only otp/password/biometric
 // (which arrive as sensitive PASSWORD_INPUT/OTP_INPUT flow inputs) reach the credentials
@@ -351,11 +363,12 @@ func setChallenge(req *KycAuthRequestDto, identifiers, credentials map[string]an
 	}
 	// Checked before KBI: kbiChallenge treats every remaining credential as a KBI answer.
 	if vp, ok := credentials[credentialOpenID4VP]; ok {
-		token, ok := openID4VPToken(vp)
-		if !ok {
+		// The verified presentation (vp_token) is the kyc-auth "tokens" factor.
+		cred, ok := parseOpenID4VPCredential(vp)
+		if !ok || cred.ValidatedVP == "" {
 			return false
 		}
-		req.Tokens = []string{token}
+		req.Tokens = []string{cred.ValidatedVP}
 		return true
 	}
 	if kbi, ok := kbiChallenge(credentials); ok {
@@ -373,19 +386,18 @@ type openID4VPCredential struct {
 	ValidatedVP string
 }
 
-// openID4VPToken returns the verified presentation (vp_token) to send to mock-identity-system as
-// the kyc-auth "tokens" factor. The holder is identified separately: the engine passes the
-// credential's subject claim as the individual ID.
-func openID4VPToken(v any) (string, bool) {
+// parseOpenID4VPCredential reads the engine's OpenID4VP credential. It returns false when v cannot
+// be read as one.
+func parseOpenID4VPCredential(v any) (openID4VPCredential, bool) {
 	raw, err := json.Marshal(v)
 	if err != nil {
-		return "", false
+		return openID4VPCredential{}, false
 	}
 	var cred openID4VPCredential
-	if err := json.Unmarshal(raw, &cred); err != nil || cred.ValidatedVP == "" {
-		return "", false
+	if err := json.Unmarshal(raw, &cred); err != nil {
+		return openID4VPCredential{}, false
 	}
-	return cred.ValidatedVP, true
+	return cred, true
 }
 
 // kbiChallenge base64url-encodes the entire credentials map as the KBI challenge

@@ -197,11 +197,11 @@ func (h *walletHandler) WalletStep(ctx context.Context, step esignet.WalletStep,
 		if code == "" {
 			return "", nil, errors.New("the flow asks for a user code, but the response-code exchange issued none")
 		}
-		action, err := pickAction(step.Actions, "confirm")
+		action, err := requireAction(step.Actions, wallet.ActionSubmitUserCode)
 		return action, map[string]string{"user_code": code}, err
 	}
 
-	poll, err := pickAction(step.Actions, "poll")
+	poll, err := requireAction(step.Actions, wallet.ActionPoll)
 	if err != nil {
 		return "", nil, err
 	}
@@ -289,13 +289,10 @@ func (h *walletHandler) answer(ctx context.Context, step esignet.WalletStep) err
 // assertions are the wallet-side protocol checks, for the report.
 func (h *walletHandler) assertions() []result.Assertion { return h.asserts }
 
-// pickAction returns the offered action whose ref contains token (refs are flow-definition
-// specific; flow-esignet.yaml uses action_wallet_poll and action_wallet_confirm).
-func pickAction(actions []string, token string) (string, error) {
-	for _, a := range actions {
-		if strings.Contains(strings.ToLower(a), token) {
-			return a, nil
-		}
+// requireAction returns want if the step offers exactly that action ref.
+func requireAction(offered []string, want string) (string, error) {
+	if !slices.Contains(offered, want) {
+		return "", fmt.Errorf("wallet step offers no %q action (have %v)", want, offered)
 	}
-	return "", fmt.Errorf("wallet step offers no %q action (have %v)", token, actions)
+	return want, nil
 }

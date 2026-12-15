@@ -75,6 +75,8 @@ services:
       - MOSIP_ESIGNET_CAPTCHA_SITE_KEY=10000000-ffff-ffff-ffff-000000000001
       - MOSIP_ESIGNET_AUTHN_PROVIDER=mock
       - MOSIP_ESIGNET_MOCK_DOMAIN_URL=http://localhost:8082
+      # Linked-wallet login: the verifier_client_config row the flow uses (see README.md).
+      - MOSIP_ESIGNET_OPENID4VP_VERIFIER_ID=esignet-linked-wallet
     depends_on:
       database:
         condition: service_healthy

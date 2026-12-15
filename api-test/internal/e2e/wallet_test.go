@@ -3,6 +3,9 @@ package e2e
 import (
 	"context"
 	"net/http"
+	"os"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -56,13 +59,66 @@ func TestWalletFaultsMapping(t *testing.T) {
 	}
 }
 
-func TestPickAction(t *testing.T) {
-	actions := []string{"action_wallet_confirm", "action_wallet_poll", "BACK_BUTTON"}
-	if a, err := pickAction(actions, "poll"); err != nil || a != "action_wallet_poll" {
+func TestRequireAction(t *testing.T) {
+	actions := []string{wallet.ActionSubmitUserCode, wallet.ActionPoll, "BACK_BUTTON"}
+	if a, err := requireAction(actions, wallet.ActionPoll); err != nil || a != wallet.ActionPoll {
 		t.Errorf("poll: %q %v", a, err)
 	}
-	if _, err := pickAction([]string{"BACK_BUTTON"}, "poll"); err == nil {
+	// Only an exact ref counts, not one that merely contains the name.
+	if _, err := requireAction([]string{wallet.ActionPoll + "_v2", "BACK_BUTTON"}, wallet.ActionPoll); err == nil {
 		t.Error("missing poll action accepted")
+	}
+}
+
+// flowDefinition is the flow eSignet ships, relative to this package.
+const flowDefinition = "../../../esignet-service/data/flows/flow-esignet.yaml"
+
+// TestWalletActionsMatchFlowDefinition checks the harness's wallet actions against the flow eSignet
+// ships, so renaming one there fails here rather than in every wallet scenario. This module is
+// standard library only, so the prompt_wallet node is read with regular expressions, not a YAML parser.
+func TestWalletActionsMatchFlowDefinition(t *testing.T) {
+	raw, err := os.ReadFile(flowDefinition)
+	if err != nil {
+		t.Fatalf("read the flow definition: %v", err)
+	}
+	flow := strings.ReplaceAll(string(raw), "\r\n", "\n")
+
+	_, node, ok := strings.Cut(flow, "\n  - id: prompt_wallet\n")
+	if !ok {
+		t.Fatalf("%s has no prompt_wallet node", flowDefinition)
+	}
+	node, _, _ = strings.Cut(node, "\n  - id: ") // up to the next node
+	view, prompts, ok := strings.Cut(node, "\n    prompts:\n")
+	if !ok {
+		t.Fatal("prompt_wallet has no prompts")
+	}
+
+	// What the login page submits: the WLA component polls with its own id, and its Verify button
+	// submits submitAction.
+	first := func(what, pattern string) string {
+		t.Helper()
+		m := regexp.MustCompile(pattern).FindStringSubmatch(view)
+		if m == nil {
+			t.Fatalf("prompt_wallet: cannot find the %s", what)
+		}
+		return m[1]
+	}
+	if got := first("WLA component id", `- id: (\S+)\n\s+ref: \S+\n\s+type: WLA\b`); got != wallet.ActionPoll {
+		t.Errorf("the login page polls with %q, but wallet.ActionPoll is %q", got, wallet.ActionPoll)
+	}
+	if got := first("submitAction", `\n\s+submitAction: (\S+)`); got != wallet.ActionSubmitUserCode {
+		t.Errorf("the login page submits the user code with %q, but wallet.ActionSubmitUserCode is %q", got, wallet.ActionSubmitUserCode)
+	}
+
+	// What the flow accepts.
+	var refs []string
+	for _, m := range regexp.MustCompile(`action:\n\s+ref: (\S+)`).FindAllStringSubmatch(prompts, -1) {
+		refs = append(refs, m[1])
+	}
+	for _, want := range []string{wallet.ActionPoll, wallet.ActionSubmitUserCode} {
+		if !slices.Contains(refs, want) {
+			t.Errorf("prompt_wallet accepts actions %v, not the harness's %q", refs, want)
+		}
 	}
 }
 
@@ -121,7 +177,7 @@ func TestWalletHandlerBindSubject(t *testing.T) {
 }
 
 func TestWalletHandlerUserCode(t *testing.T) {
-	actions := []string{"action_wallet_confirm", "action_wallet_poll"}
+	actions := []string{wallet.ActionSubmitUserCode, wallet.ActionPoll}
 	noRecord := func(result.HTTPCall) {}
 
 	h := newTestHandler(t, nil)
@@ -131,7 +187,7 @@ func TestWalletHandlerUserCode(t *testing.T) {
 
 	h.userCode = "482913"
 	a, in, err := h.WalletStep(context.Background(), esignet.WalletStep{UserCodeRequired: true, Actions: actions}, noRecord)
-	if err != nil || a != "action_wallet_confirm" || in["user_code"] != "482913" {
+	if err != nil || a != wallet.ActionSubmitUserCode || in["user_code"] != "482913" {
 		t.Errorf("confirm = %q %v %v", a, in, err)
 	}
 
@@ -145,9 +201,9 @@ func TestWalletHandlerUserCode(t *testing.T) {
 func TestWalletHandlerPollBudget(t *testing.T) {
 	h := newTestHandler(t, nil)
 	h.answered = "openid4vp://?request_uri=x" // the wallet already answered this request
-	step := esignet.WalletStep{DeepLink: h.answered, Actions: []string{"action_wallet_poll"}}
+	step := esignet.WalletStep{DeepLink: h.answered, Actions: []string{wallet.ActionPoll}}
 	for i := 0; i < walletMaxPolls; i++ {
-		if a, _, err := h.WalletStep(context.Background(), step, func(result.HTTPCall) {}); err != nil || a != "action_wallet_poll" {
+		if a, _, err := h.WalletStep(context.Background(), step, func(result.HTTPCall) {}); err != nil || a != wallet.ActionPoll {
 			t.Fatalf("poll %d: %q %v", i, a, err)
 		}
 	}
