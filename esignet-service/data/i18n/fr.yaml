@@ -1274,7 +1274,7 @@ consent:
   title: "demande l'accès aux informations suivantes :"
   description: Cette application souhaite accéder aux informations suivantes. Veuillez consulter et choisir ce que vous souhaitez partager.
   allow: Autoriser
-  deny: Refuser
+  deny: "Annuler"
   timer_label: Veuillez effectuer l'action appropriée dans
   essential_claims: Informations Essentielles
   optional_claims: Informations Facultatives
@@ -1308,6 +1308,10 @@ consent:
   profile: Profil
   required: Obligatoire
   mosip_identity_vc_ldp: Identité VC Mosip
+  cancel_confirm_header: "Veuillez confirmer"
+  cancel_confirm_message: "Souhaitez-vous continuer ?"
+  cancel_stay: "Rester"
+  cancel_discontinue: "Abandonner"
 
 signin:
   images.app_logo.alt: "Logo de l'application"

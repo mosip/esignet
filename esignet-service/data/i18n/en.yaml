@@ -1274,7 +1274,7 @@ consent:
   title: "is requesting access to the following:"
   description: This app would like to access the following information. Please review and choose what you would like to share.
   allow: Allow
-  deny: Deny
+  deny: Cancel
   timer_label: Please take appropriate action in
   essential_claims: Essential Claims
   optional_claims: Voluntary Claims
@@ -1308,6 +1308,10 @@ consent:
   profile: Profile
   required: Required
   mosip_identity_vc_ldp: Mosip VC Identity
+  cancel_confirm_header: "Please confirm"
+  cancel_confirm_message: "Do you wish to continue?"
+  cancel_stay: "Stay"
+  cancel_discontinue: "Discontinue"
 
 signin:
   images.app_logo.alt: Application Logo

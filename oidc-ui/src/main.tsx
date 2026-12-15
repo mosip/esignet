@@ -12,6 +12,8 @@ import {
   QrCodeRenderer,
   UserCodeRenderer,
   WlaRenderer,
+  ConsentCancelRenderer,
+  CONSENT_DENY_ACTION_ID,
 } from "./components";
 import { LOGIN } from "./constants/routes";
 import { returnToRelyingParty } from "./utils/session-recovery";
@@ -61,6 +63,8 @@ const customRenderers: Extensions = {
       QR_CODE: QrCodeRenderer,
       USER_CODE: UserCodeRenderer,
       WLA: WlaRenderer,
+      // Keyed by action id (the SDK checks id before type) so only consent's deny action is replaced.
+      [CONSENT_DENY_ACTION_ID]: ConsentCancelRenderer,
     },
   },
 };

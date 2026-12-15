@@ -1274,7 +1274,7 @@ consent:
   title: "निम्नलिखित तक पहुंच का अनुरोध कर रहा है:"
   description: यह ऐप निम्नलिखित जानकारी तक पहुंचना चाहता है। कृपया समीक्षा करें और चुनें कि आप क्या साझा करना चाहते हैं।
   allow: अनुमति दें
-  deny: अस्वीकार करें
+  deny: "रद्द करें"
   timer_label: कृपया उचित कार्रवाई करें
   essential_claims: आवश्यक जानकारी
   optional_claims: स्वैच्छिक जानकारी
@@ -1308,6 +1308,10 @@ consent:
   profile: प्रोफ़ाइल
   required: आवश्यक
   mosip_identity_vc_ldp: Mosip VC पहचान
+  cancel_confirm_header: "कृपया पुष्टि करें"
+  cancel_confirm_message: "क्या आप जारी रखना चाहते हैं?"
+  cancel_stay: "रुकें"
+  cancel_discontinue: "बंद करें"
 
 signin:
   images.app_logo.alt: एप्लिकेशन लोगो
