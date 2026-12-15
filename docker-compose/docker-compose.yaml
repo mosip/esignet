@@ -73,6 +73,7 @@ services:
       - KEYMANAGER_PKCS12_ALLOW_INSECURE_SOFTWARE_KEYSTORE=true
       - MOSIP_ESIGNET_CACHE_TYPE=inmemory
       - MOSIP_ESIGNET_HOST=http://localhost:8088
+      - INJI_CERTIFY_HOST=https://inji-certify.collab.mosip.net
       - MOSIP_ESIGNET_OIDC_UI_HOSTNAME=localhost
       - MOSIP_ESIGNET_CAPTCHA_SITE_PROVIDER=hcaptcha
       - MOSIP_ESIGNET_CAPTCHA_SITE_KEY=10000000-ffff-ffff-ffff-000000000001
@@ -112,6 +113,7 @@ services:
       - KEYMANAGER_PKCS12_ALLOW_INSECURE_SOFTWARE_KEYSTORE=true
       - MOSIP_ESIGNET_CACHE_TYPE=inmemory
       - MOSIP_ESIGNET_HOST=http://localhost:8088
+      - INJI_CERTIFY_HOST=https://inji-certify.collab.mosip.net
       - MOSIP_ESIGNET_OIDC_UI_HOSTNAME=localhost
       - MOSIP_ESIGNET_CAPTCHA_SITE_PROVIDER=hcaptcha
       - MOSIP_ESIGNET_CAPTCHA_SITE_KEY=10000000-ffff-ffff-ffff-000000000001

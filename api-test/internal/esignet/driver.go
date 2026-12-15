@@ -40,6 +40,28 @@ type OTPProvider interface {
 	OTP(since time.Time) (string, error)
 }
 
+// WalletStep is what the flow shows at the linked-wallet (OpenID4VP) step.
+type WalletStep struct {
+	// DeepLink is the authorization request to hand the wallet (data.additionalData.openid4vpWalletUri).
+	// It is repeated on every poll while the wallet has not answered.
+	DeepLink string
+	// Binding is the login browser's same-device secret (data.additionalData.openid4vpBinding).
+	Binding string
+	// UserCodeRequired is set once the wallet finished on another device: the user must type the
+	// code the wallet device shows.
+	UserCodeRequired bool
+	// Actions are the action refs the step offers.
+	Actions []string
+}
+
+// WalletHandler plays the user's wallet when the flow reaches the linked-wallet step. It is called on
+// every flow response that carries wallet data, and returns the action to submit next with its
+// inputs (sent with that request only). record adds an HTTP exchange the wallet made to the flow's
+// trace, in order.
+type WalletHandler interface {
+	WalletStep(ctx context.Context, step WalletStep, record func(result.HTTPCall)) (action string, inputs map[string]string, err error)
+}
+
 // ConsentPolicy decides how the driver answers the consent step. The zero value
 // approves everything, which is the happy path every other surface relies on.
 type ConsentPolicy struct {
@@ -72,6 +94,7 @@ type Driver struct {
 	debug        bool
 	otp          OTPProvider   // dynamic OTP source; nil for static OTP
 	consent      ConsentPolicy // how to answer the consent step; zero value approves all
+	wallet       WalletHandler // plays the wallet at the linked-wallet step; nil fails that step
 
 	// followRejection carries an ERROR flow's errorAssertion through to the client redirect; off by default since e2e asserts denied consent is rejected, not redirected.
 	followRejection bool
@@ -84,6 +107,9 @@ type Driver struct {
 
 // SetOTPProvider installs a dynamic OTP source.
 func (d *Driver) SetOTPProvider(p OTPProvider) { d.otp = p }
+
+// SetWalletHandler installs the wallet that answers the linked-wallet step.
+func (d *Driver) SetWalletHandler(h WalletHandler) { d.wallet = h }
 
 // SetConsentPolicy installs a non-default consent answer.
 func (d *Driver) SetConsentPolicy(p ConsentPolicy) { d.consent = p }
@@ -153,6 +179,10 @@ type flowResp struct {
 		// consent step is asking about. It only appears on the consent prompt.
 		AdditionalData struct {
 			ConsentPrompt string `json:"consentPrompt"`
+			// OpenID4VP* appear on the linked-wallet step (see WalletStep).
+			OpenID4VPWalletURI        string `json:"openid4vpWalletUri"`
+			OpenID4VPBinding          string `json:"openid4vpBinding"`
+			OpenID4VPUserCodeRequired string `json:"openid4vpUserCodeRequired"`
 		} `json:"additionalData"`
 	} `json:"data"`
 }
@@ -469,6 +499,9 @@ func (d *Driver) completeLogin(ctx context.Context, s *session, base, authID, ex
 				return d.deliverAssertion(ctx, s, base, authID, r.ErrorAssertion, fr)
 			}
 			fr.Error = fmt.Sprintf("flow terminated with status %q", flowStatus)
+			if r.Error != nil && r.Error.Code != "" {
+				fr.Error += fmt.Sprintf(": %s (%s)", r.Error.Code, r.Error.Message.DefaultValue)
+			}
 			return fr
 		}
 
@@ -477,6 +510,47 @@ func (d *Driver) completeLogin(ctx context.Context, s *session, base, authID, ex
 			fr.Steps = append(fr.Steps, result.FlowStep{FlowStatus: flowStatus, Inputs: inputIDs})
 			fr.Error = fmt.Sprintf("flow step rejected: %s (%s)", r.Error.Code, r.Error.Message.DefaultValue)
 			return fr
+		}
+
+		// The linked-wallet step is answered by the wallet, not from configured answers: its view
+		// always lists the user_code input, which is only wanted once the wallet asks for it.
+		ad := r.Data.AdditionalData
+		if ad.OpenID4VPWalletURI != "" || ad.OpenID4VPUserCodeRequired == "true" {
+			if d.wallet == nil {
+				fr.Steps = append(fr.Steps, result.FlowStep{FlowStatus: flowStatus, Inputs: inputIDs})
+				fr.Error = "flow reached the linked-wallet step but no wallet is configured"
+				return fr
+			}
+			record := func(c result.HTTPCall) {
+				c.Seq = len(s.calls) + 1
+				s.calls = append(s.calls, c)
+			}
+			action, walletInputs, werr := d.wallet.WalletStep(ctx, WalletStep{
+				DeepLink: ad.OpenID4VPWalletURI, Binding: ad.OpenID4VPBinding,
+				UserCodeRequired: ad.OpenID4VPUserCodeRequired == "true", Actions: actionRefs,
+			}, record)
+			if werr != nil {
+				fr.Steps = append(fr.Steps, result.FlowStep{FlowStatus: flowStatus, Inputs: inputIDs})
+				fr.Error = fmt.Sprintf("wallet: %v", werr)
+				return fr
+			}
+			fr.Steps = append(fr.Steps, result.FlowStep{FlowStatus: flowStatus, Inputs: inputIDs, Action: action})
+			next := map[string]any{"executionId": executionID, "action": action}
+			if challengeToken != "" {
+				next["challengeToken"] = challengeToken
+			}
+			send := make(map[string]string, len(carriedInputs)+len(walletInputs))
+			for k, v := range carriedInputs {
+				send[k] = v
+			}
+			for k, v := range walletInputs {
+				send[k] = v
+			}
+			if len(send) > 0 {
+				next["inputs"] = send
+			}
+			payload = next
+			continue
 		}
 
 		action, aerr := selectAction(actions, d.preferred, d.idTokens)

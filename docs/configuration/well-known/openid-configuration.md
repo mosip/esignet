@@ -36,7 +36,7 @@ Fields shared with the OAuth 2.0 document: `issuer`, `authorization_endpoint`, `
   "claims_supported": ["name", "address", "gender", "birthdate", "picture", "email", "phone_number"],
   "subject_types_supported": ["pairwise"],
   "id_token_signing_alg_values_supported": ["RS256"],
-  "acr_values_supported": ["mosip:idp:acr:biometrics", "mosip:idp:acr:generated-code", "mosip:idp:acr:knowledge", "mosip:idp:acr:password"],
+  "acr_values_supported": ["mosip:idp:acr:biometrics", "mosip:idp:acr:generated-code", "mosip:idp:acr:knowledge", "mosip:idp:acr:linked-wallet", "mosip:idp:acr:password"],
   "claims_parameter_supported": true
 }
 ```

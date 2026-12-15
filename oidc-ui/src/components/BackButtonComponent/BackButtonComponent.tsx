@@ -1,21 +1,30 @@
-import type {
-  ComponentRenderContext,
-  EmbeddedFlowComponent,
-} from "@thunderid/react";
+import type { ComponentRenderContext } from "@thunderid/react";
 import { useTranslation, resolveFlowTemplateLiterals } from "@thunderid/react";
+import {
+  resolveLabelParams,
+  substituteLabelParams,
+  type BackButtonFlowComponent,
+} from "./backButton";
 
 export default function BackButtonComponent({
   component,
   context,
 }: {
-  component: EmbeddedFlowComponent;
+  component: BackButtonFlowComponent;
   context: ComponentRenderContext;
 }) {
   const { t } = useTranslation();
 
+  const resolveText = (text: string) => resolveFlowTemplateLiterals(text, { t });
+  // `labelParams` fills `{{param(name)}}` in the label from additionalData, which lets a
+  // step title read "Login with <wallet>" once the executor has reported the wallet name.
   const resolvedLabel = component.label
-    ? resolveFlowTemplateLiterals(component.label, { t })
+    ? substituteLabelParams(
+        resolveText(component.label),
+        resolveLabelParams(component.labelParams, context.additionalData, resolveText),
+      )
     : t("app.back");
+  const centered = component.align === "center";
 
   const handleBackButtonClick = () => {
     if (context.onSubmit) {
@@ -26,8 +35,11 @@ export default function BackButtonComponent({
 
   return (
     <>
-      <div className="flex items-center">
-        <div className="inline w-max mb-1">
+      <div
+        className={`flex items-center${centered ? " relative justify-center" : ""}`}
+        data-align={centered ? "center" : undefined}
+      >
+        <div className={`inline w-max mb-1${centered ? " absolute start-0" : ""}`}>
           <button
             id="back-button"
             type="button"
@@ -62,7 +74,12 @@ export default function BackButtonComponent({
             </svg>
           </button>
         </div>
-        <div className="inline mx-2 font-semibold my-3">{resolvedLabel}</div>
+        <div
+          className={`inline mx-2 font-semibold my-3${centered ? " text-center px-6" : ""}`}
+          data-testid="back-button-label"
+        >
+          {resolvedLabel}
+        </div>
       </div>
     </>
   );

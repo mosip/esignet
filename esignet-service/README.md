@@ -125,6 +125,7 @@ Minimum to start the service:
 | `PORT` | `8088` | HTTP listen port |
 | `MOSIP_ESIGNET_HOST` | `http://localhost:<PORT>` | OIDC issuer / discovery base |
 | `LOG_LEVEL` | `info` | `debug` for verbose tracing |
+| `MOSIP_ESIGNET_TRUSTED_ISSUERS_DIR` | `<DATA_DIR>/trusted-issuers` | Trusted issuer CA files (`<sha256-thumbprint>.pem`) for linked-wallet login; see [provider settings](../docs/configuration.md#13-openid4vp-linked-wallet-login) and [local setup](../docker-compose/README.md#linked-wallet-openid4vp-login) |
 
 Copy `.env.example` to `.env` for copy-paste local values (including MOSIP/SunbirdRC overrides).
 
@@ -221,7 +222,7 @@ Create the schema before starting the service, using the scripts for your databa
 
 To try MySQL locally with Docker Compose, see [Running eSignet on MySQL](../docker-compose/README.md#running-esignet-on-mysql). When running on MySQL set `DB_DRIVER=mysql`, the `DATABASE_*` values for that server, and `KEYMANAGER_DB_SCHEMA` to the MySQL database name (`mosip_esignet`).
 
-The Go DB layers are hand-written sqlx code — `internal/clientmgmt/db/db.go` and `internal/consentmgmt/db/db.go` — so edit them directly; there is no code generation step. A schema change must be made in both script trees.
+The Go DB layers are hand-written sqlx code — `internal/clientmgmt/db/db.go`, `internal/consentmgmt/db/db.go` and `internal/verifierclientconfig/db/db.go` — so edit them directly; there is no code generation step. A schema change must be made in both script trees.
 
 ## Redis key layout
 

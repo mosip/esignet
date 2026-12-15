@@ -259,6 +259,9 @@ extraEnvVars:
       configMapKeyRef:
         name: esignet-global
         key: mosip-api-internal-host
+  ## Base URL of Inji Certify; used as the vci-credential resource server identifier
+  ## (deployment.yaml resource_servers). Must be an absolute URI or esignet fails to start.
+  INJI_CERTIFY_HOST: https://inji-certify.collab.mosip.net
   MOSIP_ESIGNET_OIDC_UI_SCHEME: https
   MOSIP_ESIGNET_OIDC_UI_HOSTNAME:
     valueFrom:

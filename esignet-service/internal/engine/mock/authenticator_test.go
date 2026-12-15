@@ -104,6 +104,14 @@ func (ts *AuthenticatorTestSuite) TestAuthenticate() {
 		require.Same(t, shared.ClientNotFoundError, svcErr)
 	})
 
+	t.Run("nil metadata fails cleanly instead of panicking", func(t *testing.T) {
+		p := newTestProvider(t, "http://unused", "http://unused", "http://unused")
+		result, svcErr := p.Authenticate(context.Background(), map[string]interface{}{identifierKeyIndividualID: "ind-1"},
+			map[string]interface{}{credentialOtp: "111111"}, nil)
+		require.Nil(t, result)
+		require.Same(t, shared.ClientNotFoundError, svcErr)
+	})
+
 	t.Run("unknown client", func(t *testing.T) {
 		p := newTestProvider(t, "http://unused", "http://unused", "http://unused")
 		result, svcErr := p.Authenticate(context.Background(), map[string]interface{}{}, map[string]interface{}{}, metadataWithClientID("no-such-client"))
@@ -166,6 +174,32 @@ func (ts *AuthenticatorTestSuite) TestAuthenticate() {
 		result, svcErr := p.Authenticate(context.Background(), identifiers, credentials, metadataWithClientID("client-1"))
 		require.Nil(t, svcErr)
 		require.Equal(t, "psut-2", result.EntityReferenceToken)
+	})
+
+	t.Run("wallet (openid4vp) presentation sent as kyc-auth tokens", func(t *testing.T) {
+		var got KycAuthRequestDto
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			require.NoError(t, json.NewDecoder(r.Body).Decode(&got))
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"response":{"authStatus":true,"kycToken":"kyc-token-3","partnerSpecificUserToken":"psut-3"}}`))
+		}))
+		defer server.Close()
+
+		p := newTestProvider(t, server.URL, "http://unused", "http://unused")
+		// The engine's OpenID4VPVerifyExecutor passes the credential's subject claim as the
+		// individual ID and the verified presentation under the "openid4vp" credential.
+		identifiers := map[string]interface{}{identifierKeyIndividualID: "8267411571"}
+		credentials := map[string]interface{}{credentialOpenID4VP: &struct {
+			Subject     string
+			ValidatedVP string
+		}{Subject: "8267411571", ValidatedVP: "issuer-jwt~disclosure~kb-jwt"}}
+		result, svcErr := p.Authenticate(context.Background(), identifiers, credentials, metadataWithClientID("client-1"))
+		require.Nil(t, svcErr)
+		require.Equal(t, "psut-3", result.EntityReferenceToken)
+		require.Equal(t, "8267411571", got.IndividualID)
+		require.Equal(t, []string{"issuer-jwt~disclosure~kb-jwt"}, got.Tokens)
+		require.Empty(t, got.Kbi)
+		require.NotEmpty(t, got.TransactionID)
 	})
 
 	t.Run("kyc-auth authStatus false returns authentication failed", func(t *testing.T) {
@@ -641,6 +675,48 @@ func (ts *AuthenticatorTestSuite) TestSetChallenge() {
 		ok := setChallenge(req, nil, map[string]interface{}{"fullName": "Jane"})
 		require.True(t, ok)
 		require.NotEmpty(t, req.Kbi)
+	})
+
+	// engineOpenID4VPCredential mirrors the engine's internal OpenID4VPCredential: exported
+	// fields, no json tags, passed by pointer.
+	type engineOpenID4VPCredential struct {
+		Format               string
+		Type                 []string
+		Subject              string
+		Claims               map[string]interface{}
+		KeyBindingThumbprint string
+		ValidatedVP          string
+	}
+
+	t.Run("openid4vp sends the presentation as a token", func(t *testing.T) {
+		req := &KycAuthRequestDto{}
+		ok := setChallenge(req, map[string]interface{}{identifierKeyIndividualID: "8267411571"},
+			map[string]interface{}{credentialOpenID4VP: &engineOpenID4VPCredential{
+				Format:      "dc+sd-jwt",
+				Subject:     "8267411571",
+				Claims:      map[string]interface{}{"uin": "8267411571"},
+				ValidatedVP: "eyJhbGciOiJFUzI1NiJ9.e30.sig~disclosure~kb-jwt",
+			}})
+		require.True(t, ok)
+		require.Equal(t, []string{"eyJhbGciOiJFUzI1NiJ9.e30.sig~disclosure~kb-jwt"}, req.Tokens)
+		require.Empty(t, req.Kbi, "the wallet credential must not be sent as a KBI answer")
+	})
+
+	t.Run("openid4vp without a presentation is rejected, not sent as kbi", func(t *testing.T) {
+		req := &KycAuthRequestDto{}
+		ok := setChallenge(req, nil, map[string]interface{}{
+			credentialOpenID4VP: &engineOpenID4VPCredential{Subject: "8267411571"},
+		})
+		require.False(t, ok)
+		require.Empty(t, req.Tokens)
+		require.Empty(t, req.Kbi)
+	})
+
+	t.Run("openid4vp with an unreadable value is rejected", func(t *testing.T) {
+		req := &KycAuthRequestDto{}
+		ok := setChallenge(req, nil, map[string]interface{}{credentialOpenID4VP: make(chan int)})
+		require.False(t, ok)
+		require.Empty(t, req.Kbi)
 	})
 
 	t.Run("no challenge found", func(t *testing.T) {

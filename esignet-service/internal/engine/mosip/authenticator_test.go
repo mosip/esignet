@@ -1149,6 +1149,14 @@ func (ts *AuthenticatorTestSuite) TestAuthenticateValidationErrors() {
 			wantErr:     shared.ClientNotFoundError,
 		},
 		{
+			name:        "nil metadata fails cleanly instead of panicking",
+			provider:    newProvider(validSvc),
+			metadata:    nil,
+			identifiers: map[string]interface{}{"username": "ind-1"},
+			credentials: map[string]interface{}{"otp": "111111"},
+			wantErr:     shared.ClientNotFoundError,
+		},
+		{
 			name:        "missing username",
 			provider:    newProvider(validSvc),
 			metadata:    validMeta,

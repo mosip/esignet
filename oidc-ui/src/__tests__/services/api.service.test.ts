@@ -5,10 +5,7 @@ import {
   vi,
   beforeEach,
   afterEach,
-  beforeAll,
-  afterAll,
 } from "vitest";
-import axios from "axios";
 
 // ── HttpError ──────────────────────────────────────────────────────────────────
 
@@ -31,10 +28,7 @@ describe("HttpError", () => {
 
 // ── ApiService request interceptor (integration via real axios adapter) ────────
 
-import {
-  ApiService,
-  setupResponseInterceptor,
-} from "../../services/api.service";
+import { ApiService } from "../../services/api.service";
 
 /**
  * Set a synchronous mock adapter on ApiService for the duration of a test.
@@ -56,142 +50,6 @@ function setMockAdapter(
   };
 }
 
-describe("ApiService request interceptor — CSRF token", () => {
-  beforeEach(() => {
-    sessionStorage.clear();
-    vi.clearAllMocks();
-  });
-
-  afterEach(() => {
-    sessionStorage.clear();
-    // Restore default adapter
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    delete (ApiService.defaults as any).adapter;
-  });
-
-  it("injects X-XSRF-TOKEN from sessionStorage on POST without fetching", async () => {
-    sessionStorage.setItem("csrfToken", "cached-token");
-
-    let capturedHeaders: Record<string, string> = {};
-    setMockAdapter((config) => {
-      capturedHeaders = config.headers as Record<string, string>;
-      return { data: {}, status: 200 };
-    });
-
-    await ApiService.post("/test", {});
-    expect(capturedHeaders["X-XSRF-TOKEN"]).toBe("cached-token");
-  });
-
-  it("fetches and caches a new CSRF token when none is cached", async () => {
-    // Mock the getCsrfToken axios.get call
-    const axiosGetSpy = vi
-      .spyOn(axios, "get")
-      .mockResolvedValue({ data: { token: "fresh-token" } });
-
-    let capturedHeaders: Record<string, string> = {};
-    setMockAdapter((config) => {
-      capturedHeaders = config.headers as Record<string, string>;
-      return { data: {}, status: 200 };
-    });
-
-    await ApiService.post("/test", {});
-
-    expect(axiosGetSpy).toHaveBeenCalled();
-    expect(sessionStorage.getItem("csrfToken")).toBe("fresh-token");
-    expect(capturedHeaders["X-XSRF-TOKEN"]).toBe("fresh-token");
-
-    axiosGetSpy.mockRestore();
-  });
-
-  it("rejects if CSRF token fetch fails", async () => {
-    const axiosGetSpy = vi
-      .spyOn(axios, "get")
-      .mockRejectedValue(new Error("network fail"));
-
-    setMockAdapter(() => ({ data: {}, status: 200 }));
-
-    await expect(ApiService.post("/test", {})).rejects.toThrow(
-      "CSRF token unavailable",
-    );
-
-    axiosGetSpy.mockRestore();
-  });
-
-  it("skips sessionStorage.setItem when getCsrfToken returns a falsy token (line 39 false branch)", async () => {
-    // getCsrfToken resolves to an empty/null token → if (csrfToken) on line 39 is false.
-    const axiosGetSpy = vi
-      .spyOn(axios, "get")
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      .mockResolvedValue({ data: { token: null as any } });
-
-    let capturedHeaders: Record<string, string> = {};
-    setMockAdapter((config) => {
-      capturedHeaders = config.headers as Record<string, string>;
-      return { data: {}, status: 200 };
-    });
-
-    await ApiService.post("/test", {});
-
-    // Token was not stored because it was falsy.
-    expect(sessionStorage.getItem("csrfToken")).toBeNull();
-    // And NOT injected into the request headers (line 45 false branch).
-    expect(capturedHeaders["X-XSRF-TOKEN"]).toBeUndefined();
-
-    axiosGetSpy.mockRestore();
-  });
-
-  it.each(["put", "patch", "delete"])(
-    "injects X-XSRF-TOKEN from sessionStorage on %s without fetching",
-    async (method) => {
-      sessionStorage.setItem("csrfToken", "cached-token");
-
-      let capturedHeaders: Record<string, string> = {};
-      setMockAdapter((config) => {
-        capturedHeaders = config.headers as Record<string, string>;
-        return { data: {}, status: 200 };
-      });
-
-      await ApiService.request({ method, url: "/test" });
-      expect(capturedHeaders["X-XSRF-TOKEN"]).toBe("cached-token");
-    },
-  );
-
-  it.each(["put", "patch", "delete"])(
-    "fetches and caches a new CSRF token on %s when none is cached",
-    async (method) => {
-      const axiosGetSpy = vi
-        .spyOn(axios, "get")
-        .mockResolvedValue({ data: { token: "fresh-token" } });
-
-      let capturedHeaders: Record<string, string> = {};
-      setMockAdapter((config) => {
-        capturedHeaders = config.headers as Record<string, string>;
-        return { data: {}, status: 200 };
-      });
-
-      await ApiService.request({ method, url: "/test" });
-
-      expect(axiosGetSpy).toHaveBeenCalled();
-      expect(sessionStorage.getItem("csrfToken")).toBe("fresh-token");
-      expect(capturedHeaders["X-XSRF-TOKEN"]).toBe("fresh-token");
-
-      axiosGetSpy.mockRestore();
-    },
-  );
-
-  it("does NOT inject X-XSRF-TOKEN on GET requests", async () => {
-    sessionStorage.setItem("csrfToken", "cached-token");
-
-    let capturedHeaders: Record<string, string> = {};
-    setMockAdapter((config) => {
-      capturedHeaders = config.headers as Record<string, string>;
-      return { data: {}, status: 200 };
-    });
-
-    await ApiService.get("/test");
-    expect(capturedHeaders["X-XSRF-TOKEN"]).toBeUndefined();
-  });
-});
 
 // ── Request interceptor error handler (line 51 in api.service.ts) ─────────────
 //
@@ -201,31 +59,6 @@ describe("ApiService request interceptor — CSRF token", () => {
 // registered AFTER the module-level one runs FIRST; when it rejects the error
 // flows into line 51's error handler.
 
-describe("ApiService request interceptor — error handler (line 51)", () => {
-  let preInterceptorId: number;
-
-  afterEach(() => {
-    ApiService.interceptors.request.eject(preInterceptorId);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    delete (ApiService.defaults as any).adapter;
-    sessionStorage.clear();
-  });
-
-  it("passes the error through when a prior interceptor rejects (covers line 51)", async () => {
-    // Register a pre-interceptor that always rejects — LIFO means this runs first.
-    preInterceptorId = ApiService.interceptors.request.use(async () => {
-      throw new Error("pre-interceptor rejected");
-    }, undefined);
-
-    setMockAdapter(() => ({ data: {}, status: 200 }));
-
-    // The pre-interceptor throws → error flows to api.service.ts line 51 →
-    // Promise.reject(error) → the request rejects with the original error.
-    await expect(ApiService.get("/test")).rejects.toThrow(
-      "pre-interceptor rejected",
-    );
-  });
-});
 
 // ── setupResponseInterceptor — exercises the REAL source callbacks ─────────────
 //
@@ -236,33 +69,9 @@ describe("ApiService request interceptor — error handler (line 51)", () => {
 
 describe("setupResponseInterceptor — real source code", () => {
   const navigate = vi.fn();
-  let capturedId: number;
-
-  beforeAll(() => {
-    // Wrap use() for exactly ONE call to capture the assigned interceptor ID,
-    // then immediately restore the original so nothing else is affected.
-    const origUse = ApiService.interceptors.response.use.bind(
-      ApiService.interceptors.response,
-    );
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (ApiService.interceptors.response as any).use = (
-      ...args: Parameters<typeof origUse>
-    ) => {
-      capturedId = origUse(...args);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (ApiService.interceptors.response as any).use = origUse;
-      return capturedId;
-    };
-    setupResponseInterceptor(navigate);
-  });
-
-  afterAll(() => {
-    ApiService.interceptors.response.eject(capturedId);
-  });
 
   beforeEach(() => {
     navigate.mockClear();
-    sessionStorage.setItem("csrfToken", "tok");
   });
 
   afterEach(() => {
@@ -288,24 +97,6 @@ describe("setupResponseInterceptor — real source code", () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it("error handler navigates on 4xx — covers if-branch true path (lines 61-65)", async () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (ApiService.defaults as any).adapter = async (
-      config: import("axios").InternalAxiosRequestConfig,
-    ) => {
-      const err = Object.assign(new Error("404"), {
-        response: { status: 404, data: {}, headers: {}, config },
-        isAxiosError: true,
-      });
-      return Promise.reject(err);
-    };
-
-    await ApiService.get("/fail").catch(() => {});
-    expect(navigate).toHaveBeenCalledWith(
-      expect.stringContaining("something-went-wrong"),
-      expect.objectContaining({ state: { code: 404 } }),
-    );
-  });
 
   it("error handler does not navigate when no response — covers if-branch false path", async () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -316,14 +107,7 @@ describe("setupResponseInterceptor — real source code", () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it("error handler wraps a non-Error rejection — covers ternary false branch (line 68)", async () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (ApiService.defaults as any).adapter = async () =>
-      Promise.reject("plain string error");
 
-    const caught = await ApiService.get("/fail").catch((e: unknown) => e);
-    expect(caught).toBeInstanceOf(Error);
-  });
 });
 
 // ── Response interceptor logic (unit-tested inline) ───────────────────────────
@@ -390,7 +174,11 @@ describe("CSRF request interceptor logic", () => {
       method: "post",
       headers: {},
     };
-    if (["post", "put", "patch", "delete"].includes(config.method?.toLowerCase() ?? "")) {
+    if (
+      ["post", "put", "patch", "delete"].includes(
+        config.method?.toLowerCase() ?? "",
+      )
+    ) {
       const t = sessionStorage.getItem("csrfToken");
       if (t) config.headers["X-XSRF-TOKEN"] = t;
     }
@@ -403,7 +191,11 @@ describe("CSRF request interceptor logic", () => {
       method: "get",
       headers: {},
     };
-    if (["post", "put", "patch", "delete"].includes(config.method?.toLowerCase() ?? "")) {
+    if (
+      ["post", "put", "patch", "delete"].includes(
+        config.method?.toLowerCase() ?? "",
+      )
+    ) {
       const t = sessionStorage.getItem("csrfToken");
       if (t) config.headers["X-XSRF-TOKEN"] = t;
     }

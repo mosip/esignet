@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -37,6 +38,13 @@ const (
 	defaultClientCacheTTLSecs    = 3600
 	defaultDesignCacheTTLSecs    = 86400
 	defaultFlowCacheTTLSecs      = 86400
+
+	// defaultVerifierClientConfigCacheTTLSecs is how long a verifier_client_config row is cached
+	// in the runtime store; defaultTrustedIssuersCacheTTLSecs is how long a trusted issuer CA file
+	// is cached in memory before it is re-read from defaultTrustedIssuersDirName (under DataDir).
+	defaultVerifierClientConfigCacheTTLSecs = 3600
+	defaultTrustedIssuersCacheTTLSecs       = 86400
+	defaultTrustedIssuersDirName            = "trusted-issuers"
 
 	// defaultAuthTransactionIDLength is the fixed length MOSIP IDA/mock-identity-system
 	// require for a transaction id, used when neither deployment.yaml nor
@@ -125,6 +133,7 @@ type AppConfig struct {
 	SupportedEncAlgorithms     []string                         `yaml:"supported_enc_algorithms"`
 	AllowedOriginRegex         string                           `yaml:"allowed_origin_regex"`
 	PProfConfig                PProfConfig                      `yaml:"-"`
+	VPConfig                   VerifiedPresentationConfig       `yaml:"openid4vp"`
 }
 
 // PProfConfig defines application pprof configuration
@@ -142,28 +151,30 @@ type PProfConfig struct {
 // image) via the MOSIP_ESIGNET_RESOURCE_SERVERS_JSON env var, set to a JSON array matching this
 // shape, e.g.:
 //
-//	[{"id":"esignet-default","identifier":"https://esignet.example.com/resource","default":true,"scopes":{"payment:pay":"Make payments"}}]
+//	[{"id":"esignet-payments","identifier":"https://esignet.example.com/resource","scopes":{"payment:pay":"Make payments"}}]
 //
-// When set, it fully replaces (not merges with) the deployment.yaml value and is subject to the
-// same validateResourceServers checks (at most one default, no duplicate id/identifier).
+// When set, it fully replaces (not merges with) the deployment.yaml value, unknown keys are
+// rejected as they are in deployment.yaml, and it is subject to the same validateResourceServers
+// checks (no duplicate id/identifier, absolute identifiers).
+//
+// There is no default resource server: a request without a `resource` parameter is bound by
+// matching its permission scopes against Scopes (see engine.GetResourceServerByPermissions).
 type ResourceServerConfig struct {
 	ID         string            `yaml:"id"         json:"id"`
 	Identifier string            `yaml:"identifier" json:"identifier"`
-	Default    bool              `yaml:"default"     json:"default"`
-	Scopes     map[string]string `yaml:"scopes"      json:"scopes"`
+	Scopes     map[string]string `yaml:"scopes"     json:"scopes"`
 }
 
-// ResourceServerByIdentifier returns the resource server registered under identifier. An empty
-// identifier resolves to the resource server marked Default, or nil if none is configured.
+// ResourceServerByIdentifier returns the resource server registered under identifier, or nil if
+// none matches. An empty identifier always returns nil: there is no fallback to the resource
+// server marked Default.
 func (c *AppConfig) ResourceServerByIdentifier(identifier string) *ResourceServerConfig {
+	if identifier == "" {
+		return nil
+	}
+
 	for i := range c.ResourceServers {
 		rs := &c.ResourceServers[i]
-		if identifier == "" {
-			if rs.Default {
-				return rs
-			}
-			continue
-		}
 		if rs.Identifier == identifier {
 			return rs
 		}
@@ -238,6 +249,35 @@ type InboundHTTPServerConfig struct {
 	IdleTimeoutSecs       int `yaml:"idle_timeout_secs"`
 }
 
+// VerifiedPresentationConfig defines the OpenID4VP configuration (deployment.yaml openid4vp).
+type VerifiedPresentationConfig struct {
+	RequestValiditySeconds     int `yaml:"request_validity_seconds" json:"request_validity_seconds"`
+	StateTTLSeconds            int `yaml:"state_ttl_seconds" json:"state_ttl_seconds"`
+	LeewaySeconds              int `yaml:"leeway_seconds" json:"leeway_seconds"`
+	KeyBindingMaxAgeSeconds    int `yaml:"key_binding_max_age_seconds" json:"key_binding_max_age_seconds"`     //nolint:lll
+	ResultTokenValiditySeconds int `yaml:"result_token_validity_seconds" json:"result_token_validity_seconds"` //nolint:lll
+	// ResponseCodeTTLSeconds is how long the response_code issued on the wallet redirect can be exchanged.
+	ResponseCodeTTLSeconds int `yaml:"response_code_ttl_seconds" json:"response_code_ttl_seconds"`
+	// UserCodeTTLSeconds is how long a user code shown on the wallet device can be confirmed.
+	UserCodeTTLSeconds int `yaml:"user_code_ttl_seconds" json:"user_code_ttl_seconds"`
+	// UserCodeMaxAttempts is the number of wrong user code submissions after which the request fails.
+	UserCodeMaxAttempts int `yaml:"user_code_max_attempts" json:"user_code_max_attempts"`
+	// TrustedIssuers locates the trusted issuer CA certificates.
+	TrustedIssuers TrustedIssuersConfig `yaml:"trusted_issuers" json:"trusted_issuers"`
+	// VerifierClientConfigCacheTTLSecs is how long a verifier_client_config row is cached.
+	VerifierClientConfigCacheTTLSecs int64 `yaml:"verifier_client_config_cache_ttl_secs" json:"verifier_client_config_cache_ttl_secs"` //nolint:lll
+}
+
+// TrustedIssuersConfig locates the trusted issuer CA certificates referenced by
+// verifier_client_config.trusted_issuers: one PEM file per CA named <sha256-thumbprint>.pem. The
+// same files also become the engine's trust anchors at startup.
+type TrustedIssuersConfig struct {
+	// Dir is the directory holding the CA files; empty means <DataDir>/trusted-issuers.
+	Dir string `yaml:"dir" json:"dir"`
+	// CacheTTLSecs is how long a loaded CA file is cached before it is re-read.
+	CacheTTLSecs int64 `yaml:"cache_ttl_secs" json:"cache_ttl_secs"`
+}
+
 // LoadAppConfig loads the application configuration from the default data directory.
 func LoadAppConfig() (*AppConfig, error) {
 	path := filepath.Join(defaultDataDir, appConfigFileName)
@@ -261,14 +301,35 @@ func LoadAppConfig() (*AppConfig, error) {
 	return &cfg, nil
 }
 
-// validateResourceServers rejects an ambiguous resource_servers configuration: at most one entry
-// may be marked default (an empty `resource` request parameter cannot otherwise resolve which one
-// to bind to), no two entries may share an id or identifier, and every identifier must be an
-// absolute URI (it becomes the access token's `aud` claim).
+// GetEngineOpenID4VPConfig returns the OpenID4VP configuration for the engine.
+func GetEngineOpenID4VPConfig(cfg *AppConfig) *engineconfig.OpenID4VPConfig {
+	enforceKeyBinding := true
+	return &engineconfig.OpenID4VPConfig{
+		SigningKeyID:               OIDCServiceAppID,
+		ResultRedirectURI:          cfg.Issuer + "/user-code",
+		RequestAudience:            "https://self-issued.me/v2",
+		ResponseEncValues:          []string{"A128GCM", "A256GCM"},
+		RequestValiditySeconds:     0,
+		StateTTLSeconds:            0,
+		LeewaySeconds:              0,
+		KeyBindingMaxAgeSeconds:    0,
+		ResultTokenValiditySeconds: 0,
+		ResponseCodeTTLSeconds:     60,
+		UserCodeTTLSeconds:         60,
+		UserCodeMaxAttempts:        0,
+		RegistrationCertFile:       "",
+		EnforceTrustedIssuer:       false,
+		EnforceKeyBinding:          &enforceKeyBinding,
+		TrustedAnchors:             []engineconfig.TrustedAnchorEntry{},
+	}
+}
+
+// validateResourceServers rejects an ambiguous resource_servers configuration: no two entries may
+// share an id or identifier, and every identifier must be an absolute URI (it becomes the access
+// token's `aud` claim).
 func validateResourceServers(resourceServers []ResourceServerConfig) error {
 	seenIDs := make(map[string]bool, len(resourceServers))
 	seenIdentifiers := make(map[string]bool, len(resourceServers))
-	defaultID := ""
 	for _, rs := range resourceServers {
 		if seenIDs[rs.ID] {
 			return fmt.Errorf("duplicate resource server id %q", rs.ID)
@@ -282,13 +343,6 @@ func validateResourceServers(resourceServers []ResourceServerConfig) error {
 
 		if !isAbsoluteURI(rs.Identifier) {
 			return fmt.Errorf("resource server %q: identifier %q must be an absolute URI", rs.ID, rs.Identifier)
-		}
-
-		if rs.Default {
-			if defaultID != "" {
-				return fmt.Errorf("multiple resource servers marked default: %q and %q", defaultID, rs.ID)
-			}
-			defaultID = rs.ID
 		}
 	}
 	return nil
@@ -383,7 +437,10 @@ func applyDefaults(cfg *AppConfig) {
 	cfg.Flow.MaxVersionHistory = 1
 	cfg.Flow.AutoInferRegistration = false
 	cfg.Flow.Store = cacheType
-	cfg.Flow.Executors = []string{"CredentialsAuthExecutor", "AuthAssertExecutor", "ConsentExecutor", "AuthorizationExecutor"}
+	cfg.Flow.Executors = []string{
+		"CredentialsAuthExecutor", "AuthAssertExecutor", "ConsentExecutor", "AuthorizationExecutor",
+		"OpenID4VPVerifyExecutor", // linked-wallet login (openid4vp_verify node in flow-esignet.yaml)
+	}
 	cfg.Flow.Interceptors = []string{}
 
 	cfg.OAuth.RefreshToken.RenewOnGrant = false
@@ -401,6 +458,7 @@ func applyDefaults(cfg *AppConfig) {
 		"mosip:idp:acr:biometrics":     {},
 		"mosip:idp:acr:knowledge":      {},
 		"mosip:idp:acr:password":       {},
+		"mosip:idp:acr:linked-wallet":  {},
 	}
 	cfg.OAuth.AuthClass.Amrs = []string{}
 	cfg.OAuth.AllowWildcardRedirectURI = true
@@ -426,6 +484,15 @@ func applyDefaults(cfg *AppConfig) {
 
 	if cfg.FlowCacheTTLSecs <= 0 {
 		cfg.FlowCacheTTLSecs = defaultFlowCacheTTLSecs
+	}
+
+	cfg.VPConfig.TrustedIssuers.Dir = envOrConfigOrDefault("MOSIP_ESIGNET_TRUSTED_ISSUERS_DIR",
+		cfg.VPConfig.TrustedIssuers.Dir, filepath.Join(cfg.DataDir, defaultTrustedIssuersDirName))
+	cfg.VPConfig.TrustedIssuers.CacheTTLSecs = int64(envIntOrConfigOrDefault(
+		"MOSIP_ESIGNET_TRUSTED_ISSUERS_CACHE_TTL_SECS",
+		int(cfg.VPConfig.TrustedIssuers.CacheTTLSecs), defaultTrustedIssuersCacheTTLSecs))
+	if cfg.VPConfig.VerifierClientConfigCacheTTLSecs <= 0 {
+		cfg.VPConfig.VerifierClientConfigCacheTTLSecs = defaultVerifierClientConfigCacheTTLSecs
 	}
 
 	cfg.AuthTransactionIDLength = envIntOrConfigOrDefault(
@@ -676,15 +743,59 @@ func ApplyEnvOverrides(cfg *AppConfig) error {
 	}
 	if v := os.Getenv("MOSIP_ESIGNET_RESOURCE_SERVERS_JSON"); v != "" {
 		var resourceServers []ResourceServerConfig
-		if err := json.Unmarshal([]byte(v), &resourceServers); err != nil {
+		decoder := json.NewDecoder(strings.NewReader(v))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&resourceServers); err != nil {
 			return fmt.Errorf("invalid MOSIP_ESIGNET_RESOURCE_SERVERS_JSON: %w", err)
+		}
+		if decoder.More() {
+			return fmt.Errorf("invalid MOSIP_ESIGNET_RESOURCE_SERVERS_JSON: unexpected data after the JSON array")
 		}
 		if err := validateResourceServers(resourceServers); err != nil {
 			return fmt.Errorf("invalid MOSIP_ESIGNET_RESOURCE_SERVERS_JSON: %w", err)
 		}
 		cfg.ResourceServers = resourceServers
 	}
+	warnSharedResourceServerScopes(cfg.ResourceServers)
 	return nil
+}
+
+// sharedResourceServerScopes returns each scope defined on more than one resource server, mapped to
+// the ids of those resource servers in configuration order.
+func sharedResourceServerScopes(resourceServers []ResourceServerConfig) map[string][]string {
+	owners := make(map[string][]string)
+	for _, rs := range resourceServers {
+		for scope := range rs.Scopes {
+			owners[scope] = append(owners[scope], rs.ID)
+		}
+	}
+	for scope, ids := range owners {
+		if len(ids) < 2 {
+			delete(owners, scope)
+		}
+	}
+	return owners
+}
+
+// warnSharedResourceServerScopes logs each scope defined on more than one resource server. Such a
+// configuration is allowed, but a request without a `resource` parameter whose permissions every
+// one of those resource servers defines is rejected as ambiguous, so clients requesting it must
+// send `resource`.
+func warnSharedResourceServerScopes(resourceServers []ResourceServerConfig) {
+	shared := sharedResourceServerScopes(resourceServers)
+	scopes := make([]string, 0, len(shared))
+	for scope := range shared {
+		scopes = append(scopes, scope)
+	}
+	sort.Strings(scopes)
+	for _, scope := range scopes {
+		applog.GetLogger().Warn(context.Background(),
+			"scope is defined on more than one resource server; requests for it without a "+
+				"resource parameter can be rejected as ambiguous",
+			applog.String("scope", scope),
+			applog.String("resourceServers", strings.Join(shared[scope], ",")),
+		)
+	}
 }
 
 // normalizeAllowedAudiences trims, removes empty values, and deduplicates the

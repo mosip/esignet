@@ -1,7 +1,11 @@
 /* Default theme variables */
 :root {
-  --primary-color: var(--thunderid-color-primary-main);
-  --secondary-color: var(--thunderid-color-secondary-main);
+  /* The ThunderID provider sets --thunderid-color-* from the server theme
+     (data/themes/theme-esignet.yaml) on the login route. Pages served without
+     the provider (the wallet Code Page, /user-code) fall back to the same
+     light-theme values so buttons and accents keep their colours there. */
+  --primary-color: var(--thunderid-color-primary-main, #eb6f2d);
+  --secondary-color: var(--thunderid-color-secondary-main, #757575);
   --login-card-box-color: #bcc0c7;
   --login-card-box-hover-color: var(--primary-color);
   --login-card-box-focus-color: var(--primary-color);

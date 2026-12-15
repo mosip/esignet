@@ -9,6 +9,7 @@ info:
     <li> Management - Endpoints for creation and updation of OIDC client details </li>
     <li> OIDC - All OIDC compliant endpoints for performing the Open ID Connect flows</li>
     <li> UI - All endpoints used by the UI application </li>
+    <li> Wallet - OpenID4VP endpoints called by the user's wallet during linked-wallet login </li>
     </ul>
 
     <b>Abbreviations:</b></br></br>
@@ -21,6 +22,8 @@ info:
     VID - Virtual Identifier</br>
     PSUT - Partner(Relying Party) Specific User Token</br>
     VC - Verifiable Credential</br>
+    VP - Verifiable Presentation</br>
+    OpenID4VP - OpenID for Verifiable Presentations</br>
   contact:
     name: MOSIP Team
     email: info@mosip.io
@@ -2406,6 +2409,26 @@ paths:
                     fullName: Maria Garcia
                     dob: '1990-05-14'
                     captcha_token: test-captcha-token
+              selectWallet:
+                summary: Select linked-wallet login (acr `mosip:idp:acr:linked-wallet`); starts an OpenID4VP request
+                value:
+                  executionId: '2c6d4c45-3de9-4a70-ae6b-ba1d034af6bc'
+                  challengeToken: 'a3f2e1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2'
+                  action: acr_wallet
+              pollWallet:
+                summary: Poll the OpenID4VP request while the user presents a credential from their wallet
+                value:
+                  executionId: '2c6d4c45-3de9-4a70-ae6b-ba1d034af6bc'
+                  challengeToken: 'b4f3e2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3'
+                  action: action_wallet_poll
+              confirmWalletUserCode:
+                summary: Submit the user code shown on the wallet device (presentation finished on another device)
+                value:
+                  executionId: '2c6d4c45-3de9-4a70-ae6b-ba1d034af6bc'
+                  challengeToken: 'b4f3e2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3'
+                  action: action_wallet_confirm
+                  inputs:
+                    user_code: '482913'
               submitConsent:
                 summary: Submit the user's consent decisions for the requested claims
                 value:
@@ -2487,6 +2510,67 @@ paths:
                       fieldErrors:
                         - identifier: username
                           message: validation.uin.numeric
+                walletPending:
+                  summary: Incomplete flow (linked-wallet login waiting for the wallet)
+                  description: |-
+                    Returned after `acr_wallet` and on every `action_wallet_poll` until the wallet answers.
+                    `openid4vpWalletUri` is the complete deep link to render as a QR code (or open on a mobile device);
+                    `openid4vpClientId` and `openid4vpRequestUri` are its parts, and its `request_uri_method` (`get` by
+                    default, or `post`, per deployment configuration) tells the wallet how to call "/openid4vp/request". If `mosip:idp:acr:linked-wallet` is the only
+                    ACR on the request, the engine skips the ACR screen and the first "/flow/execute" call already returns
+                    this step. Keep `openid4vpBinding` in the browser: the "/user-code" page sends it
+                    to "/openid4vp/response-code" to prove the user came back on the same device.
+                    `user_code` is listed because the step declares it; show that field only when
+                    `additionalData.openid4vpUserCodeRequired` is `'true'`. `data.meta` trimmed.
+                  value:
+                    executionId: '2c6d4c45-3de9-4a70-ae6b-ba1d034af6bc'
+                    flowStatus: INCOMPLETE
+                    type: VIEW
+                    challengeToken: 'c5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c8b7a6f5e4d3c2b1a0f9e8d7c6b5a4'
+                    data:
+                      inputs:
+                        - ref: user_code_input
+                          identifier: user_code
+                          type: OTP_INPUT
+                          required: true
+                      actions:
+                        - ref: action_wallet_confirm
+                          nextNode: openid4vp_verify
+                        - ref: action_wallet_poll
+                          nextNode: openid4vp_verify
+                        - ref: BACK_BUTTON
+                          nextNode: prompt_acr
+                      additionalData:
+                        openid4vpClientId: 'x509_san_dns:esignet.example.com'
+                        openid4vpRequestUri: 'https://esignet.example.com/openid4vp/request?state=Zx8kQ2p...'
+                        openid4vpWalletUri: 'openid4vp://?client_id=x509_san_dns%3Aesignet.example.com&request_uri=https%3A%2F%2Fesignet.example.com%2Fopenid4vp%2Frequest%3Fstate%3DZx8kQ2p...&request_uri_method=get'
+                        openid4vpBinding: 'p0Vb7Qd9...'
+                walletUserCodeRequired:
+                  summary: Incomplete flow (wallet presentation verified on another device; user code required)
+                  description: |-
+                    The wallet completed on a different device. The user reads the code shown there and
+                    submits it with `action_wallet_confirm`. A wrong code returns this step again with
+                    `data.error` code FET-1121.
+                  value:
+                    executionId: '2c6d4c45-3de9-4a70-ae6b-ba1d034af6bc'
+                    flowStatus: INCOMPLETE
+                    type: VIEW
+                    challengeToken: 'd6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c8b7a6f5e4d3c2b1a0f9e8d7c6b5'
+                    data:
+                      inputs:
+                        - ref: user_code_input
+                          identifier: user_code
+                          type: OTP_INPUT
+                          required: true
+                      actions:
+                        - ref: action_wallet_confirm
+                          nextNode: openid4vp_verify
+                        - ref: action_wallet_poll
+                          nextNode: openid4vp_verify
+                        - ref: BACK_BUTTON
+                          nextNode: prompt_acr
+                      additionalData:
+                        openid4vpUserCodeRequired: 'true'
                 completeFlow:
                   summary: Complete flow
                   value:
@@ -2507,6 +2591,23 @@ paths:
                       description:
                         key: flows.executor.errors.invalid_credentials_desc
                         defaultValue: The credentials provided are invalid
+                walletExpired:
+                  summary: Erroneous flow (linked-wallet request expired before the wallet answered)
+                  description: |-
+                    Other linked-wallet flow errors: FET-1076 (node has no `presentation_definition_id`),
+                    FET-1077 (request could not be started), FET-1079 (presentation verification failed),
+                    FET-1122 (user code expired or too many wrong codes).
+                  value:
+                    executionId: '2c6d4c45-3de9-4a70-ae6b-ba1d034af6bc'
+                    flowStatus: ERROR
+                    error:
+                      code: FET-1078
+                      message:
+                        key: flows.executor.errors.openid4vp_expired
+                        defaultValue: The OpenID4VP request expired before a response was received
+                      description:
+                        key: flows.executor.errors.openid4vp_expired_desc
+                        defaultValue: The OpenID4VP presentation request expired before the wallet submitted a response
         '400':
           description: 'Bad Request: the request body is malformed or contains invalid data.'
           content:
@@ -2570,6 +2671,282 @@ paths:
                 $ref: '#/components/schemas/AuthCallbackError'
       security: []
 
+  /openid4vp/request:
+    get:
+      tags:
+        - Wallet
+      summary: Fetch the OpenID4VP request object
+      operationId: getOpenID4VPRequestObject
+      description: |-
+        Called by the wallet after it scans the QR code or follows the deep link shown during linked-wallet login
+        (acr `mosip:idp:acr:linked-wallet`). The full URL, including `state`, is the `request_uri` the wallet received;
+        the UI gets it from `data.additionalData.openid4vpRequestUri` of "/flow/execute".
+
+        The deep link also carries `request_uri_method`, which tells the wallet how to fetch the request object:
+        `get` (this operation, the default) or `post` (the POST operation on this path). Which one is used is
+        set in the deployment's configuration.
+
+        Returns a signed request object (JAR, `application/oauth-authz-req+jwt`) carrying the DCQL query for the
+        credential to present, the `nonce`, `response_mode` (`direct_post.jwt`), the `response_uri`
+        ("/openid4vp/response?state=...") and the verifier's encryption key for the response.
+
+        **Reference**: https://openid.net/specs/openid-4-verifiable-presentations-1_0.html#section-5.10
+
+        **Authentication & Authorization**: None.
+      security: []
+      parameters:
+        - name: state
+          in: query
+          required: true
+          description: Opaque identifier of the pending presentation request.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Signed request object.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/oauth-authz-req+jwt:
+              schema:
+                type: string
+              example: 'eyJhbGciOiJFUzI1NiIsInR5cCI6Im9hdXRoLWF1dGh6LXJlcStqd3QiLCJ4NWMiOlsiTUlJQi4uLiJdfQ.eyJjbGllbnRfaWQiOiJ4NTA5X3Nhbl9kbnM6ZXNpZ25ldC5leGFtcGxlLmNvbSIsInJlc3BvbnNlX3R5cGUiOiJ2cF90b2tlbiIsInJlc3BvbnNlX21vZGUiOiJkaXJlY3RfcG9zdC5qd3QiLCJyZXNwb25zZV91cmkiOiJodHRwczovL2VzaWduZXQuZXhhbXBsZS5jb20vb3BlbmlkNHZwL3Jlc3BvbnNlIiwibm9uY2UiOiJuLTBTNl9XekEyTWoiLCJzdGF0ZSI6Ilp4OGtRMnAuLi4ifQ.MEUCIQ...'
+        '400':
+          description: '`state` is missing (EUDI-1001).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenID4VPError'
+        '404':
+          description: No pending request for this `state`, or it expired (EUDI-1002).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenID4VPError'
+              example:
+                code: EUDI-1002
+                message:
+                  key: error.eudi.unknown_state
+                  defaultValue: Unknown or expired request
+                description:
+                  key: error.eudi.unknown_state_description
+                  defaultValue: No active request was found for the supplied state value
+    post:
+      tags:
+        - Wallet
+      summary: Fetch the OpenID4VP request object (request_uri_method=post)
+      operationId: postOpenID4VPRequestObject
+      description: |-
+        Used instead of the GET operation when the deep link says `request_uri_method=post`; the deployment's
+        configuration decides which method the deep link asks for. The wallet POSTs to the same `request_uri`
+        (`state` stays in the query) and can send its capabilities and a nonce of its own, so the verifier can tailor
+        the request object to the wallet and the wallet can check that the request object is fresh.
+
+        Returns a signed request object (JAR, `application/oauth-authz-req+jwt`) with the same claims as the GET
+        operation. When the wallet sent `wallet_nonce`, the request object carries it in a `wallet_nonce` claim.
+
+        **Note**: not served by the current ThunderID engine build; it is planned for an upcoming engine release.
+        Until then deployments use `request_uri_method=get`.
+
+        **Reference**: https://openid.net/specs/openid-4-verifiable-presentations-1_0.html#section-5.10
+
+        **Authentication & Authorization**: None.
+      security: []
+      parameters:
+        - name: state
+          in: query
+          required: true
+          description: Opaque identifier of the pending presentation request.
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OpenID4VPRequestObjectPostForm'
+            example:
+              wallet_metadata: '{"vp_formats_supported":{"dc+sd-jwt":{"sd-jwt_alg_values":["ES256"],"kb-jwt_alg_values":["ES256"]}}}'
+              wallet_nonce: 'qPmxiNFCR3QTm19POc8u'
+      responses:
+        '200':
+          description: Signed request object, including `wallet_nonce` when the wallet sent one.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/oauth-authz-req+jwt:
+              schema:
+                type: string
+        '400':
+          description: '`state` is missing or the form is malformed (EUDI-1001).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenID4VPError'
+        '404':
+          description: No pending request for this `state`, or it expired (EUDI-1002).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenID4VPError'
+  /openid4vp/response:
+    post:
+      tags:
+        - Wallet
+      summary: Submit the wallet's authorization response
+      operationId: postOpenID4VPResponse
+      description: |-
+        The wallet posts its authorization response (`response_mode=direct_post.jwt`) to the `response_uri` from the
+        request object, which already carries `state` as a query parameter; `state` may also be sent in the form body.
+        eSignet decrypts the response, verifies the presentation against the request's DCQL query (issuer signature, holder key binding, `nonce`,
+        audience, trusted issuers) and records the result; the browser picks it up by polling "/flow/execute".
+
+        When the request needs user-code confirmation the response carries `redirect_uri`: the wallet opens it, so
+        the user lands on the eSignet "/user-code" page with `state` in the query and a single-use `response_code`
+        in the fragment.
+
+        A wallet that declines sends `error` (and optionally `error_description`) instead of a response; the
+        pending login then fails.
+
+        **Reference**: https://openid.net/specs/openid-4-verifiable-presentations-1_0.html#section-8.3
+
+        **Authentication & Authorization**: None. The response is bound to the request by `state` and `nonce`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OpenID4VPWalletResponse'
+            examples:
+              encryptedResponse:
+                summary: Encrypted response (direct_post.jwt)
+                value:
+                  state: 'Zx8kQ2p...'
+                  response: 'eyJhbGciOiJFQ0RILUVTIiwiZW5jIjoiQTI1NkdDTSIsImtpZCI6IjEifQ..5Gb3...'
+              walletDeclined:
+                summary: The user declined in the wallet
+                value:
+                  state: 'Zx8kQ2p...'
+                  error: access_denied
+                  error_description: User declined to share the credential
+      responses:
+        '200':
+          description: Response accepted and verified, or the wallet error recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenID4VPWalletResponseAck'
+              examples:
+                withRedirect:
+                  summary: User-code confirmation is required
+                  value:
+                    redirect_uri: 'https://esignet.example.com/user-code?state=Zx8kQ2p...#response_code=Qm9vZ2FsbG9v...'
+                noRedirect:
+                  summary: No follow-up needed from the wallet
+                  value: {}
+        '400':
+          description: |-
+            Missing `state` or response (EUDI-1001), or the presentation failed verification (EUDI-1003).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenID4VPError'
+              example:
+                code: EUDI-1003
+                message:
+                  key: error.eudi.verification_failed
+                  defaultValue: Presentation verification failed
+                description:
+                  key: error.eudi.verification_failed_description
+                  defaultValue: The presented credential could not be verified
+        '404':
+          description: No pending request for this `state`, or it expired (EUDI-1002).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenID4VPError'
+  /openid4vp/response-code:
+    post:
+      tags:
+        - Wallet
+      summary: Exchange the response code from the wallet redirect
+      operationId: exchangeOpenID4VPResponseCode
+      description: |-
+        Called by the eSignet "/user-code" page that the wallet's `redirect_uri` opens. It sends the `state` from
+        the query, the `response_code` from the fragment, and the `binding` value the login browser received in
+        `data.additionalData.openid4vpBinding` of "/flow/execute" (if this browser has it).
+
+        - `binding` matches: the user came back on the device that started the login. The request completes
+          (`completed: true`) and the next "/flow/execute" poll finishes authentication.
+        - `binding` missing or different: the wallet ran on another device. A short `user_code` is issued; show it
+          to the user, who types it into the login browser (`action_wallet_confirm` on "/flow/execute") before
+          `expires_in` seconds pass.
+
+        `response_code` is single-use.
+
+        **Authentication & Authorization**: None.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpenID4VPResponseCodeRequest'
+            example:
+              state: 'Zx8kQ2p...'
+              response_code: 'Qm9vZ2FsbG9v...'
+              binding: 'p0Vb7Qd9...'
+      responses:
+        '200':
+          description: Response code accepted.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenID4VPResponseCodeResponse'
+              examples:
+                sameDevice:
+                  summary: Same device; login completes
+                  value:
+                    completed: true
+                crossDevice:
+                  summary: Other device; show the user code
+                  value:
+                    user_code: '482913'
+                    expires_in: 120
+        '400':
+          description: |-
+            Malformed body or missing `state` / `response_code` (EUDI-1001), or the response code is unknown, expired
+            or already used (EUDI-1005).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenID4VPError'
+              example:
+                code: EUDI-1005
+                message:
+                  key: error.eudi.invalid_response_code
+                  defaultValue: Invalid response code
+                description:
+                  key: error.eudi.invalid_response_code_description
+                  defaultValue: The response code is unknown, expired, or already used
+        '404':
+          description: No pending request for this `state`, or it expired (EUDI-1002).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenID4VPError'
   /oauth2/token:
     post:
       tags:
@@ -3272,6 +3649,8 @@ tags:
     description: API's that are supposed to be compliant to OIDC.
   - name: UI
     description: UI related API's, backed by the ThunderID flow engine ("/flow/meta", "/flow/execute") and the OIDC authorization callback ("/oauth2/auth/callback").
+  - name: Wallet
+    description: OpenID4VP verifier endpoints called by the user's wallet (and the "/user-code" page) during linked-wallet login (acr `mosip:idp:acr:linked-wallet`). Served by the ThunderID engine.
 components:
   securitySchemes:
     Authorization-DPoP:
@@ -4204,6 +4583,87 @@ components:
         error_description:
           type: string
           description: Human-readable error description.
+    OpenID4VPError:
+      type: object
+      description: Error body of the "/openid4vp/*" endpoints.
+      required:
+        - code
+        - message
+        - description
+      properties:
+        code:
+          type: string
+          description: |-
+            EUDI-1001 invalid request, EUDI-1002 unknown or expired state, EUDI-1003 verification failed,
+            EUDI-1004 unknown presentation definition, EUDI-1005 invalid response code.
+          example: EUDI-1002
+        message:
+          $ref: '#/components/schemas/I18nMessage'
+        description:
+          $ref: '#/components/schemas/I18nMessage'
+    OpenID4VPRequestObjectPostForm:
+      type: object
+      description: Optional form parameters a wallet sends when fetching the request object with `request_uri_method=post`.
+      properties:
+        wallet_metadata:
+          type: string
+          description: JSON object, as a string, describing the wallet's capabilities (for example `vp_formats_supported` and the algorithms it supports).
+        wallet_nonce:
+          type: string
+          description: Fresh value chosen by the wallet. The verifier echoes it in the request object's `wallet_nonce` claim so the wallet can detect a replayed request object.
+    OpenID4VPWalletResponse:
+      type: object
+      required:
+        - state
+      properties:
+        state:
+          type: string
+          description: The `state` from the request object.
+        response:
+          type: string
+          description: The authorization response as a JWE (`direct_post.jwt`), encrypted to the key in the request object. Carries `vp_token`.
+        vp_token:
+          type: string
+          description: Unencrypted `vp_token` (`direct_post`). Only accepted when the verifier's response mode allows it.
+        error:
+          type: string
+          description: OAuth error code when the wallet does not return a presentation, e.g. `access_denied`.
+        error_description:
+          type: string
+          description: Human-readable detail for `error`.
+    OpenID4VPWalletResponseAck:
+      type: object
+      properties:
+        redirect_uri:
+          type: string
+          description: Present when user-code confirmation is required. The wallet must open this URL; the `response_code` is in the fragment.
+    OpenID4VPResponseCodeRequest:
+      type: object
+      required:
+        - state
+        - response_code
+      properties:
+        state:
+          type: string
+          description: The `state` query parameter of the redirect.
+        response_code:
+          type: string
+          description: The single-use `response_code` from the redirect fragment.
+        binding:
+          type: string
+          description: The `openid4vpBinding` value the login browser received from "/flow/execute". Omit it if this browser did not start the login.
+    OpenID4VPResponseCodeResponse:
+      type: object
+      properties:
+        completed:
+          type: boolean
+          description: True when `binding` matched and the login completes without a user code.
+        user_code:
+          type: string
+          description: Code to show the user when the wallet ran on another device.
+        expires_in:
+          type: integer
+          description: Seconds until `user_code` expires.
     I18nMessage:
       type: object
       description: Internationalized message with translation key and default value.

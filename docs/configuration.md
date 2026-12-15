@@ -398,3 +398,37 @@ narrower per-profile validation — use `/client-mgmt/client` for new integratio
 | `clientId` / `clientName` / `relyingPartyId` / `logoUri` | ≤50 / ≤256 / ≤50 / ≤1024 chars |
 | `grantTypes` | must be exactly `authorization_code` |
 | `clientAuthMethods` | must be exactly `private_key_jwt` |
+
+## 13. OpenID4VP linked-wallet login
+
+eSignet acts as an OpenID4VP **verifier** for the linked-wallet login method
+(`mosip:idp:acr:linked-wallet`). Wallets are rows of the `verifier_client_config` table, looked up by
+the flow node's `presentation_definition_id`; see the
+[local setup guide](../docker-compose/README.md#linked-wallet-openid4vp-login) for example rows.
+The provider is configured under `openid4vp` in `deployment.yaml`:
+
+| Variable | YAML key | Default |
+|---|---|---|
+| `MOSIP_ESIGNET_TRUSTED_ISSUERS_DIR` | `openid4vp.trusted_issuers.dir` | `<DATA_DIR>/trusted-issuers` |
+| `MOSIP_ESIGNET_TRUSTED_ISSUERS_CACHE_TTL_SECS` | `openid4vp.trusted_issuers.cache_ttl_secs` | `86400` |
+| — (no env override) | `openid4vp.verifier_client_config_cache_ttl_secs` | `3600` |
+
+**Trusted issuer directory.** Each trusted issuer CA certificate is a PEM file in
+`openid4vp.trusted_issuers.dir` named `<thumbprint>.pem`, where the thumbprint is the lowercase hex
+SHA-256 of the certificate's DER encoding:
+
+```bash
+openssl x509 -in issuer-ca.pem -outform DER | sha256sum   # -> <thumbprint>
+cp issuer-ca.pem "$MOSIP_ESIGNET_TRUSTED_ISSUERS_DIR/<thumbprint>.pem"
+```
+
+No runtime `.pem` file is shipped (`*.pem` is git-ignored); each environment mounts its issuer CAs
+here with a Kubernetes ConfigMap or Secret. Each file must contain exactly one CA certificate, and
+its SHA-256 hash must match the file name. At startup every `.pem` file is registered as an engine
+trust anchor. An invalid file stops startup; a missing directory is logged and startup continues.
+The public `.pem.example` file in the data directory is ignored by the loader.
+
+**Cache TTLs.** A CA file is cached in memory for `trusted_issuers.cache_ttl_secs` and then re-read,
+so a replaced or removed file takes effect within that time without a restart. A wallet row is
+cached for `verifier_client_config_cache_ttl_secs`, so a changed or deactivated row takes effect
+within that time; a newly inserted row is visible immediately.

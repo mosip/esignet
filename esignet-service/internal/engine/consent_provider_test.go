@@ -198,10 +198,13 @@ func (ts *ConsentProviderTestSuite) TestResolveConsent_FetchRecordError() {
 func (ts *ConsentProviderTestSuite) TestResolveConsent_NoStoredConsent_BuildsPrompt() {
 	p := ts.newConsentTestProvider(&consentStubQuerier{getErr: sql.ErrNoRows}, nil)
 
-	prompt, svcErr := p.ResolveConsent(context.Background(), "ou-1", "app-1", "App One", "user-1",
+	resolution, svcErr := p.ResolveConsent(context.Background(), "ou-1", "app-1", "App One", "user-1",
 		[]string{"name"}, []string{"email"}, []string{"perm.write", "perm.read"}, nil, false,
 		clientIDMeta("client-1"))
 	ts.Require().Nil(svcErr)
+	ts.Require().NotNil(resolution)
+	ts.Require().Nil(resolution.Consent)
+	prompt := resolution.Prompt
 	ts.Require().NotNil(prompt)
 	ts.Require().Len(prompt.Purposes, 2)
 
@@ -264,15 +267,33 @@ func (ts *ConsentProviderTestSuite) TestResolveConsent_HashMatches_SkipsPrompt()
 	q := &consentStubQuerier{getRow: db.ConsentDetail{
 		ID: "consent-1", ClientID: "client-1", PsuToken: "user-1",
 		Claims: "{}", AuthorizationScopes: "{}",
-		Hash:     sql.NullString{String: hash, Valid: true},
-		CrDtimes: time.Now().UTC(),
+		Hash:            sql.NullString{String: hash, Valid: true},
+		AcceptedClaims:  sql.NullString{String: `["email","name"]`, Valid: true},
+		PermittedScopes: sql.NullString{String: `["perm.read"]`, Valid: true},
+		CrDtimes:        time.Now().UTC(),
 	}}
 	p := ts.newConsentTestProvider(q, nil)
 
-	prompt, svcErr := p.ResolveConsent(context.Background(), "ou-1", "app-1", "App One", "user-1",
+	resolution, svcErr := p.ResolveConsent(context.Background(), "ou-1", "app-1", "App One", "user-1",
 		nil, nil, nil, nil, false, clientIDMeta("client-1"))
 	ts.Require().Nil(svcErr)
-	ts.Require().Nil(prompt)
+	ts.Require().NotNil(resolution)
+	ts.Require().Nil(resolution.Prompt)
+
+	consent := resolution.Consent
+	ts.Require().NotNil(consent)
+	ts.Require().Equal("consent-1", consent.ID)
+	ts.Require().Equal("app-1", consent.GroupID)
+	ts.Require().Equal(providers.ConsentStatusActive, consent.Status)
+	ts.Require().Equal([]providers.ConsentPurposeItem{
+		{Name: "attributes:app-1", Elements: []providers.ConsentElementApproval{
+			{Name: "email", Namespace: providers.NamespaceAttribute, IsUserApproved: true},
+			{Name: "name", Namespace: providers.NamespaceAttribute, IsUserApproved: true},
+		}},
+		{Name: "permissions:app-1", Elements: []providers.ConsentElementApproval{
+			{Name: "perm.read", Namespace: providers.NamespacePermission, IsUserApproved: true},
+		}},
+	}, consent.Purposes)
 }
 
 func (ts *ConsentProviderTestSuite) TestResolveConsent_HashMismatch_ReturnsPrompt() {

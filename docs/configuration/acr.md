@@ -41,11 +41,13 @@ cfg.OAuth.AuthClass.AcrAMR = map[string][]string{
 	"mosip:idp:acr:biometrics":     {},
 	"mosip:idp:acr:knowledge":      {},
 	"mosip:idp:acr:password":       {},
+	"mosip:idp:acr:linked-wallet":  {},
 }
 cfg.OAuth.AuthClass.Amrs = []string{}
 ```
 
-`static-code`, `linked-wallet`, `id-token` are registerable (§1) but absent from this map.
+`static-code` and `id-token` are registerable (§1) but absent from this map, so they are not advertised
+in discovery and cannot be requested at `/authorize`.
 
 ## 3. ACR → login-screen mapping
 
@@ -58,7 +60,16 @@ properties:
     "mosip:idp:acr:password": acr_password
     "mosip:idp:acr:biometrics": acr_bio
     "mosip:idp:acr:knowledge": acr_kbi
+    "mosip:idp:acr:linked-wallet": acr_wallet
 ```
+
+`acr_wallet` leads to the `openid4vp_verify` node (`OpenID4VPVerifyExecutor`), which runs an
+OpenID4VP presentation and shows the QR code / deep link on the `prompt_wallet` view. Its
+`presentation_definition_id` property is the verifier ID looked up through the
+`VCVerifierClientConfigProvider` (`esignet-service/internal/engine/verifier_client_config_provider.go`),
+which supplies the DCQL query, trusted issuers and response mode. The wallet endpoints this exposes
+are `GET /openid4vp/request` (or `POST`, when the deployment sets `request_uri_method=post`; not yet in the
+engine), `POST /openid4vp/response` and `POST /openid4vp/response-code`; see `docs/esignet-openapi.yaml`.
 
 No env var or `deployment.yaml` key controls this — it is edited directly in the flow YAML under
 `<DATA_DIR>/flows/`.

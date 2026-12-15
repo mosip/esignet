@@ -106,8 +106,17 @@ func matchAny(res []*regexp.Regexp, s string) bool {
 type Scenario struct {
 	Name string `json:"name"`
 
-	// AuthFactor selects the ACR this scenario drives: otp | password | bio | kbi.
+	// AuthFactor selects the ACR this scenario drives: otp | password | bio | kbi | wallet.
 	AuthFactor string `json:"auth_factor"`
+
+	// Acr, when set, replaces the spec's acr for this scenario: its client is registered with exactly
+	// these authContextRefs (a client of its own, shared only with scenarios naming the same set and
+	// client config) and they are sent as acr_values. A method only some deployments support (the
+	// linked wallet) is kept off the shared client this way, so it cannot block the other scenarios.
+	Acr []string `json:"acr"`
+
+	// Wallet configures the simulated wallet for an auth_factor "wallet" scenario.
+	Wallet *WalletSpec `json:"wallet"`
 
 	// Credentials overrides the plugin's base identity answers for just this scenario.
 	Credentials map[string]string `json:"credentials"`
@@ -253,7 +262,6 @@ type Runner struct {
 	// PMSClientAPI selects which registration endpoint under PMSBaseURL to use; see pmsClientPath.
 	PMSClientAPI string
 
-	acr    []string // registered ACRs, set from the spec in Run
 	client *http.Client
 }
 
@@ -352,8 +360,6 @@ func (r *Runner) Run(ctx context.Context, spec Spec) []result.ModuleResult {
 		logf = func(string, ...any) {}
 	}
 	var out []result.ModuleResult
-	r.acr = spec.Acr
-
 	if r.AdminToken != "" {
 		// An https URL is worthless cover for the token if the client doesn't
 		// actually validate the certificate on the other end of it.
@@ -374,7 +380,7 @@ func (r *Runner) Run(ctx context.Context, spec Spec) []result.ModuleResult {
 	// Register the clients the scenarios ask for; scenarios sharing a client config share a client, registered on first use.
 	pool := &clientPool{runner: r, spec: spec}
 	var setupCalls []result.HTTPCall
-	if _, err := pool.get(ctx, &setupCalls, ClientConfig{}); err != nil {
+	if _, err := pool.get(ctx, &setupCalls, ClientConfig{}, nil); err != nil {
 		// Keep every scenario visible in the report rather than collapsing to a single error row.
 		logf("e2e: client registration failed (%v) — reporting %d scenario(s) as blocked", err, len(spec.Scenarios))
 		return r.registrationFailureRows(spec, setupCalls, err)
@@ -402,7 +408,7 @@ func (r *Runner) Run(ctx context.Context, spec Spec) []result.ModuleResult {
 		if sc.ClientLifecycle != nil {
 			get = pool.dedicated
 		}
-		cl, cerr := get(ctx, &setupCalls, cfg)
+		cl, cerr := get(ctx, &setupCalls, cfg, sc.Acr)
 		if cerr != nil {
 			// One combination's client failing to register must not stop the rest of the run: report this scenario and carry on.
 			row.Result = "FAILED"
@@ -612,6 +618,7 @@ type testClient struct {
 	kid      string
 	clientID string
 	cfg      ClientConfig
+	acr      []string // authContextRefs registered, also sent as acr_values
 }
 
 // clientPool registers one client per distinct ClientConfig, on first use, and hands the same one back for every later scenario with that config.
@@ -623,28 +630,45 @@ type clientPool struct {
 	clients map[string]*testClient
 }
 
-func (p *clientPool) get(ctx context.Context, calls *[]result.HTTPCall, cfg ClientConfig) (*testClient, error) {
-	if cl, ok := p.clients[cfg.key()]; ok {
+func (p *clientPool) get(ctx context.Context, calls *[]result.HTTPCall, cfg ClientConfig, acr []string) (*testClient, error) {
+	key := p.key(cfg, acr)
+	if cl, ok := p.clients[key]; ok {
 		return cl, nil
 	}
-	cl, err := p.register(ctx, calls, cfg)
+	cl, err := p.register(ctx, calls, cfg, acr)
 	if err != nil {
 		return nil, err
 	}
 	if p.clients == nil {
 		p.clients = map[string]*testClient{}
 	}
-	p.clients[cfg.key()] = cl
+	p.clients[key] = cl
 	return cl, nil
 }
 
+// acrFor returns the ACRs a client is registered with: a scenario's own list, else the spec's.
+func (p *clientPool) acrFor(acr []string) []string {
+	if len(acr) > 0 {
+		return acr
+	}
+	return p.spec.Acr
+}
+
+// key identifies a pooled client: its config plus, when a scenario names its own, its ACR set.
+func (p *clientPool) key(cfg ClientConfig, acr []string) string {
+	if len(acr) == 0 {
+		return cfg.key()
+	}
+	return cfg.key() + "|acr=" + strings.Join(acr, ",")
+}
+
 // dedicated registers a client for one scenario's exclusive use and never caches it, since a deactivation on a pooled client would silently break every scenario sharing it.
-func (p *clientPool) dedicated(ctx context.Context, calls *[]result.HTTPCall, cfg ClientConfig) (*testClient, error) {
-	return p.register(ctx, calls, cfg)
+func (p *clientPool) dedicated(ctx context.Context, calls *[]result.HTTPCall, cfg ClientConfig, acr []string) (*testClient, error) {
+	return p.register(ctx, calls, cfg, acr)
 }
 
 // register mints a key and registers one new client for cfg.
-func (p *clientPool) register(ctx context.Context, calls *[]result.HTTPCall, cfg ClientConfig) (*testClient, error) {
+func (p *clientPool) register(ctx context.Context, calls *[]result.HTTPCall, cfg ClientConfig, acr []string) (*testClient, error) {
 	r := p.runner
 	priv, err := generateRSA()
 	if err != nil {
@@ -652,13 +676,13 @@ func (p *clientPool) register(ctx context.Context, calls *[]result.HTTPCall, cfg
 	}
 	// Unique per client so two clients registered in the same second cannot collide on the kid or the client id.
 	stamp := strconv.FormatInt(time.Now().UnixNano(), 10)
-	cl := &testClient{priv: priv, kid: "e2e-" + stamp, cfg: cfg}
+	cl := &testClient{priv: priv, kid: "e2e-" + stamp, cfg: cfg, acr: p.acrFor(acr)}
 	cl.clientID, err = r.createClient(ctx, calls, cl, "api-e2e-"+stamp, p.spec)
 	if err != nil {
 		return nil, err
 	}
 	if r.Logf != nil {
-		r.Logf("e2e: registered client %s (config: %s)", cl.clientID, cfg.label())
+		r.Logf("e2e: registered client %s (config: %s, acr: %s)", cl.clientID, cfg.label(), strings.Join(cl.acr, " "))
 	}
 	return cl, nil
 }
@@ -682,7 +706,7 @@ func (r *Runner) createClientViaClientMgmt(ctx context.Context, calls *[]result.
 		"redirectUris":      []string{spec.RedirectURI},
 		"publicKey":         publicJWK(cl.priv, cl.kid),
 		"userClaims":        spec.UserClaims,
-		"authContextRefs":   spec.Acr,
+		"authContextRefs":   cl.acr,
 		"grantTypes":        []string{"authorization_code"},
 		"clientAuthMethods": []string{"private_key_jwt"},
 	}
@@ -837,7 +861,13 @@ func (r *Runner) patchAdditionalConfig(ctx context.Context, calls *[]result.HTTP
 // scenarioConfigError reports why a scenario cannot be run at all, or "" when it is well formed; these are spec-file mistakes, caught before driving the flow.
 func scenarioConfigError(sc Scenario) string {
 	if sc.AuthFactor == "" {
-		return "auth_factor is required (otp|password|bio|kbi)"
+		return "auth_factor is required (otp|password|bio|kbi|wallet)"
+	}
+	if sc.Wallet != nil && !isWalletFactor(sc.AuthFactor) {
+		return "wallet is only meaningful with auth_factor \"wallet\""
+	}
+	if msg := sc.Wallet.validate(); msg != "" {
+		return msg
 	}
 	// A rejected flow reaches no introspection, and the expected-rejection branch would report PASSED with no introspection call made.
 	if len(sc.Introspect) > 0 && sc.ExpectLoginFailure {
@@ -900,8 +930,8 @@ func (r *Runner) runScenario(ctx context.Context, cl *testClient, redirectURI st
 	case pkceNone:
 		// No challenge at all: a client with require_pkce must refuse.
 	}
-	if len(r.acrForClaims()) > 0 {
-		q.Set("acr_values", strings.Join(r.acrForClaims(), " "))
+	if len(cl.acr) > 0 {
+		q.Set("acr_values", strings.Join(cl.acr, " "))
 	}
 	if len(sc.UserinfoClaims) > 0 {
 		cj, cerr := json.Marshal(map[string]any{"userinfo": sc.UserinfoClaims})
@@ -940,8 +970,19 @@ func (r *Runner) runScenario(ctx context.Context, cl *testClient, redirectURI st
 		driver.SetOTPProvider(r.OTP)
 	}
 	driver.SetConsentPolicy(sc.Consent.consentPolicy())
+	var wh *walletHandler
+	if isWalletFactor(sc.AuthFactor) {
+		var werr error
+		if wh, werr = newWalletHandler(r.httpClient(), sc.Wallet, answers); werr != nil {
+			return nil, calls, consentObservation{}, proto, fmt.Errorf("wallet: %w", werr)
+		}
+		driver.SetWalletHandler(wh)
+	}
 	fr := driver.Run(ctx, r.Base, authURL)
 	calls = append(calls, fr.Calls...)
+	if wh != nil {
+		proto = append(proto, wh.assertions()...)
+	}
 	consentSeen := consentObservation{prompted: fr.ConsentPrompted, denied: fr.ConsentDenied}
 	if !fr.OK() {
 		return nil, calls, consentSeen, proto,
@@ -1155,8 +1196,6 @@ func (r *Runner) postWithDPoP(ctx context.Context, calls *[]result.HTTPCall, lab
 	}
 }
 
-// acrForClaims returns the client's registered ACRs for the authorize request.
-
 // getWithDPoP is postWithDPoP for a resource read, retrying once on a RFC 9449 s8 DPoP-Nonce challenge; dp nil means Bearer, so the call is made once.
 func (r *Runner) getWithDPoP(ctx context.Context, calls *[]result.HTTPCall, label, endpoint string, headers map[string]string, dp *dpopSigner, accessToken string) (int, []byte, error) {
 	if dp == nil {
@@ -1178,5 +1217,3 @@ func (r *Runner) getWithDPoP(ctx context.Context, calls *[]result.HTTPCall, labe
 		return status, rb, nil
 	}
 }
-
-func (r *Runner) acrForClaims() []string { return r.acr }

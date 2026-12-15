@@ -16,6 +16,22 @@ const FALLBACK_EN: Record<string, string> = {
   "app.otp.submit": "Submit",
   "app.back": "Back",
   "app.esignet_details": "eSignet Details",
+  "user_code.input_label": "Login code",
+  "code_page.title": "Your login code",
+  "code_page.desc": "Use this code to finish logging in to {{param(clientName)}}.",
+  "code_page.desc_generic": "Use this code to finish logging in.",
+  "code_page.copy": "Copy code",
+  "code_page.copied": "Copied",
+  "code_page.how_title": "How to use it",
+  "code_page.step_copy": "Copy the code.",
+  "code_page.step_back": "Go back to the eSignet page where you started logging in.",
+  "code_page.step_paste": "Paste or type the code, then click Verify.",
+  "code_page.never_share": "Never share this code with anyone.",
+  "code_page.loading": "Fetching your code…",
+  "code_page.invalid_title": "This link is no longer valid",
+  "code_page.invalid_desc": "The link is invalid, has expired or was already used. Start the login again from your wallet.",
+  "code_page.error_title": "Something went wrong",
+  "code_page.error_desc": "We couldn't fetch your code. Please try again from your wallet.",
   "errors.heading": "Error",
   "errors.something_went_wrong": "Something went wrong",
   "errors.unexpected_error": "An unexpected error occurred. Please try again later.",
@@ -42,7 +58,17 @@ export function useAppTranslation() {
     return { t: i18n.t, isTranslationAvailable: true };
   }
 
-  const fallbackT = (key: string): string => FALLBACK_EN[key] ?? key;
+  // Substitutes {{param(name)}} placeholders like the SDK's t() does.
+  const fallbackT = (
+    key: string,
+    params?: Record<string, string | number>,
+  ): string => {
+    const text = FALLBACK_EN[key] ?? key;
+    if (!params) return text;
+    return text.replace(/\{\{param\((\w+)\)\}\}/g, (match, name: string) =>
+      params[name] !== undefined ? String(params[name]) : match,
+    );
+  };
 
   return { t: fallbackT, isTranslationAvailable: false };
 }

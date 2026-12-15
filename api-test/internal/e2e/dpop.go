@@ -63,8 +63,8 @@ func newDPoPSigner(alg string) (*dpopSigner, error) {
 	// Only kty/n/e: the thumbprint is defined over exactly these members.
 	jwk := map[string]any{
 		"kty": "RSA",
-		"n":   b64(priv.PublicKey.N.Bytes()),
-		"e":   b64(big.NewInt(int64(priv.PublicKey.E)).Bytes()),
+		"n":   b64(priv.N.Bytes()),
+		"e":   b64(big.NewInt(int64(priv.E)).Bytes()),
 	}
 	jkt, err := jwkThumbprint(jwk)
 	if err != nil {

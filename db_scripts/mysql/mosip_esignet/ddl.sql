@@ -10,3 +10,4 @@ SOURCE ddl/esignet-consent.sql
 SOURCE ddl/esignet-consent_history.sql
 SOURCE ddl/esignet-ca_cert_store.sql
 SOURCE ddl/esignet-server_profile.sql
+SOURCE ddl/esignet-verifier_client_config.sql

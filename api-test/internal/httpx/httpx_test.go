@@ -26,7 +26,7 @@ func TestNewClientRefusesRedirectToNonHTTPS(t *testing.T) {
 	client := NewClient(true, 5*time.Second)
 	resp, err := client.Get(redirector.URL)
 	if err == nil {
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		t.Fatal("client.Get followed a redirect to a non-https URL, want an error")
 	}
 }
@@ -49,7 +49,7 @@ func TestNewClientAllowsRedirectToHTTPS(t *testing.T) {
 	if err != nil {
 		t.Fatalf("client.Get: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusTeapot {
 		t.Errorf("status = %d, want %d (the redirect to the https target should have been followed)", resp.StatusCode, http.StatusTeapot)
 	}

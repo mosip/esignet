@@ -169,8 +169,8 @@ func TestDialReadMessageAndListener(t *testing.T) {
 // writeFrame must mask every client frame (RFC 6455 §5.3), verified by unmasking off the wire by hand.
 func TestWriteFrameMasksPayload(t *testing.T) {
 	cli, srv := net.Pipe()
-	defer cli.Close()
-	defer srv.Close()
+	defer func() { _ = cli.Close() }()
+	defer func() { _ = srv.Close() }()
 
 	payload := []byte("hello websocket masking")
 	done := make(chan error, 1)
@@ -214,8 +214,8 @@ func TestWriteFrameMasksPayload(t *testing.T) {
 // RFC 6455 §5.1 forbids a server from masking its frames.
 func TestReadFrameRejectsMaskedServerFrame(t *testing.T) {
 	cli, srv := net.Pipe()
-	defer cli.Close()
-	defer srv.Close()
+	defer func() { _ = cli.Close() }()
+	defer func() { _ = srv.Close() }()
 
 	go func() {
 		c := &conn{net: cli}
@@ -245,7 +245,7 @@ func startTestWSServer(t *testing.T, messages []string) (wsURL string, stop func
 		if err != nil {
 			return
 		}
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 		br := bufio.NewReader(conn)
 
 		// Read request line + headers, capture the key.
@@ -313,8 +313,8 @@ func writeServerTextFrame(w io.Writer, payload []byte) error {
 // A read deadline that lands between frames is safe to retry.
 func TestReadMessageIdleTimeoutIsResumable(t *testing.T) {
 	cli, srv := net.Pipe()
-	defer cli.Close()
-	defer srv.Close()
+	defer func() { _ = cli.Close() }()
+	defer func() { _ = srv.Close() }()
 
 	rc := &conn{net: srv, br: bufio.NewReader(srv), idleTimeout: 50 * time.Millisecond, frameTimeout: 5 * time.Second}
 
@@ -338,8 +338,8 @@ func TestReadMessageIdleTimeoutIsResumable(t *testing.T) {
 // A deadline that strikes partway through a frame is not retryable: the stream position is lost.
 func TestReadMessageMidFrameTimeoutIsNotRetryable(t *testing.T) {
 	cli, srv := net.Pipe()
-	defer cli.Close()
-	defer srv.Close()
+	defer func() { _ = cli.Close() }()
+	defer func() { _ = srv.Close() }()
 
 	// A header promising 20 payload bytes, followed by only 5 of them.
 	go func() { _, _ = cli.Write(append([]byte{0x81, 20}, []byte("hello")...)) }()

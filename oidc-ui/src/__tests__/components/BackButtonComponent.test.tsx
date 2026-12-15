@@ -13,7 +13,7 @@ const mockResolveFlowTemplateLiterals = vi.fn(
 
 vi.mock("@thunderid/react", () => ({
   useTranslation: () => ({ t: mockT }),
-  resolveFlowTemplateLiterals: (label: string, _opts: unknown) =>
+  resolveFlowTemplateLiterals: (label: string) =>
     mockResolveFlowTemplateLiterals(label),
 }));
 
@@ -138,5 +138,88 @@ describe("BackButtonRenderer", () => {
       <>{BackButtonRenderer(makeComponent(), context)}</>,
     );
     expect(container.querySelector("#back-button")).not.toBeNull();
+  });
+});
+
+describe("BackButtonComponent — label parameters and alignment", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const paramComponent = (overrides: Record<string, unknown> = {}) =>
+    makeComponent({
+      label: "Login with {{param(walletName)}}",
+      labelParams: {
+        walletName: {
+          source: "openid4vpWalletName",
+          default: "{{t(wallet:default_name)}}",
+        },
+      },
+      ...overrides,
+    } as Partial<EmbeddedFlowComponent>);
+
+  it("fills label parameters from additionalData", () => {
+    render(
+      <BackButtonComponent
+        component={paramComponent()}
+        context={makeContext({
+          additionalData: { openid4vpWalletName: "Inji Wallet" },
+        } as Partial<ComponentRenderContext>)}
+      />,
+    );
+    expect(screen.getByTestId("back-button-label")).toHaveTextContent(
+      "resolved:Login with Inji Wallet",
+    );
+  });
+
+  it("uses the parameter's default while additionalData has no value", () => {
+    render(
+      <BackButtonComponent
+        component={paramComponent()}
+        context={makeContext({ additionalData: {} } as Partial<ComponentRenderContext>)}
+      />,
+    );
+    expect(mockResolveFlowTemplateLiterals).toHaveBeenCalledWith(
+      "{{t(wallet:default_name)}}",
+    );
+    expect(screen.getByTestId("back-button-label")).toHaveTextContent(
+      "resolved:Login with resolved:{{t(wallet:default_name)}}",
+    );
+  });
+
+  it("accepts a plain additionalData key and leaves unknown params empty", () => {
+    render(
+      <BackButtonComponent
+        component={paramComponent({
+          label: "{walletName} / {{ param( other ) }}",
+          labelParams: { walletName: "openid4vpWalletName", other: "missing" },
+        })}
+        context={makeContext({
+          additionalData: { openid4vpWalletName: "Inji" },
+        } as Partial<ComponentRenderContext>)}
+      />,
+    );
+    expect(screen.getByTestId("back-button-label")).toHaveTextContent(
+      "resolved:Inji /",
+    );
+  });
+
+  it("centres the label when align is center", () => {
+    const { container } = render(
+      <BackButtonComponent
+        component={paramComponent({ align: "center" })}
+        context={makeContext()}
+      />,
+    );
+    expect(container.querySelector("[data-align=center]")).not.toBeNull();
+    expect(screen.getByTestId("back-button-label")).toHaveClass("text-center");
+  });
+
+  it("keeps the default left layout otherwise", () => {
+    const { container } = render(
+      <BackButtonComponent component={makeComponent({ label: "x" })} context={makeContext()} />,
+    );
+    expect(container.querySelector("[data-align]")).toBeNull();
+    expect(screen.getByTestId("back-button-label")).not.toHaveClass("text-center");
   });
 });
