@@ -19,14 +19,23 @@ const RTL_LANGUAGES = ["ar"];
  */
 function LanguageDirectionSync() {
   const i18n = useContext(I18nContext);
+  const currentLanguage = i18n?.currentLanguage;
 
   useEffect(() => {
-    if (!i18n?.currentLanguage) return;
-    const baseCode = i18n.currentLanguage.split("-")[0].toLowerCase();
+    if (!currentLanguage) return;
+    const baseCode = currentLanguage.split("-")[0].toLowerCase();
     const dir = RTL_LANGUAGES.includes(baseCode) ? "rtl" : "ltr";
-    document.documentElement.dir = dir;
-    document.documentElement.lang = i18n.currentLanguage;
-  }, [i18n?.currentLanguage]);
+    const root = document.documentElement;
+    const applyDirection = () => {
+      if (root.dir !== dir) root.dir = dir;
+    };
+    applyDirection();
+    root.lang = currentLanguage;
+
+    const observer = new MutationObserver(applyDirection);
+    observer.observe(root, { attributes: true, attributeFilter: ["dir"] });
+    return () => observer.disconnect();
+  }, [currentLanguage]);
 
   return null;
 }

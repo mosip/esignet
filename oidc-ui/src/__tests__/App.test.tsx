@@ -157,6 +157,22 @@ describe("LanguageDirectionSync — via real AppLayout render", () => {
     });
   });
 
+  it("puts the direction back when something else overwrites it (the SDK theme writes ltr)", async () => {
+    render(
+      <mockI18nContext.Provider value={{ t: (k) => k, currentLanguage: "ar" }}>
+        <App />
+      </mockI18nContext.Provider>,
+    );
+    await waitFor(() => {
+      expect(document.documentElement.dir).toBe("rtl");
+    });
+    // The SDK's ThemeProvider applies the theme's direction after the flow metadata reloads.
+    document.documentElement.dir = "ltr";
+    await waitFor(() => {
+      expect(document.documentElement.dir).toBe("rtl");
+    });
+  });
+
   it("does not change document.dir when I18nContext has no language (null context)", async () => {
     // LanguageDirectionSync early-returns when i18n is null.
     render(<App />);
