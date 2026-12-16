@@ -1,0 +1,47 @@
+name: Publish test report
+description: Copy a test container's report folder, list its files on the run summary and upload it as a zip.
+
+inputs:
+  container:
+    description: Name of the (stopped) test container
+    required: true
+  path:
+    description: Report folder inside the container
+    required: true
+  artifact:
+    description: Artifact name, also used as the zip file name
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Copy and zip the report
+      shell: bash
+      env:
+        CONTAINER: ${{ inputs.container }}
+        REPORT_PATH: ${{ inputs.path }}
+        ARTIFACT: ${{ inputs.artifact }}
+      run: |
+        dir="$RUNNER_TEMP/$ARTIFACT"
+        mkdir -p "$dir"
+        docker cp "$CONTAINER:$REPORT_PATH/." "$dir" || echo "No reports found in container $CONTAINER"
+        # Artifact file names cannot contain ':'.
+        find "$dir" -depth -name "*:*" -exec bash -c '
+          for f; do
+            mv "$f" "$(dirname "$f")/$(basename "$f" | tr ":" "_")"
+          done
+        ' _ {} +
+        echo "## $ARTIFACT files" >> "$GITHUB_STEP_SUMMARY"
+        if [ -n "$(ls -A "$dir")" ]; then
+          (cd "$dir" && find . -type f | sort | sed 's|^\./|- |') | tee -a "$GITHUB_STEP_SUMMARY"
+          (cd "$dir" && zip -qr "$GITHUB_WORKSPACE/$ARTIFACT.zip" .)
+        else
+          echo "No report files found" | tee -a "$GITHUB_STEP_SUMMARY"
+        fi
+
+    - name: Upload the report
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact }}
+        path: ${{ inputs.artifact }}.zip
+        if-no-files-found: warn

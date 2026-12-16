@@ -430,7 +430,7 @@ They run only when the config names the issuers' key files, and are otherwise re
 
 Each file is PEM: a P-256 PKCS#8 private key and its self-signed `CA:TRUE` certificate with a URI SAN.
 The CI stack generates both each time it starts from empty volumes, with
-[`docker-compose/init-wallet-issuers.sh`](../../docker-compose/init-wallet-issuers.sh), so no private key is committed.
+[`docker-compose/ci/init-wallet-issuers.sh`](../../docker-compose/ci/init-wallet-issuers.sh), so no private key is committed.
 
 **What the target needs.**
 
@@ -440,7 +440,7 @@ The CI stack generates both each time it starts from empty volumes, with
 - An authn provider that accepts wallet credentials — the `mock` provider with mock-identity-system
   (`kyc-auth` `tokens`). So wallet scenarios ship in the `mock` file only.
 - `esignet.identity.individual_id` seeded in that mock-identity-system. The repo's compose stacks
-  (`docker-compose/init.sql`, `init-ci.sql`) seed `1774231323`; `config.mock.json` ships
+  (`docker-compose/init.sql`, `ci/init.sql`) seed `1774231323`; `config.mock.json` ships
   `1774231388`, the shared deployment's identity, so for a local stack set
   `"esignet": {"identity": {"individual_id": "1774231323"}}` in `config.local.json`.
 
