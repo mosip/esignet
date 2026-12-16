@@ -1253,7 +1253,7 @@
                   "});",
                   "pm.test('poll action offered', () => {",
                   "  const refs = ((j.data && j.data.actions) || []).map(a => a.ref);",
-                  "  pm.expect(refs).to.include('action_wallet_poll');",
+                  "  pm.expect(refs).to.include('wallet_login');",
                   "});"
                 ],
                 "type": "text/javascript",
@@ -1687,6 +1687,7 @@
                   "  pm.environment.set('wallet_deep_link', ad.openid4vpWalletUri);",
                   "  console.log('Wallet deep link (QR payload):', ad.openid4vpWalletUri);",
                   "}",
+                  "const refs = ((j.data && j.data.actions) || []).map(a => a.ref);",
                   "if (pm.environment.get('wallet_decline') === 'true') {",
                   "  pm.test('declined wallet ends the flow', () => {",
                   "    pm.expect(j.flowStatus).to.eql('ERROR');",
@@ -1697,11 +1698,15 @@
                   "} else if (ad.openid4vpRequestUri) {",
                   "  console.log('Still waiting for the wallet; present a credential, then poll again.');",
                   "} else {",
-                  "  pm.test('wallet step finished', () => pm.expect(j.flowStatus).to.be.oneOf(['INCOMPLETE', 'COMPLETE']));",
+                  "  pm.test('wallet step finished', () => {",
+                  "    pm.expect(j.flowStatus).to.be.oneOf(['INCOMPLETE', 'COMPLETE']);",
+                  "    // An unknown action re-prompts the wallet step without an error or QR data.",
+                  "    pm.expect(refs).to.not.include('wallet_login');",
+                  "  });",
                   "}",
                   "if (j.flowStatus === 'COMPLETE') {",
                   "  pm.environment.set('assertion', j.assertion);",
-                  "} else if (j.flowStatus === 'INCOMPLETE' && !ad.openid4vpRequestUri && !ad.openid4vpUserCodeRequired) {",
+                  "} else if (j.flowStatus === 'INCOMPLETE' && !refs.includes('wallet_login')) {",
                   "  // Left the wallet step (normally to consent): hand the next action to 'Flow execute — consent'.",
                   "  if (j.data && j.data.actions && j.data.actions[0]) pm.environment.set('action_ref', j.data.actions[0].ref);",
                   "}"
@@ -1721,7 +1726,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"executionId\": \"{{execution_id}}\",\n  \"challengeToken\": \"{{challenge_token}}\",\n  \"action\": \"action_wallet_poll\"\n}"
+              "raw": "{\n  \"executionId\": \"{{execution_id}}\",\n  \"challengeToken\": \"{{challenge_token}}\",\n  \"action\": \"wallet_login\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/flow/execute",
@@ -1772,11 +1777,17 @@
                   "  pm.environment.set('wallet_deep_link', ad.openid4vpWalletUri);",
                   "  console.log('Wallet deep link (QR payload):', ad.openid4vpWalletUri);",
                   "}",
-                  "pm.test('left the wallet step', () => pm.expect(ad.openid4vpUserCodeRequired).to.be.undefined);",
+                  "const refs = ((j.data && j.data.actions) || []).map(a => a.ref);",
+                  "pm.test('left the wallet step', () => {",
+                  "  pm.expect(j.flowStatus).to.be.oneOf(['INCOMPLETE', 'COMPLETE']);",
+                  "  pm.expect(ad.openid4vpUserCodeRequired).to.be.undefined;",
+                  "  // An unknown action re-prompts the wallet step without an error or QR data.",
+                  "  pm.expect(refs).to.not.include('wallet_login');",
+                  "});",
                   "pm.environment.unset('wallet_user_code');",
                   "if (j.flowStatus === 'COMPLETE') {",
                   "  pm.environment.set('assertion', j.assertion);",
-                  "} else if (j.flowStatus === 'INCOMPLETE' && !ad.openid4vpRequestUri && !ad.openid4vpUserCodeRequired) {",
+                  "} else if (j.flowStatus === 'INCOMPLETE' && !refs.includes('wallet_login')) {",
                   "  // Left the wallet step (normally to consent): hand the next action to 'Flow execute — consent'.",
                   "  if (j.data && j.data.actions && j.data.actions[0]) pm.environment.set('action_ref', j.data.actions[0].ref);",
                   "}"
@@ -1796,7 +1807,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"executionId\": \"{{execution_id}}\",\n  \"challengeToken\": \"{{challenge_token}}\",\n  \"action\": \"action_wallet_confirm\",\n  \"inputs\": {\n    \"user_code\": \"{{wallet_user_code}}\"\n  }\n}"
+              "raw": "{\n  \"executionId\": \"{{execution_id}}\",\n  \"challengeToken\": \"{{challenge_token}}\",\n  \"action\": \"submit_user_code\",\n  \"inputs\": {\n    \"user_code\": \"{{wallet_user_code}}\"\n  }\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/flow/execute",

@@ -79,7 +79,7 @@ If `mosip:idp:acr:linked-wallet` is the client's **only** ACR, the engine skips 
 | **Wallet — decline (negative)** | Wallet, user refuses | `POST /openid4vp/response` with `error=access_denied`. **Opt-in: set `wallet_decline=true`**; the next poll must end with `FET-1079` |
 | **Wallet — exchange response code** | eSignet `/user-code` page | `POST /openid4vp/response-code`. With `wallet_binding` (same device) the request completes; clear `wallet_binding` to get a `user_code` (cross device), stored in `wallet_user_code`. Skipped unless `wallet_response_code` is set |
 | **Flow execute — wallet poll** | Login UI polling | Re-send until the flow leaves the wallet step (normally to consent); hands `action_ref` to **Flow execute — consent** |
-| **Flow execute — wallet user code** | User typing the code from the wallet | `action_wallet_confirm` with `user_code`. Skipped unless `wallet_user_code` is set |
+| **Flow execute — wallet user code** | User typing the code from the wallet | `submit_user_code` with `user_code`. Skipped unless `wallet_user_code` is set |
 
 Postman cannot act as the wallet itself: the response is an SD-JWT VC with a holder key-binding JWT over `wallet_nonce`, encrypted (JWE, `direct_post.jwt`) to the key in the request object. Two ways to finish the branch:
 
