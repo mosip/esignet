@@ -2420,13 +2420,13 @@ paths:
                 value:
                   executionId: '2c6d4c45-3de9-4a70-ae6b-ba1d034af6bc'
                   challengeToken: 'b4f3e2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3'
-                  action: action_wallet_poll
+                  action: wallet_login
               confirmWalletUserCode:
                 summary: Submit the user code shown on the wallet device (presentation finished on another device)
                 value:
                   executionId: '2c6d4c45-3de9-4a70-ae6b-ba1d034af6bc'
                   challengeToken: 'b4f3e2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3'
-                  action: action_wallet_confirm
+                  action: submit_user_code
                   inputs:
                     user_code: '482913'
               submitConsent:
@@ -2513,7 +2513,7 @@ paths:
                 walletPending:
                   summary: Incomplete flow (linked-wallet login waiting for the wallet)
                   description: |-
-                    Returned after `acr_wallet` and on every `action_wallet_poll` until the wallet answers.
+                    Returned after `acr_wallet` and on every `wallet_login` until the wallet answers.
                     `openid4vpWalletUri` is the complete deep link to render as a QR code (or open on a mobile device);
                     `openid4vpClientId` and `openid4vpRequestUri` are its parts, and its `request_uri_method` (`get`
                     or `post`) tells the wallet how to call "/openid4vp/request", which serves both. If `mosip:idp:acr:linked-wallet` is the only
@@ -2529,14 +2529,14 @@ paths:
                     challengeToken: 'c5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c8b7a6f5e4d3c2b1a0f9e8d7c6b5a4'
                     data:
                       inputs:
-                        - ref: user_code_input
+                        - ref: wallet_login
                           identifier: user_code
                           type: OTP_INPUT
                           required: true
                       actions:
-                        - ref: action_wallet_confirm
+                        - ref: submit_user_code
                           nextNode: openid4vp_verify
-                        - ref: action_wallet_poll
+                        - ref: wallet_login
                           nextNode: openid4vp_verify
                         - ref: BACK_BUTTON
                           nextNode: prompt_acr
@@ -2549,7 +2549,7 @@ paths:
                   summary: Incomplete flow (wallet presentation verified on another device; user code required)
                   description: |-
                     The wallet completed on a different device. The user reads the code shown there and
-                    submits it with `action_wallet_confirm`. A wrong code returns this step again with
+                    submits it with `submit_user_code`. A wrong code returns this step again with
                     `data.error` code FET-1121.
                   value:
                     executionId: '2c6d4c45-3de9-4a70-ae6b-ba1d034af6bc'
@@ -2558,14 +2558,14 @@ paths:
                     challengeToken: 'd6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c8b7a6f5e4d3c2b1a0f9e8d7c6b5'
                     data:
                       inputs:
-                        - ref: user_code_input
+                        - ref: wallet_login
                           identifier: user_code
                           type: OTP_INPUT
                           required: true
                       actions:
-                        - ref: action_wallet_confirm
+                        - ref: submit_user_code
                           nextNode: openid4vp_verify
-                        - ref: action_wallet_poll
+                        - ref: wallet_login
                           nextNode: openid4vp_verify
                         - ref: BACK_BUTTON
                           nextNode: prompt_acr
@@ -2885,7 +2885,7 @@ paths:
         - `binding` matches: the user came back on the device that started the login. The request completes
           (`completed: true`) and the next "/flow/execute" poll finishes authentication.
         - `binding` missing or different: the wallet ran on another device. A short `user_code` is issued; show it
-          to the user, who types it into the login browser (`action_wallet_confirm` on "/flow/execute") before
+          to the user, who types it into the login browser (`submit_user_code` on "/flow/execute") before
           `expires_in` seconds pass.
 
         `response_code` is single-use.
