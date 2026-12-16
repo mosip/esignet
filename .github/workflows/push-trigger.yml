@@ -25,7 +25,7 @@ on:
       - feature-**
 
 jobs:
-  build_go_esignet:
+  build-esignet:
     uses: mosip/kattu/.github/workflows/go-build.yml@develop
     with:
       SERVICE_LOCATION: ./esignet-service
@@ -36,8 +36,8 @@ jobs:
     secrets:
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK }}
 
-  sonar_analysis_go_esignet:
-    needs: build_go_esignet
+  sonar-esignet:
+    needs: build-esignet
 
     if: "${{ github.event_name != 'pull_request' }}"
 
@@ -52,8 +52,8 @@ jobs:
       ORG_KEY: ${{ secrets.ORG_KEY }}
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK }}
 
-  build_dockers_esignet:
-    needs: build_go_esignet
+  docker-esignet:
+    needs: build-esignet
 
     strategy:
       matrix:
@@ -65,7 +65,7 @@ jobs:
 
       fail-fast: false
 
-    name: ${{ matrix.SERVICE_NAME }}
+    name: docker-esignet
 
     uses: mosip/kattu/.github/workflows/docker-build.yml@master
 
@@ -92,7 +92,7 @@ jobs:
     secrets:
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK }}
 
-  sonar-analysis-oidc-ui:
+  sonar-oidc-ui:
     needs: build-oidc-ui
     if: "${{ github.event_name != 'pull_request' }}"
     uses: mosip/kattu/.github/workflows/npm-sonar-analysis.yml@develop
@@ -105,7 +105,7 @@ jobs:
       ORG_KEY: ${{ secrets.ORG_KEY }}
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK }}
 
-  build_dockers_oidc_ui:
+  docker-oidc-ui:
     strategy:
       matrix:
         include:
@@ -113,7 +113,7 @@ jobs:
             SERVICE_NAME: "oidc-ui"
             SQUASH_LAYERS: "13"
       fail-fast: false
-    name: ${{ matrix.SERVICE_NAME }}
+    name: docker-oidc-ui
     uses: mosip/kattu/.github/workflows/docker-build.yml@master-java21
     with:
       SERVICE_LOCATION: ${{ matrix.SERVICE_LOCATION }}
@@ -129,7 +129,7 @@ jobs:
   # one directory, so this stays a plain build/vet job rather than the
   # single-module go-build.yml reusable workflow (mirrors build_maven_apitest_esignet
   # from the retired Java rig — mosip/esignet#2209).
-  build_go_apitest:
+  build-api-test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -171,8 +171,8 @@ jobs:
   # Image build/publish only — same reusable workflow, same secrets, as every
   # other service image above. Scheduled test execution runs externally
   # against this image (Rancher docker run), not in GitHub Actions.
-  build_dockers_apitest:
-    needs: build_go_apitest
+  docker-api-test:
+    needs: build-api-test
 
     strategy:
       matrix:
@@ -184,7 +184,7 @@ jobs:
 
       fail-fast: false
 
-    name: ${{ matrix.SERVICE_NAME }}
+    name: docker-api-test
 
     uses: mosip/kattu/.github/workflows/docker-build.yml@master
 
@@ -200,11 +200,13 @@ jobs:
       RELEASE_DOCKER_HUB: ${{ secrets.RELEASE_DOCKER_HUB }}
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK }}
 
-  build-maven-uitest-esignet:
+  build-ui-test:
     uses: mosip/kattu/.github/workflows/maven-build.yml@master-java21
     with:
       SERVICE_LOCATION: ./ui-test
       BUILD_ARTIFACT: uitest-esignet
+      # The ui-test jars are not executable, so the workflow skips them unless they are named here.
+      MAVEN_NON_EXEC_ARTIFACTS: uitest-esignet
     secrets:
       OSSRH_USER: ${{ secrets.OSSRH_USER }}
       OSSRH_SECRET: ${{ secrets.OSSRH_SECRET }}
@@ -212,63 +214,17 @@ jobs:
       GPG_SECRET: ${{ secrets.GPG_SECRET }}
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK }}
 
-  build-uitest-esignet-local:
-    needs: build-maven-uitest-esignet
-    runs-on: ubuntu-latest
-    env:
-      SERVICE_LOCATION: ui-test
-      BUILD_ARTIFACT: uitest-esignet-local
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
-        with:
-          distribution: "temurin"
-          java-version: "21"
-          server-id: ossrh
-          settings-path: ${{ github.workspace }}
-
-      - name: Cache local Maven repository
-        uses: actions/cache@v4
-        with:
-          path: ~/.m2/repository
-          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
-          restore-keys: |
-            ${{ runner.os }}-maven-
-
-      - name: Setup the settings file for ossrh server
-        run: echo "<settings> <servers>  <server>  <id>ossrh</id>    <username>${{secrets.ossrh_user}}</username> <password>${{secrets.ossrh_secret}}</password> </server> </servers> <profiles> <profile>     <id>ossrh</id> <activation> <activeByDefault>true</activeByDefault> </activation>  <properties> <gpg.executable>gpg2</gpg.executable> <gpg.passphrase>${{secrets.gpg_secret}}</gpg.passphrase> </properties> </profile> <profile> <id>allow-snapshots</id>       <activation><activeByDefault>true</activeByDefault></activation> <repositories> <repository>        <id>snapshots-repo</id> <url>https://central.sonatype.com/repository/maven-snapshots</url> <releases><enabled>false</enabled></releases> <snapshots><enabled>true</enabled></snapshots> </repository>  <repository>         <id>releases-repo</id>  <url>https://central.sonatype.com/api/v1/publisher</url>         <releases><enabled>true</enabled></releases>         <snapshots><enabled>false</enabled></snapshots> </repository> <repository> <id>danubetech-maven-public</id> <url>https://repo.danubetech.com/repository/maven-public/</url> </repository> <repository> <id>nexus-snapshots</id> <url>https://oss.sonatype.org/content/repositories/snapshots</url> </repository> </repositories>  </profile> <profile> <id>sonar</id> <properties>  <sonar.sources>.</sonar.sources> <sonar.host.url>https://sonarcloud.io</sonar.host.url>  </properties> <activation> <activeByDefault>false</activeByDefault> </activation> </profile> </profiles> </settings>" > "$GITHUB_WORKSPACE/settings.xml"
-
-      - name: Build ui-test with Maven
-        run: |
-          cd ${{ env.SERVICE_LOCATION}}
-          mvn -U -B package -DskipTests -Dgpg.skip=true -Dmaven.gitcommitid.skip=true -Dmaven.wagon.http.retryHandler.count=2 --file pom.xml -s "$GITHUB_WORKSPACE/settings.xml"
-
-      - name: Ready the springboot artifacts
-        if: ${{ !contains(github.ref, 'master') || !contains(github.ref, 'main') }}
-        run: |
-          find ${{ env.SERVICE_LOCATION }} -path '*/target/*' -name '*.jar'  -type f -exec zip ${{ env.BUILD_ARTIFACT }}.zip {} +
-
-      - name: Upload the springboot jars
-        if: ${{ !contains(github.ref, 'master') || !contains(github.ref, 'main') }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ env.BUILD_ARTIFACT }}
-          path: ${{ env.BUILD_ARTIFACT }}.zip
-
-  build-dockers-uitest-esignet:
-    needs: build-uitest-esignet-local
+  docker-ui-test:
+    needs: build-ui-test
     strategy:
       matrix:
         include:
           - SERVICE_LOCATION: "ui-test"
             SERVICE_NAME: "uitest-esignet"
-            BUILD_ARTIFACT: "uitest-esignet-local"
+            BUILD_ARTIFACT: "uitest-esignet"
             PLATFORMS: "linux/amd64"
       fail-fast: false
-    name: ${{ matrix.SERVICE_NAME }}
+    name: docker-ui-test
     uses: mosip/kattu/.github/workflows/docker-build.yml@master-java21
     with:
       SERVICE_LOCATION: ${{ matrix.SERVICE_LOCATION }}
@@ -285,7 +241,7 @@ jobs:
   # parallel and share no state. See docker-compose/ci/README.md.
 
   # api-test, `api` and `e2e` surfaces, with eSignet on PostgreSQL.
-  run-apitest-pr:
+  test-api-postgres:
     if: github.event_name == 'pull_request' || github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -331,7 +287,7 @@ jobs:
         run: docker compose down -v --remove-orphans
 
   # The same API tests with eSignet on MySQL.
-  run-apitest-mysql-pr:
+  test-api-mysql:
     if: github.event_name == 'pull_request' || github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -379,7 +335,7 @@ jobs:
   # api-test, `conformance` surface: the OpenID suite's full plans. Report-only for now: failing
   # modules raise a warning and do not fail the job. To enforce it, drop continue-on-error and the
   # warning step.
-  run-conformance-pr:
+  test-conformance:
     if: github.event_name == 'pull_request' || github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -451,7 +407,7 @@ jobs:
         run: docker compose down -v --remove-orphans
 
   # ui-test: browser tests through the mock relying party.
-  run-uitest-pr:
+  test-ui:
     if: github.event_name == 'pull_request' || github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -470,7 +426,7 @@ jobs:
           distribution: 'temurin'
           java-version: 21
 
-      # Same key as build-uitest-esignet-local. Without it the build downloads every dependency
+      # Same key as build-ui-test. Without it the build downloads every dependency
       # and takes over 10 minutes instead of about one.
       - name: Cache local Maven repository
         uses: actions/cache@v4

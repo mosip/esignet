@@ -1,6 +1,6 @@
 # API & UI test automation on pull requests
 
-How the `run-apitest-pr`, `run-apitest-mysql-pr`, `run-conformance-pr` and `run-uitest-pr` CI jobs bring up
+How the `test-api-postgres`, `test-api-mysql`, `test-conformance` and `test-ui` CI jobs bring up
 eSignet with Docker Compose and run the API, conformance and UI test suites against it, and how the "ChromeDriver not available" failure in the UI tests was fixed.
 
 Issue: **#2618**
@@ -27,10 +27,10 @@ push and pull request, on `ubuntu-latest`. Each has its own runner and starts it
 
 | Job | Runs | Extra services | When tests fail |
 |---|---|---|---|
-| `run-apitest-pr` | `api-test` surfaces `api`, `e2e` | — | Job fails |
-| `run-apitest-mysql-pr` | The same, with eSignet on MySQL | MySQL | Job fails |
-| `run-conformance-pr` | `api-test` surface `conformance` | Conformance suite | Warning only, job passes |
-| `run-uitest-pr` | `ui-test` | Mock relying party service and UI | Job fails |
+| `test-api-postgres` | `api-test` surfaces `api`, `e2e` | — | Job fails |
+| `test-api-mysql` | The same, with eSignet on MySQL | MySQL | Job fails |
+| `test-conformance` | `api-test` surface `conformance` | Conformance suite | Warning only, job passes |
+| `test-ui` | `ui-test` | Mock relying party service and UI | Job fails |
 
 All four start Postgres, the mock identity system, esignet and esignet-ui, then:
 
@@ -39,15 +39,15 @@ All four start Postgres, the mock identity system, esignet and esignet-ui, then:
 2. **Run the tests**, then copy and upload the report.
 3. **Print logs** and shut the stack down, removing its volumes.
 
-`run-uitest-pr` first builds the ui-test jar with `mvn package` in `ui-test/` (the ui-test image copies
-it from `target/`), using the Maven cache it shares with `build-uitest-esignet-local`.
+`test-ui` first builds the ui-test jar with `mvn package` in `ui-test/` (the ui-test image copies
+it from `target/`), using the Maven cache it shares with `build-ui-test`.
 
-`run-apitest-mysql-pr` adds [`docker-compose.mysql.yaml`](docker-compose.mysql.yaml) to the stack. It
+`test-api-mysql` adds [`docker-compose.mysql.yaml`](docker-compose.mysql.yaml) to the stack. It
 points eSignet at MySQL 8.4, with the schema from `db_scripts/mysql/mosip_esignet` and the same test
 clients as PostgreSQL, read from `init.sql`. The mock identity system stays on PostgreSQL. The
 other jobs test eSignet on PostgreSQL only.
 
-`run-conformance-pr` also waits for the suite's `/api/runner/available` to return 200. The suite's four
+`test-conformance` also waits for the suite's `/api/runner/available` to return 200. The suite's four
 clients (`conformance-oidcc-client-1/2`, `conformance-fapi2-client-1/2`) are already seeded into
 the database by [`init.sql`](init.sql); their private keys are in
 [`conformance-suite-private/`](conformance-suite-private) (CI-only throwaway keys), mounted into `apitest`.
@@ -59,7 +59,7 @@ What makes each suite exit non-zero:
   count, and neither do failures in the client/identity setup suites (logged as a warning): the stack
   has no Keycloak, so client creation cannot succeed here and the scenarios that need it are skipped.
 
-Every job, including `run-conformance-pr`, also fails if its stack does not start.
+Every job, including `test-conformance`, also fails if its stack does not start.
 
 Known issues do not fail either suite. List them in `known_issues` in the API config
 (`api-test/data/config/config.mock.json`) or in `ui-test/src/main/resources/config/Known_Issues.txt`.
@@ -231,7 +231,7 @@ mvn -B -U package -DskipTests -Dgpg.skip=true -Dmaven.gitcommitid.skip=true -s "
   Docker build needs. `install` would also run `verify` (GPG signing) and copy the jar into
   `~/.m2`, which nothing uses.
 - `-DskipTests`: this project's tests are the UI suite itself, which can only run once the stack is up.
-- `-s settings.xml` uses the same repositories as the `build-uitest-esignet-local` job
+- `-s settings.xml` uses the same repositories as the `build-ui-test` job
   (`central.sonatype.com`, `repo.danubetech.com`).
 
 ---

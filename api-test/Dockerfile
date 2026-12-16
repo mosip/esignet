@@ -10,7 +10,7 @@
 # (full Go toolchain) under the apitest-esignet:latest tag instead of this
 # slim one. Confirmed live 2026-09-03: an untargeted build came out 1.35GB
 # with `go` on PATH, vs. ~249MB for a correctly `--target runtime` build.
-# CI's build_dockers_apitest job (push-trigger.yml) also builds with no
+# CI's docker-api-test job (push-trigger.yml) also builds with no
 # --target, so the Docker Hub-published apitest-esignet image is exposed to
 # the same risk unless that job (or a reusable workflow it calls) already
 # targets `runtime` explicitly.
