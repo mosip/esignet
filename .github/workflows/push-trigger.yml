@@ -281,55 +281,130 @@ jobs:
       RELEASE_DOCKER_HUB: ${{ secrets.RELEASE_DOCKER_HUB }}
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK }}
 
+  # The four test jobs below each start their own stack from docker-compose/ci, so they run in
+  # parallel and share no state. See docker-compose/ci/README.md.
+
+  # api-test, `api` and `e2e` surfaces, with eSignet on PostgreSQL.
   run-apitest-pr:
     if: github.event_name == 'pull_request' || github.event_name == 'push'
     runs-on: ubuntu-latest
-    # The conformance surface runs the OpenID suite's full plans, which is far longer than
-    # the api/e2e surfaces; cap it so a hung suite cannot hold a runner for the 6h default.
-    timeout-minutes: 150
+    timeout-minutes: 30
     permissions:
       contents: read
-
+    env:
+      COMPOSE_FILE: docker-compose/ci/docker-compose.yaml
+      APITEST_SURFACES: api,e2e
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
 
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: 21
-
-      - name: Setup the settings file for ossrh server
-        run: echo "<settings> <servers>  <server>  <id>ossrh</id>    <username>${{secrets.ossrh_user}}</username> <password>${{secrets.ossrh_secret}}</password> </server> </servers> <profiles> <profile>     <id>ossrh</id> <activation> <activeByDefault>true</activeByDefault> </activation>  <properties> <gpg.executable>gpg2</gpg.executable> <gpg.passphrase>${{secrets.gpg_secret}}</gpg.passphrase> </properties> </profile> <profile> <id>allow-snapshots</id>       <activation><activeByDefault>true</activeByDefault></activation> <repositories> <repository>        <id>snapshots-repo</id> <url>https://central.sonatype.com/repository/maven-snapshots</url> <releases><enabled>false</enabled></releases> <snapshots><enabled>true</enabled></snapshots> </repository>  <repository>         <id>releases-repo</id>  <url>https://central.sonatype.com/api/v1/publisher</url>         <releases><enabled>true</enabled></releases>         <snapshots><enabled>false</enabled></snapshots> </repository> <repository> <id>danubetech-maven-public</id> <url>https://repo.danubetech.com/repository/maven-public/</url> </repository> <repository> <id>nexus-snapshots</id> <url>https://oss.sonatype.org/content/repositories/snapshots</url> </repository> </repositories>  </profile> <profile> <id>sonar</id> <properties>  <sonar.sources>.</sonar.sources> <sonar.host.url>https://sonarcloud.io</sonar.host.url>  </properties> <activation> <activeByDefault>false</activeByDefault> </activation> </profile> </profiles> </settings>" > "$GITHUB_WORKSPACE/settings.xml"
-
-      - name: Build jar files for ui-test
+      # --wait blocks until every listed service reports healthy, because the test step
+      # below runs with --no-deps and skips its own depends_on health checks.
+      - name: Start the stack
         run: |
-          cd ui-test
-          mvn -B -U package -DskipTests -Dgpg.skip=true -Dmaven.gitcommitid.skip=true -s "$GITHUB_WORKSPACE/settings.xml"
+          docker compose up -d \
+            --wait --wait-timeout 600 --renew-anon-volumes \
+            database mock-identity-system esignet esignet-ui
+
+      - name: Run API Tests
+        run: docker compose up --no-deps --exit-code-from apitest apitest
+
+      - name: Publish test report
+        if: always()
+        uses: ./.github/actions/publish-test-report
+        with:
+          container: apitest
+          path: /home/esignet/test-report
+          artifact: esignet-api-test-report
+
+      - name: Print esignet-service logs
+        if: always()
+        run: docker logs esignet-service
+
+      - name: Print all service logs
+        if: always()
+        run: docker compose logs
+
+      - name: Shutdown
+        if: always()
+        run: docker compose down -v --remove-orphans
+
+  # The same API tests with eSignet on MySQL.
+  run-apitest-mysql-pr:
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      APITEST_SURFACES: api,e2e
+      COMPOSE_FILE: docker-compose/ci/docker-compose.yaml:docker-compose/ci/docker-compose.mysql.yaml
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # --wait blocks until every listed service reports healthy, because the test step
+      # below runs with --no-deps and skips its own depends_on health checks.
+      - name: Start the stack
+        run: |
+          docker compose up -d \
+            --wait --wait-timeout 600 --renew-anon-volumes \
+            database database-mysql mock-identity-system esignet esignet-ui
+
+      - name: Run API Tests
+        run: docker compose up --no-deps --exit-code-from apitest apitest
+
+      - name: Publish test report
+        if: always()
+        uses: ./.github/actions/publish-test-report
+        with:
+          container: apitest
+          path: /home/esignet/test-report
+          artifact: esignet-api-mysql-test-report
+
+      - name: Print esignet-service logs
+        if: always()
+        run: docker logs esignet-service
+
+      - name: Print all service logs
+        if: always()
+        run: docker compose logs
+
+      - name: Shutdown
+        if: always()
+        run: docker compose down -v --remove-orphans
+
+  # api-test, `conformance` surface: the OpenID suite's full plans. Report-only for now: failing
+  # modules raise a warning and do not fail the job. To enforce it, drop continue-on-error and the
+  # warning step.
+  run-conformance-pr:
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    env:
+      COMPOSE_FILE: docker-compose/ci/docker-compose.yaml
+      APITEST_SURFACES: conformance
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       # The suite's BASE_URL is localhost.emobix.co.uk, which resolves to 127.0.0.1 in public
       # DNS. Pin it locally so the run does not depend on the runner's resolver.
       - name: Map conformance suite hostname
         run: echo "127.0.0.1 localhost.emobix.co.uk" | sudo tee -a /etc/hosts
 
-      - name: Remove residual containers and volumes
+      # --wait blocks until every listed service reports healthy, because the test step
+      # below runs with --no-deps and skips its own depends_on health checks.
+      - name: Start the stack
         run: |
-          # Stale Postgres data (e.g. key aliases from an earlier esignet container) breaks
-          # esignet startup, so start every run from empty volumes.
-          docker compose -f docker-compose/docker-compose-ci.yaml down -v --remove-orphans
-          docker volume prune -af
-          docker volume ls
-
-      # --wait blocks until every listed service reports healthy, because the test steps
-      # below run with --no-deps and skip their own depends_on health checks.
-      - name: Start Full Stack
-        run: |
-          docker compose -f docker-compose/docker-compose-ci.yaml up -d \
+          docker compose up -d \
             --wait --wait-timeout 600 --renew-anon-volumes \
             database mock-identity-system esignet esignet-ui \
-            mock-relying-party-service mock-relying-party-ui \
             conformance-mongodb conformance-server conformance-esignet-proxy conformance-httpd
 
       # The suite images define no healthcheck, so --wait above only proves the containers
@@ -343,102 +418,25 @@ jobs:
             sleep 5
           done
           echo "::error::conformance suite not ready after 450s"
-          docker compose -f docker-compose/docker-compose-ci.yaml logs conformance-server conformance-httpd | tail -100
+          docker compose logs conformance-server conformance-httpd | tail -100
           exit 1
 
-      - name: Run API Tests
-        id: apitest
-        run: |
-          set +e
-          docker compose -f docker-compose/docker-compose-ci.yaml up --no-deps --exit-code-from apitest apitest
-          echo "apitest exited with code $? (not failing the job; see the report)"
+      - name: Run conformance tests
+        id: conformance
+        continue-on-error: true
+        run: docker compose up --no-deps --exit-code-from apitest apitest
 
-      - name: Copy reports from api test container
-        if: always()
-        run: |
-          mkdir -p ci-reports
-          CONTAINER_ID=$(docker ps -a --filter "name=apitest" --format "{{.ID}}" | head -n 1)
-          if [ -n "$CONTAINER_ID" ]; then
-            docker cp "$CONTAINER_ID":/home/esignet/test-report/. ci-reports || echo "No reports found"
-          else
-            echo "Apitest container not found"
-          fi
-          ls -R ci-reports || true
+      - name: Warn about conformance failures
+        if: steps.conformance.outcome == 'failure'
+        run: echo "::warning title=Conformance failures::The conformance run did not pass (report-only). See the esignet-conformance-test-report artifact."
 
-      - name: Sanitize api test report filenames
+      - name: Publish test report
         if: always()
-        run: |
-          find ci-reports -depth -name "*:*" -exec bash -c '
-            for f; do
-              mv "$f" "${f//:/_}"
-            done
-          ' _ {} +
-
-      - name: List API test report files and zip them
-        if: always()
-        run: |
-          echo "## API test report files" >> "$GITHUB_STEP_SUMMARY"
-          if [ -d ci-reports ] && [ -n "$(ls -A ci-reports)" ]; then
-            find ci-reports -type f | sort | sed 's/^/- /' | tee -a "$GITHUB_STEP_SUMMARY"
-            (cd ci-reports && zip -qr "../esignet-api-test-report.zip" .)
-          else
-            echo "No API test report files found" | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
-
-      - name: Upload api Test Report
-        if: always()
-        uses: actions/upload-artifact@v4
+        uses: ./.github/actions/publish-test-report
         with:
-          name: esignet-api-test-report
-          path: esignet-api-test-report.zip
-          if-no-files-found: warn
-      
-      - name: Run UI Tests
-        id: uitest
-        run: |
-          set +e
-          docker compose -f docker-compose/docker-compose-ci.yaml up --no-deps --exit-code-from ui-test ui-test
-          echo "ui-test exited with code $? (not failing the job; see the report)"
-
-      - name: Copy reports from ui test container
-        if: always()
-        run: |
-          mkdir -p ui-reports
-          CONTAINER_ID=$(docker ps -a --filter "name=uitest" --format "{{.ID}}" | head -n 1)
-          if [ -n "$CONTAINER_ID" ]; then
-            docker cp "$CONTAINER_ID":/home/mosip/test-output/. ui-reports || echo "No reports found"
-          else
-            echo "Uitest container not found"
-          fi
-          ls -R ui-reports || true
-
-      - name: Sanitize ui test report filenames
-        if: always()
-        run: |
-          find ui-reports -depth -name "*:*" -exec bash -c '
-            for f; do
-              mv "$f" "${f//:/_}"
-            done
-          ' _ {} +
-
-      - name: List UI test report files and zip them
-        if: always()
-        run: |
-          echo "## UI test report files" >> "$GITHUB_STEP_SUMMARY"
-          if [ -d ui-reports ] && [ -n "$(ls -A ui-reports)" ]; then
-            find ui-reports -type f | sort | sed 's/^/- /' | tee -a "$GITHUB_STEP_SUMMARY"
-            (cd ui-reports && zip -qr "../esignet-ui-test-report.zip" .)
-          else
-            echo "No UI test report files found" | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
-
-      - name: Upload Ui Test Report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: esignet-ui-test-report
-          path: esignet-ui-test-report.zip
-          if-no-files-found: warn
+          container: apitest
+          path: /home/esignet/test-report
+          artifact: esignet-conformance-test-report
 
       - name: Print esignet-service logs
         if: always()
@@ -446,9 +444,78 @@ jobs:
 
       - name: Print all service logs
         if: always()
-        run: docker compose -f docker-compose/docker-compose-ci.yaml logs
+        run: docker compose logs
 
       - name: Shutdown
         if: always()
-        run: docker compose -f docker-compose/docker-compose-ci.yaml down -v --remove-orphans
+        run: docker compose down -v --remove-orphans
 
+  # ui-test: browser tests through the mock relying party.
+  run-uitest-pr:
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      COMPOSE_FILE: docker-compose/ci/docker-compose.yaml
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: 21
+
+      # Same key as build-uitest-esignet-local. Without it the build downloads every dependency
+      # and takes over 10 minutes instead of about one.
+      - name: Cache local Maven repository
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-
+
+      - name: Setup the settings file for ossrh server
+        run: echo "<settings> <servers>  <server>  <id>ossrh</id>    <username>${{secrets.ossrh_user}}</username> <password>${{secrets.ossrh_secret}}</password> </server> </servers> <profiles> <profile>     <id>ossrh</id> <activation> <activeByDefault>true</activeByDefault> </activation>  <properties> <gpg.executable>gpg2</gpg.executable> <gpg.passphrase>${{secrets.gpg_secret}}</gpg.passphrase> </properties> </profile> <profile> <id>allow-snapshots</id>       <activation><activeByDefault>true</activeByDefault></activation> <repositories> <repository>        <id>snapshots-repo</id> <url>https://central.sonatype.com/repository/maven-snapshots</url> <releases><enabled>false</enabled></releases> <snapshots><enabled>true</enabled></snapshots> </repository>  <repository>         <id>releases-repo</id>  <url>https://central.sonatype.com/api/v1/publisher</url>         <releases><enabled>true</enabled></releases>         <snapshots><enabled>false</enabled></snapshots> </repository> <repository> <id>danubetech-maven-public</id> <url>https://repo.danubetech.com/repository/maven-public/</url> </repository> <repository> <id>nexus-snapshots</id> <url>https://oss.sonatype.org/content/repositories/snapshots</url> </repository> </repositories>  </profile> <profile> <id>sonar</id> <properties>  <sonar.sources>.</sonar.sources> <sonar.host.url>https://sonarcloud.io</sonar.host.url>  </properties> <activation> <activeByDefault>false</activeByDefault> </activation> </profile> </profiles> </settings>" > "$GITHUB_WORKSPACE/settings.xml"
+
+      - name: Build jar files for ui-test
+        run: |
+          cd ui-test
+          mvn -B -U package -DskipTests -Dgpg.skip=true -Dmaven.gitcommitid.skip=true -s "$GITHUB_WORKSPACE/settings.xml"
+
+      # --wait blocks until every listed service reports healthy, because the test step
+      # below runs with --no-deps and skips its own depends_on health checks.
+      - name: Start the stack
+        run: |
+          docker compose up -d \
+            --wait --wait-timeout 600 --renew-anon-volumes \
+            database mock-identity-system esignet esignet-ui \
+            mock-relying-party-service mock-relying-party-ui
+
+      - name: Run UI Tests
+        run: docker compose up --no-deps --exit-code-from ui-test ui-test
+
+      - name: Publish test report
+        if: always()
+        uses: ./.github/actions/publish-test-report
+        with:
+          container: uitest
+          path: /home/mosip/test-output
+          artifact: esignet-ui-test-report
+
+      - name: Print esignet-service logs
+        if: always()
+        run: docker logs esignet-service
+
+      - name: Print all service logs
+        if: always()
+        run: docker compose logs
+
+      - name: Shutdown
+        if: always()
+        run: docker compose down -v --remove-orphans

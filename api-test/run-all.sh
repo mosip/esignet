@@ -199,9 +199,10 @@ conf_json=""
 if [[ ",$SURFACES," == *",conformance,"* ]]; then
   echo "-- conformance surface --"
   wait_for_suite
-  # Capture stdout to learn the report path; the orchestrator exits non-zero on
-  # failures, which is fine here — we still want to consolidate what it produced.
-  conf_out="$(run_conformance -config "$CONFIG")" || echo "(conformance run reported failures)"
+  # Capture stdout to learn the report path. A non-zero exit still consolidates what
+  # was produced, but must fail the run: an aborted run writes a partial report, and
+  # if the modules it did finish all passed, consolidate alone would exit 0.
+  conf_out="$(run_conformance -config "$CONFIG")" || { echo "(conformance reported failures or did not complete)"; surface_failed=1; }
   printf '%s\n' "$conf_out"
   conf_html="$(printf '%s\n' "$conf_out" | sed -n 's/^report: //p' | tail -1)"
   [[ -n "$conf_html" ]] && conf_json="${conf_html%.html}.json"
@@ -250,7 +251,7 @@ run_consolidate "${args[@]}"
 consolidate_rc=$?
 
 if (( surface_failed )); then
-  echo "one or more surfaces failed to run to completion — see above" >&2
+  echo "one or more surfaces had failures or did not run to completion — see above" >&2
   exit 1
 fi
 exit "$consolidate_rc"

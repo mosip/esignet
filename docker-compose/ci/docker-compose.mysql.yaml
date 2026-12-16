@@ -1,0 +1,55 @@
+# Runs the CI stack with eSignet on MySQL. Use it on top of docker-compose.yaml:
+#
+#   docker compose -f docker-compose.yaml -f docker-compose.mysql.yaml up ...
+#
+# Only eSignet's own database moves. The mock identity system stays on PostgreSQL, so `database`
+# still runs (and still holds an unused eSignet schema).
+services:
+  database-mysql:
+    container_name: mysql-db
+    image: "mysql:8.4"
+    network_mode: host
+    # 3307: a MySQL already installed on the host would own 3306.
+    command: ["--port=3307", "--mysqlx=OFF", "--default-time-zone=+00:00"]
+    environment:
+      - MYSQL_ROOT_PASSWORD=rootlocaltest
+      - ESIGNET_DB_PASSWORD=localtest
+    volumes:
+      - ../../db_scripts/mysql/mosip_esignet:/opt/esignet-db:ro
+      - ../init-mysql.sh:/docker-entrypoint-initdb.d/01-init-mysql.sh:ro
+      - ./init-mysql-clients.sh:/docker-entrypoint-initdb.d/02-init-mysql-clients.sh:ro
+      - ./init.sql:/opt/init-postgres.sql:ro
+    healthcheck:
+      # TCP check: the temporary init-time server has networking disabled, so
+      # this only passes after initialization has finished.
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -P 3307 --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  wallet-issuers:
+    image: "mysql:8.4" # has openssl and mysql
+    environment:
+      - DB_DRIVER=mysql
+      - MYSQL_HOST=127.0.0.1
+      - MYSQL_TCP_PORT=3307
+      - MYSQL_USER=esignetuser
+      - MYSQL_PWD=localtest
+      - MYSQL_DATABASE=mosip_esignet
+    depends_on:
+      database-mysql:
+        condition: service_healthy
+
+  esignet:
+    environment:
+      - DB_DRIVER=mysql
+      - DATABASE_HOST=127.0.0.1
+      - DATABASE_PORT=3307
+      - DATABASE_NAME=mosip_esignet
+      - DATABASE_USERNAME=esignetuser
+      - DATABASE_PASSWORD=localtest
+      # On MySQL the "schema" is the database name.
+      - KEYMANAGER_DB_SCHEMA=mosip_esignet
+    depends_on:
+      database-mysql:
+        condition: service_healthy

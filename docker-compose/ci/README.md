@@ -1,7 +1,7 @@
 # API & UI test automation on pull requests
 
-How the `run-apitest-pr` CI job brings up eSignet with Docker Compose and runs the API and UI
-test suites against it, and how the "ChromeDriver not available" failure in the UI tests was fixed.
+How the `run-apitest-pr`, `run-apitest-mysql-pr`, `run-conformance-pr` and `run-uitest-pr` CI jobs bring up
+eSignet with Docker Compose and run the API, conformance and UI test suites against it, and how the "ChromeDriver not available" failure in the UI tests was fixed.
 
 Issue: **#2618**
 
@@ -21,38 +21,60 @@ Issue: **#2618**
 
 ## What runs in CI
 
-The `run-apitest-pr` job in [`.github/workflows/push-trigger.yml`](../.github/workflows/push-trigger.yml)
-runs on every push and pull request, on `ubuntu-latest`:
+Four jobs in [`.github/workflows/push-trigger.yml`](../../.github/workflows/push-trigger.yml) run on every
+push and pull request, on `ubuntu-latest`. Each has its own runner and starts its own stack from
+[`docker-compose.yaml`](docker-compose.yaml), so they run in parallel and share no state:
 
-1. **Build the ui-test jar** with `mvn package` in `ui-test/` (the ui-test image copies it from `target/`).
-2. **Remove residual containers and volumes** so the run starts from an empty database (see
-   [Clean volumes on every run](#clean-volumes-on-every-run)).
-3. **Start the stack** (including the conformance suite) with [`docker-compose-ci.yaml`](docker-compose-ci.yaml): Postgres, mock identity
-   system, esignet, esignet-ui, mock relying party service and UI.
-4. **Wait** for the conformance suite's `/api/runner/available` to return 200. The suite's four
-   clients (`conformance-oidcc-client-1/2`, `conformance-fapi2-client-1/2`) are already seeded into
-   the database by [`init-ci.sql`](init-ci.sql); their private keys are in
-   [`conformance-suite-private/`](conformance-suite-private) (CI-only throwaway keys), mounted into `apitest`.
-5. **Wait** until `http://localhost:8080/health` returns `ok`.
-6. **Run the API tests** (`apitest` service), copy and upload the report.
-7. **Run the UI tests** (`ui-test` service), copy and upload the report.
-8. **Print logs** and shut the stack down, removing its volumes.
+| Job | Runs | Extra services | When tests fail |
+|---|---|---|---|
+| `run-apitest-pr` | `api-test` surfaces `api`, `e2e` | — | Job fails |
+| `run-apitest-mysql-pr` | The same, with eSignet on MySQL | MySQL | Job fails |
+| `run-conformance-pr` | `api-test` surface `conformance` | Conformance suite | Warning only, job passes |
+| `run-uitest-pr` | `ui-test` | Mock relying party service and UI | Job fails |
 
-Test failures do **not** fail the job. Each suite's exit code is printed in the log, and the result
-is read from the reports (see [Test reports](#test-reports)). The job still fails if the jar
-build fails, the stack does not start, or esignet never becomes healthy.
+All four start Postgres, the mock identity system, esignet and esignet-ui, then:
+
+1. **Start the stack** and wait until every service is healthy. A new runner starts with an empty
+   database (see [Clean volumes on every run](#clean-volumes-on-every-run)).
+2. **Run the tests**, then copy and upload the report.
+3. **Print logs** and shut the stack down, removing its volumes.
+
+`run-uitest-pr` first builds the ui-test jar with `mvn package` in `ui-test/` (the ui-test image copies
+it from `target/`), using the Maven cache it shares with `build-uitest-esignet-local`.
+
+`run-apitest-mysql-pr` adds [`docker-compose.mysql.yaml`](docker-compose.mysql.yaml) to the stack. It
+points eSignet at MySQL 8.4, with the schema from `db_scripts/mysql/mosip_esignet` and the same test
+clients as PostgreSQL, read from `init.sql`. The mock identity system stays on PostgreSQL. The
+other jobs test eSignet on PostgreSQL only.
+
+`run-conformance-pr` also waits for the suite's `/api/runner/available` to return 200. The suite's four
+clients (`conformance-oidcc-client-1/2`, `conformance-fapi2-client-1/2`) are already seeded into
+the database by [`init.sql`](init.sql); their private keys are in
+[`conformance-suite-private/`](conformance-suite-private) (CI-only throwaway keys), mounted into `apitest`.
+
+What makes each suite exit non-zero:
+
+- **API and conformance:** any failed or errored case, or a surface that did not run to completion.
+- **UI:** any failed scenario, or a run in which no scenario was executed. Skipped scenarios do not
+  count, and neither do failures in the client/identity setup suites (logged as a warning): the stack
+  has no Keycloak, so client creation cannot succeed here and the scenarios that need it are skipped.
+
+Every job, including `run-conformance-pr`, also fails if its stack does not start.
+
+Known issues do not fail either suite. List them in `known_issues` in the API config
+(`api-test/data/config/config.mock.json`) or in `ui-test/src/main/resources/config/Known_Issues.txt`.
 
 ### Services
 
 | Service | Image | Host port | Notes |
 |---|---|---|---|
-| `database` | `postgres:16-bookworm` | 5455 (host) | Seeded by `init-ci.sql` |
+| `database` | `postgres:16-bookworm` | 5455 (host) | Seeded by `init.sql` |
 | `mock-identity-system` | `mosipqa/mock-identity-system:0.14.x` | 8082 | |
 | `wallet-issuers` | `postgres:16-bookworm` | — | One-shot, before `esignet`: creates the wallet scenarios' credential issuers |
 | `esignet` | built from `esignet-service/` | 8080 | `MOSIP_ESIGNET_AUTHN_PROVIDER=mock` |
-| `esignet-ui` | built from `oidc-ui/` | 3000 | nginx config: `nginx-ci.conf` |
+| `esignet-ui` | built from `oidc-ui/` | 3000 | nginx config: `nginx.conf` |
 | `mock-relying-party-service` | `mosipqa/mock-relying-party-service:0.14.x` | 8888 | |
-| `mock-relying-party-ui` | `mosipqa/mock-relying-party-ui:0.14.x` | 5000 | nginx config: `nginx-ci-mock.conf` |
+| `mock-relying-party-ui` | `mosipqa/mock-relying-party-ui:0.14.x` | 5000 | nginx config: `nginx-mock-rp.conf` |
 | `conformance-mongodb`, `conformance-server`, `conformance-httpd` | OpenID Conformance Suite (`SUITE_IMAGE_TAG`, default `release-v5.1.42`) | 8443 (httpd) | Bridge network; mirrors `api-test/docker-compose.yml` |
 | `conformance-esignet-proxy` | `alpine/socat` | — | Shares `conformance-server`'s network namespace and forwards its `localhost:3000` to the runner host, so the suite can reach eSignet at its real issuer URL |
 | `apitest` | built from `api-test/` | — | One-shot test run: `conformance`, `api` and `e2e` surfaces (override with `APITEST_SURFACES`) |
@@ -67,15 +89,18 @@ its dependencies' health checks.
 
 | File | Purpose |
 |---|---|
-| [`.github/workflows/push-trigger.yml`](../.github/workflows/push-trigger.yml) | New `run-apitest-pr` job |
-| [`docker-compose/docker-compose-ci.yaml`](docker-compose-ci.yaml) | The CI stack and both test runners |
-| [`docker-compose/conformance-suite-private/`](conformance-suite-private) | Suite plan configs (`esignet-config.json`, `esignet-fapi2-config.json`): client ids and PRIVATE JWKS for the four seeded conformance clients. Synthetic CI-only keys; the public halves are in `init-ci.sql` |
-| [`docker-compose/init-wallet-issuers.sh`](init-wallet-issuers.sh) | Run by `wallet-issuers`: generates two throwaway credential issuers for the wallet e2e scenarios and inserts the wallet row that trusts one of them. The keys exist only in Docker volumes |
-| [`docker-compose/init-ci.sql`](init-ci.sql) | Creates `mosip_esignet` and `mosip_mockidentitysystem`, key policies, the `esignet-mock-client` OIDC client and a mock identity (synthetic CI data) |
-| [`docker-compose/nginx-ci.conf`](nginx-ci.conf) | esignet-ui on port 3000; proxies `/v1/esignet/` and `/.well-known/*` to `localhost:8080` |
-| [`docker-compose/nginx-ci-mock.conf`](nginx-ci-mock.conf) | Mock RP UI on port 5000; proxies `/mock-relying-party-service/` to `localhost:8888` |
-| [`ui-test/Dockerfile`](../ui-test/Dockerfile) | Switched from Google Chrome to Debian Chromium (see below) |
-| [`ui-test/entrypoint.sh`](../ui-test/entrypoint.sh) | Unsets `DISPLAY` before starting the tests |
+| [`.github/workflows/push-trigger.yml`](../../.github/workflows/push-trigger.yml) | The four test jobs |
+| [`.github/actions/publish-test-report`](../../.github/actions/publish-test-report/action.yml) | Copies, lists, zips and uploads a suite's report |
+| [`docker-compose/ci/docker-compose.yaml`](docker-compose.yaml) | The CI stack and both test runners |
+| [`docker-compose/ci/docker-compose.mysql.yaml`](docker-compose.mysql.yaml) | Override that runs eSignet on MySQL |
+| [`docker-compose/ci/init-mysql-clients.sh`](init-mysql-clients.sh) | Registers the test clients of `init.sql` in MySQL |
+| [`docker-compose/ci/conformance-suite-private/`](conformance-suite-private) | Suite plan configs (`esignet-config.json`, `esignet-fapi2-config.json`): client ids and PRIVATE JWKS for the four seeded conformance clients. Synthetic CI-only keys; the public halves are in `init.sql` |
+| [`docker-compose/ci/init-wallet-issuers.sh`](init-wallet-issuers.sh) | Run by `wallet-issuers`: generates two throwaway credential issuers for the wallet e2e scenarios and inserts the wallet row that trusts one of them. The keys exist only in Docker volumes |
+| [`docker-compose/ci/init.sql`](init.sql) | Creates `mosip_esignet` and `mosip_mockidentitysystem`, key policies, the `esignet-mock-client` OIDC client and a mock identity (synthetic CI data) |
+| [`docker-compose/ci/nginx.conf`](nginx.conf) | esignet-ui on port 3000; proxies `/v1/esignet/` and `/.well-known/*` to `localhost:8080` |
+| [`docker-compose/ci/nginx-mock-rp.conf`](nginx-mock-rp.conf) | Mock RP UI on port 5000; proxies `/mock-relying-party-service/` to `localhost:8888` |
+| [`ui-test/Dockerfile`](../../ui-test/Dockerfile) | Switched from Google Chrome to Debian Chromium (see below) |
+| [`ui-test/entrypoint.sh`](../../ui-test/entrypoint.sh) | Unsets `DISPLAY` before starting the tests |
 
 ---
 
@@ -113,7 +138,7 @@ set.
 
 ### Fix
 
-[`ui-test/Dockerfile`](../ui-test/Dockerfile) now:
+[`ui-test/Dockerfile`](../../ui-test/Dockerfile) now:
 
 - uses **`debian:trixie-slim`** as the base and copies the Java 21 runtime in from
   `eclipse-temurin:21-jre`. Debian rather than Ubuntu because Ubuntu ships Chromium only as a
@@ -122,7 +147,7 @@ set.
   and the two packages always have matching versions;
 - sets `CHROME_BIN=/usr/bin/chromium` and `CHROMEDRIVER_PATH=/usr/bin/chromedriver`;
 - downloads `kubectl` for the build architecture (`TARGETARCH`) instead of always amd64;
-- no longer sets `DISPLAY`, and [`entrypoint.sh`](../ui-test/entrypoint.sh) runs `unset DISPLAY` before
+- no longer sets `DISPLAY`, and [`entrypoint.sh`](../../ui-test/entrypoint.sh) runs `unset DISPLAY` before
   starting Java.
 
 No Java changes were needed. `BaseTestUtil` already looks for `/usr/bin/chromium` and
@@ -180,34 +205,19 @@ container. Leftover data breaks esignet: the database still holds key aliases fr
 esignet container, while a new container starts with an empty keystore, and esignet exits with
 `pkcs12: certificate alias "..." not found`.
 
-The job therefore removes residual containers and volumes before starting the stack, and again at
-shutdown:
+Each CI job runs on a new GitHub-hosted runner, so it starts with no containers or volumes, and it
+removes its own at shutdown. When running locally or on a reused machine, do this before every run:
 
-```yaml
-- name: Remove residual containers and volumes
-  run: |
-    docker compose -f docker-compose/docker-compose-ci.yaml down -v --remove-orphans
-    docker volume prune -af
-    docker volume ls
-
-- name: Start Full Stack
-  run: docker compose -f docker-compose/docker-compose-ci.yaml up -d --renew-anon-volumes database ...
-
-- name: Shutdown
-  if: always()
-  run: docker compose -f docker-compose/docker-compose-ci.yaml down -v --remove-orphans
+```bash
+docker compose -f docker-compose/ci/docker-compose.yaml down -v --remove-orphans
 ```
 
 | Command | What it removes |
 |---|---|
 | `down -v --remove-orphans` | This stack's containers and their volumes, plus containers of services no longer in the compose file |
-| `docker volume prune -af` | **Every** unused volume on the machine, not only this stack's |
-| `docker volume ls` | Nothing; prints what is left, so the log shows the cleanup worked |
 | `up --renew-anon-volumes` | Gives any recreated container a new, empty anonymous volume instead of reusing the old one |
 
-`docker volume prune -af` is safe on GitHub-hosted runners, which start fresh for every job. Do not
-run it on a shared self-hosted runner or on your own machine, where it would also delete other
-projects' volumes. Locally, `down -v --remove-orphans` is enough.
+Do not use `docker volume prune -af` for this: it also deletes other projects' unused volumes.
 
 ### Building the ui-test jar
 
@@ -228,11 +238,13 @@ mvn -B -U package -DskipTests -Dgpg.skip=true -Dmaven.gitcommitid.skip=true -s "
 
 ## Test reports
 
-Both suites write reports that the job copies out of the container after the run:
+Every suite writes reports that its job copies out of the container after the run:
 
 | Suite | Path in container | Artifact |
 |---|---|---|
 | API | `/home/esignet/test-report` | `esignet-api-test-report` |
+| API on MySQL | `/home/esignet/test-report` | `esignet-api-mysql-test-report` |
+| Conformance | `/home/esignet/test-report` | `esignet-conformance-test-report` |
 | UI | `/home/mosip/test-output` | `esignet-ui-test-report` |
 
 For each suite the job:
@@ -265,22 +277,34 @@ From the repository root:
 
 # 2. Remove containers and volumes left from an earlier run
 #    (only this stack's; do not use `docker volume prune -af` locally)
-docker compose -f docker-compose/docker-compose-ci.yaml down -v --remove-orphans
+docker compose -f docker-compose/ci/docker-compose.yaml down -v --remove-orphans
 
 # 3. Start the stack and wait until everything is healthy
-docker compose -f docker-compose/docker-compose-ci.yaml up -d --wait --renew-anon-volumes \
+docker compose -f docker-compose/ci/docker-compose.yaml up -d --wait --renew-anon-volumes \
   database mock-identity-system esignet esignet-ui mock-relying-party-service mock-relying-party-ui
 
 # 4. Run the API tests
-docker compose -f docker-compose/docker-compose-ci.yaml up --exit-code-from apitest apitest
+docker compose -f docker-compose/ci/docker-compose.yaml up --exit-code-from apitest apitest
 
 # 5. Run the UI tests
-docker compose -f docker-compose/docker-compose-ci.yaml up --exit-code-from ui-test ui-test
+docker compose -f docker-compose/ci/docker-compose.yaml up --exit-code-from ui-test ui-test
 
 # 6. Copy the reports out, then tear everything down including volumes
 docker cp apitest:/home/esignet/test-report/. ci-reports
 docker cp uitest:/home/mosip/test-output/. ui-reports
-docker compose -f docker-compose/docker-compose-ci.yaml down -v --remove-orphans
+docker compose -f docker-compose/ci/docker-compose.yaml down -v --remove-orphans
+```
+
+To run the API tests with eSignet on MySQL, tear the stack down first, then add the override file to
+every command and start `database-mysql` too:
+
+```bash
+export COMPOSE_FILE=docker-compose/ci/docker-compose.yaml:docker-compose/ci/docker-compose.mysql.yaml
+docker compose up -d --wait --renew-anon-volumes \
+  database database-mysql mock-identity-system esignet esignet-ui
+APITEST_SURFACES=api,e2e docker compose up --no-deps --exit-code-from apitest apitest
+docker compose down -v --remove-orphans
+unset COMPOSE_FILE
 ```
 
 Quick checks once the stack is up:
@@ -306,7 +330,7 @@ docker run --rm --entrypoint bash ui-test:ci -c 'uname -m; chromium --version; c
 ```
 
 If the image is `linux/amd64` on an arm64 host, or shows Google Chrome, it is an old image. Rebuild
-with `docker compose -f docker-compose/docker-compose-ci.yaml build ui-test`.
+with `docker compose -f docker-compose/ci/docker-compose.yaml build ui-test`.
 
 ### `exec /home/mosip/entrypoint.sh: no such file or directory`
 
@@ -325,7 +349,7 @@ container starts with an empty keystore at `/opt/mosip/test.pfx`. Remove the sta
 its volumes and start again:
 
 ```bash
-docker compose -f docker-compose/docker-compose-ci.yaml down -v --remove-orphans
+docker compose -f docker-compose/ci/docker-compose.yaml down -v --remove-orphans
 ```
 
 The problem appears when only esignet is recreated (for example by `up` after a rebuild) while the

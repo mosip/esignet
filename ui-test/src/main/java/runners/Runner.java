@@ -49,6 +49,7 @@ import utils.EsignetConfigManager;
 import utils.EsignetUtil;
 import utils.ExtentReportManager;
 import utils.LanguageUtil;
+import utils.ScenarioResultListener;
 
 @RunWith(Cucumber.class)
 @CucumberOptions(
@@ -70,6 +71,7 @@ public class Runner extends AbstractTestNGCucumberTests {
 	public static String jarUrl = Runner.class.getProtectionDomain().getCodeSource().getLocation().getPath();
 	public static boolean skipAll = false;
 	public static Map<String, String> knownIssues = new ConcurrentHashMap<>();
+	private static final ScenarioResultListener RESULTS = new ScenarioResultListener(Runner.class);
 
 	@Override
 	@DataProvider(parallel = true, name = "scenarios")
@@ -333,7 +335,17 @@ public class Runner extends AbstractTestNGCucumberTests {
 			}
 		}
 
-		System.exit(setupFailed ? 1 : 0);
+		if (RESULTS.getSetupFailedCount() > 0) {
+			LOGGER.warning(RESULTS.getSetupFailedCount() + " setup test(s) failed (client/identity provisioning); "
+					+ "scenarios that need that data are skipped. This does not change the exit code.");
+		}
+		boolean successful = !setupFailed && RESULTS.isSuccessful();
+		if (!successful) {
+			LOGGER.severe("UI run failed: " + (setupFailed ? "the run stopped on an exception"
+					: RESULTS.getFailedCount() > 0 ? RESULTS.getFailedCount() + " scenario(s) failed"
+							: "no scenario was executed"));
+		}
+		System.exit(successful ? 0 : 1);
 	}
 
 	public static void suiteSetup(String runType) {
@@ -391,6 +403,7 @@ public class Runner extends AbstractTestNGCucumberTests {
 
 	private static void runTestNgSuite(File suiteFile) {
 		TestNG runner = new TestNG();
+		runner.addListener(RESULTS);
 		List<String> suitefiles = new ArrayList<>();
 		BaseTestCase.setReportName("esignet");
 		suitefiles.add(suiteFile.getAbsolutePath());
