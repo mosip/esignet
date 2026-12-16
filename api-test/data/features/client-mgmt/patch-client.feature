@@ -251,8 +251,9 @@ Feature: PATCH /client-mgmt/client/{clientId} — partially update a client
       """
     Then the response status should be 200
 
-    # An encryption JWK must additionally carry "alg", so the JWE key-management
-    # algorithm is never left for the server to guess. RSA-OAEP-256 is the
+    # An encryption JWK must carry a "kid" (so the client can pick the right key
+    # to decrypt a JWE) and an "alg", so the JWE key-management algorithm is
+    # never left for the server to guess. RSA-OAEP-256 is the
     # default supported algorithm.
     # "kid" is mandatory too: it names the key in the JWE header, so a client
     # with several encryption keys knows which one decrypts the response.
@@ -270,6 +271,7 @@ Feature: PATCH /client-mgmt/client/{clientId} — partially update a client
             "kty": "RSA",
             "n": "sXchDaQebHnPiGvyDOAT4saGEUetSyo9MKLOoWFsueri23bOdgWp4Dy1WlUzewbgBHod5pcM9H95GQRV3JDXboIRROSBigeC5yjU1hGzHHyXss8UDprecbAYxknTcQkhslANGRUZmdTOQ5qTRsLAt6BTYuyvVRdhS8exSZEy_c4gs_7svlJJQ4H9_NxsiIoLwAEk7-Q3UXERGYw_75IDrGA84-lA_-Ct4eTlXHBIY2EaV7t7LjJaynVJCpkv4LKjTTAumiGUIuQhrNhZLuF_RJLqHpM2kgWFLU7-VTdL1VbC2tejvcI2BlMkEpk1BzBZI0KQB0GaDWFLN-aEAw3vRw",
             "e": "AQAB",
+            "kid": "api-enc-key-1",
             "alg": "RSA-OAEP-256",
             "use": "enc",
             "kid": "api-test-enc"
