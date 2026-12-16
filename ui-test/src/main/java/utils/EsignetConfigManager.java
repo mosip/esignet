@@ -3,6 +3,9 @@ package utils;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Paths;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
@@ -15,6 +18,18 @@ import io.mosip.testrig.apirig.utils.ConfigManager;
 public class EsignetConfigManager extends io.mosip.testrig.apirig.utils.ConfigManager {
 
 	private static final Logger LOGGER = Logger.getLogger(EsignetConfigManager.class);
+
+	/**
+	 * The config.override file was given but could not be used. Unlike the other settings problems, this stops the
+	 * start-up: running the suite with a different configuration than the one asked for would hide the mistake.
+	 */
+	private static final class OverrideFileException extends RuntimeException {
+		private static final long serialVersionUID = 1L;
+
+		OverrideFileException(String message, Throwable cause) {
+			super(message, cause);
+		}
+	}
 
 	public static void init() {
 		Logger configManagerLogger = Logger.getLogger(ConfigManager.class);
@@ -37,6 +52,20 @@ public class EsignetConfigManager extends io.mosip.testrig.apirig.utils.ConfigMa
 				throw new RuntimeException("Failed to load config.properties file", e);
 			}
 
+			// Optional local overrides: -Dconfig.override=<path to a .properties file> is layered on top of the
+			// baked config.properties, so a local run needs no edit of the shared file and no rebuild.
+			String overrideFile = System.getProperty("config.override");
+			if (overrideFile != null && !overrideFile.isBlank()) {
+				Properties overrides = new Properties();
+				try (InputStream in = Files.newInputStream(Paths.get(overrideFile.trim()))) {
+					overrides.load(in);
+				} catch (IOException | InvalidPathException e) {
+					throw new OverrideFileException("Could not read the config.override file '" + overrideFile + "'", e);
+				}
+				configProps.putAll(overrides);
+				LOGGER.info("Applied " + overrides.size() + " settings from config.override=" + overrideFile.trim());
+			}
+
 			for (String key : configProps.stringPropertyNames()) {
 				moduleSpecificPropertiesMap.put(key, configProps.getProperty(key));
 			}
@@ -51,6 +80,11 @@ public class EsignetConfigManager extends io.mosip.testrig.apirig.utils.ConfigMa
 			overlaySystemProperty(moduleSpecificPropertiesMap, "mdsP12Path");
 			overlaySystemProperty(moduleSpecificPropertiesMap, "idaFirCertificate");
 			overlaySystemProperty(moduleSpecificPropertiesMap, "featureFilesToExecute");
+			overlaySystemProperty(moduleSpecificPropertiesMap, "walletLoginEnabled");
+			overlaySystemProperty(moduleSpecificPropertiesMap, "runPendingWalletScenarios");
+			overlaySystemProperty(moduleSpecificPropertiesMap, "runKnownGapScenarios");
+		} catch (OverrideFileException e) {
+			throw e;
 		} catch (Exception e) {
 			LOGGER.error(e.getMessage());
 		}

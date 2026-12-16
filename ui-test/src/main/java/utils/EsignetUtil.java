@@ -2255,7 +2255,13 @@ public class EsignetUtil extends AdminTestUtil {
 			String acrValues, String uiLocales, boolean includePkce) throws SecurityXSSException {
 
 		String baseUrl = EsignetConfigManager.getproperty("eSignetbaseurl");
-		String redirectUri = EsignetConfigManager.getproperty("baseurl") + "userprofile";
+		// redirect_uri must equal what the client registered; blank = the suite's usual <baseurl>userprofile.
+		String redirectUri = EsignetConfigManager.getProperty("authorizeRedirectUri", "").trim();
+		if (redirectUri.isEmpty()) {
+			redirectUri = EsignetConfigManager.getproperty("baseurl") + "userprofile";
+		}
+		// Clients that require PKCE: send code_challenge on every authorize request, not only on the PKCE scenarios.
+		includePkce = includePkce || parseConfiguredBoolean("authorizeUseCodeChallenge", false);
 		String nonce = String.valueOf(Calendar.getInstance().getTimeInMillis());
 
 		Charset utf8 = StandardCharsets.UTF_8;
