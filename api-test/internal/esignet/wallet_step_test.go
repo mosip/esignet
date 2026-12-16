@@ -21,10 +21,10 @@ type fakeWallet struct {
 func (f *fakeWallet) WalletStep(_ context.Context, step WalletStep, record func(result.HTTPCall)) (string, map[string]string, error) {
 	f.steps = append(f.steps, step)
 	if step.UserCodeRequired {
-		return "action_wallet_confirm", map[string]string{"user_code": "482913"}, nil
+		return "submit_user_code", map[string]string{"user_code": "482913"}, nil
 	}
 	record(result.HTTPCall{Label: "wallet: GET request object", Method: http.MethodGet, Status: http.StatusOK})
-	return "action_wallet_poll", nil, nil
+	return "wallet_login", nil, nil
 }
 
 // walletFlowServer is an eSignet stand-in whose flow goes ACR choice -> wallet step -> user code ->
@@ -45,7 +45,7 @@ func walletFlowServer(t *testing.T) (*httptest.Server, *[]map[string]any) {
 		n := len(bodies)
 		mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
-		walletActions := `[{"ref":"action_wallet_confirm"},{"ref":"action_wallet_poll"},{"ref":"BACK_BUTTON"}]`
+		walletActions := `[{"ref":"submit_user_code"},{"ref":"wallet_login"},{"ref":"BACK_BUTTON"}]`
 		userCodeInput := `[{"identifier":"user_code"}]`
 		switch n {
 		case 1: // ACR choice
@@ -83,7 +83,7 @@ func TestDriverHandsTheWalletStepToTheWallet(t *testing.T) {
 		t.Fatalf("wallet called %d times, want 2 (QR step, user-code step)", len(fw.steps))
 	}
 	if s := fw.steps[0]; s.DeepLink != "openid4vp://?request_uri=x" || s.Binding != "bind-1" || s.UserCodeRequired ||
-		strings.Join(s.Actions, ",") != "action_wallet_confirm,action_wallet_poll,BACK_BUTTON" {
+		strings.Join(s.Actions, ",") != "submit_user_code,wallet_login,BACK_BUTTON" {
 		t.Errorf("first wallet step = %+v", s)
 	}
 	if !fw.steps[1].UserCodeRequired {
@@ -94,11 +94,11 @@ func TestDriverHandsTheWalletStepToTheWallet(t *testing.T) {
 	if b[1]["action"] != "acr_wallet" {
 		t.Errorf("ACR step submitted %v, want acr_wallet (auth_factor wallet)", b[1]["action"])
 	}
-	if b[2]["action"] != "action_wallet_poll" || b[2]["inputs"] != nil {
-		t.Errorf("wallet step submitted %v with inputs %v, want action_wallet_poll and no inputs", b[2]["action"], b[2]["inputs"])
+	if b[2]["action"] != "wallet_login" || b[2]["inputs"] != nil {
+		t.Errorf("wallet step submitted %v with inputs %v, want wallet_login and no inputs", b[2]["action"], b[2]["inputs"])
 	}
 	in, _ := b[3]["inputs"].(map[string]any)
-	if b[3]["action"] != "action_wallet_confirm" || in["user_code"] != "482913" {
+	if b[3]["action"] != "submit_user_code" || in["user_code"] != "482913" {
 		t.Errorf("user-code step submitted %v %v", b[3]["action"], b[3]["inputs"])
 	}
 

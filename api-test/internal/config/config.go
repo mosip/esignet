@@ -195,6 +195,17 @@ type E2E struct {
 	// Exclude drops scenarios whose name matches any regex. Applied after
 	// Include, so it always wins.
 	Exclude []string `json:"exclude"`
+	// Wallet names the credential issuers the simulated wallet uses.
+	Wallet E2EWallet `json:"wallet"`
+}
+
+// E2EWallet holds the credential issuers of the wallet scenarios: PEM files with a private key and its
+// self-signed CA certificate. Both empty suits a deployment that does not enforce trusted issuers.
+type E2EWallet struct {
+	// TrustedIssuerFile is an issuer the wallet's verifier_client_config row lists.
+	TrustedIssuerFile string `json:"trusted_issuer_file"`
+	// UnlistedIssuerFile is an issuer in eSignet's trusted issuer directory that the row does not list.
+	UnlistedIssuerFile string `json:"unlisted_issuer_file"`
 }
 
 type Run struct {
@@ -425,6 +436,14 @@ func (c *Config) ValidateSurface(name string) error {
 		if _, err := os.Stat(c.E2E.Spec); err != nil {
 			return fmt.Errorf("e2e.spec %q not readable: %w", c.E2E.Spec, err)
 		}
+		if w := c.E2E.Wallet; w.UnlistedIssuerFile != "" {
+			if w.TrustedIssuerFile == "" {
+				return fmt.Errorf("e2e.wallet.unlisted_issuer_file needs e2e.wallet.trusted_issuer_file as well")
+			}
+			if w.UnlistedIssuerFile == w.TrustedIssuerFile {
+				return fmt.Errorf("e2e.wallet: trusted_issuer_file and unlisted_issuer_file must differ")
+			}
+		}
 		for _, group := range [][]string{c.E2E.Include, c.E2E.Exclude} {
 			for _, expr := range group {
 				if _, err := regexp.Compile(expr); err != nil {
@@ -499,6 +518,8 @@ func (c *Config) applyEnv() (int, error) {
 	envList(&c.E2E.AuthFactors, "E2E_AUTH_FACTORS", &n)
 	envList(&c.E2E.Include, "E2E_INCLUDE", &n)
 	envList(&c.E2E.Exclude, "E2E_EXCLUDE", &n)
+	envStr(&c.E2E.Wallet.TrustedIssuerFile, "E2E_WALLET_TRUSTED_ISSUER", &n)
+	envStr(&c.E2E.Wallet.UnlistedIssuerFile, "E2E_WALLET_UNLISTED_ISSUER", &n)
 
 	envList(&c.Run.Surfaces, "SURFACES", &n)
 	envStr(&c.Run.Profile, "TEST_PROFILE", &n)

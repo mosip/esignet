@@ -42,7 +42,8 @@ Exceptions:
 Other rules:
 
 - **Zero/negative = "not set"** for most integer settings, at every tier. Explicit exceptions that
-  honor an env var of `0` as "no limit": `DB_CONN_MAX_LIFETIME_SECS`, `REDIS_CONN_MAX_LIFETIME_SECS`.
+  honor an env var of `0` as "no limit": `DB_CONN_MAX_LIFETIME_SECS`, `REDIS_CONN_MAX_LIFETIME_SECS`,
+  and the two OpenID4VP settings noted in §13.
 - **`deployment.yaml` is strict** (`KnownFields(true)`) — an unrecognised key is a startup error.
 - **`${VAR}` expansion is `os.ExpandEnv`, not a shell** — plain `${VAR}` works; `${VAR:-default}`
   silently expands to `""`. Same rule applies to the flow/layout/theme YAML under `DATA_DIR`.
@@ -412,6 +413,27 @@ The provider is configured under `openid4vp` in `deployment.yaml`:
 | `MOSIP_ESIGNET_TRUSTED_ISSUERS_DIR` | `openid4vp.trusted_issuers.dir` | `<DATA_DIR>/trusted-issuers` |
 | `MOSIP_ESIGNET_TRUSTED_ISSUERS_CACHE_TTL_SECS` | `openid4vp.trusted_issuers.cache_ttl_secs` | `86400` |
 | — (no env override) | `openid4vp.verifier_client_config_cache_ttl_secs` | `3600` |
+
+Protocol settings. Each variable is `MOSIP_ESIGNET_OPENID4VP_` plus the name below, and each YAML key
+is the same name in lower case under `openid4vp`:
+
+| Variable suffix | Default | Purpose |
+|---|---|---|
+| `REQUEST_URI_METHOD` | `post` | `get` or `post`: the `request_uri_method` in the wallet deep link, i.e. how the wallet fetches the request object. `/openid4vp/request` serves both methods either way. Use `get` for wallets that do not support `post` |
+| `REQUEST_AUDIENCE` | `https://self-issued.me/v2` | `aud` claim of the request object |
+| `RESPONSE_ENC_VALUES` | `A128GCM,A256GCM` | Content encryption algorithms offered to the wallet (comma-separated; a list in YAML). Also accepted: `A192GCM`, `A128CBC-HS256`, `A192CBC-HS384`, `A256CBC-HS512` |
+| `REQUEST_VALIDITY_SECONDS` | `300` | Lifetime of the request object |
+| `STATE_TTL_SECONDS` | `300` | How long a pending wallet login is kept |
+| `LEEWAY_SECONDS` | `0` | Clock skew tolerated when validating the credential and key binding |
+| `KEY_BINDING_MAX_AGE_SECONDS` | `0` | Rejects key-binding proofs older than this; `0` = no limit |
+| `RESULT_TOKEN_VALIDITY_SECONDS` | `jwt.validity_period` | Lifetime of the internal token that carries the result into the login flow |
+| `RESPONSE_CODE_TTL_SECONDS` | `60` | How long the wallet redirect's `response_code` can be exchanged |
+| `USER_CODE_TTL_SECONDS` | `60` | How long the user code can be entered |
+| `USER_CODE_MAX_ATTEMPTS` | `2` | Wrong user codes after which the login fails |
+
+An unsupported `REQUEST_URI_METHOD` or `RESPONSE_ENC_VALUES` entry stops startup. For `LEEWAY_SECONDS`
+and `KEY_BINDING_MAX_AGE_SECONDS`, an env var of `0` overrides a YAML value. Trusted-issuer enforcement
+is set per wallet, with `enforce_trusted_issuer` in the row's `additional_config` (on by default).
 
 **Trusted issuer directory.** Each trusted issuer CA certificate is a PEM file in
 `openid4vp.trusted_issuers.dir` named `<thumbprint>.pem`, where the thumbprint is the lowercase hex

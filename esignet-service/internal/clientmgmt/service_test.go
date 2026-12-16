@@ -491,13 +491,35 @@ func (ts *ServiceTestSuite) TestCreateClient() {
 func (ts *ServiceTestSuite) TestUpdateClient() {
 	t := ts.T()
 
-	t.Run("validation error", func(t *testing.T) {
-		q := &fakeQuerier{}
-		s := newLockedTestService(t, q, nil, 0, nil)
+	// Calls the service directly, so no database access is expected: an invalid body must be reported before
+	// the client is looked up, whether or not the client exists.
+	t.Run("validation error is reported before the lookup", func(t *testing.T) {
+		s := newLockedTestService(t, &fakeQuerier{}, nil, 0, nil)
 		req := validUpdateRequest()
-		req.Status = "not-a-status"
-		_, err := s.UpdateClient(context.Background(), ProfileOIDC, "client-1", req)
-		require.Error(t, err)
+		req.Claims = nil
+		_, err := s.Service.UpdateClient(context.Background(), ProfileOIDC, "missing", req)
+		var ve *ValidationError
+		require.ErrorAs(t, err, &ve)
+		require.Equal(t, "invalid_claim", ve.Code)
+	})
+
+	t.Run("JWE response type depends on the stored encPublicKey", func(t *testing.T) {
+		req := validUpdateRequest()
+		req.ClientNameLangMap = map[string]string{"eng": "Test App"}
+		req.AdditionalConfig = json.RawMessage(`{"userinfo_response_type":"JWE"}`)
+
+		row := existingClientRow()
+		row.EncPublicKey = sql.NullString{}
+		s := newLockedTestService(t, &fakeQuerier{getRow: row}, nil, 0, nil)
+		_, err := s.UpdateClient(context.Background(), ProfileClient, "client-1", req)
+		var ve *ValidationError
+		require.ErrorAs(t, err, &ve)
+		require.Equal(t, "invalid_additional_config", ve.Code)
+
+		row.EncPublicKey = sql.NullString{String: `{"kty":"RSA"}`, Valid: true}
+		s = newLockedTestService(t, &fakeQuerier{getRow: row, updateRow: row}, nil, 0, nil)
+		_, err = s.UpdateClient(context.Background(), ProfileClient, "client-1", req)
+		require.NoError(t, err)
 	})
 
 	t.Run("success normalizes status and invalidates cache", func(t *testing.T) {

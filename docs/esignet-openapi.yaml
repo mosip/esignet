@@ -2515,8 +2515,8 @@ paths:
                   description: |-
                     Returned after `acr_wallet` and on every `action_wallet_poll` until the wallet answers.
                     `openid4vpWalletUri` is the complete deep link to render as a QR code (or open on a mobile device);
-                    `openid4vpClientId` and `openid4vpRequestUri` are its parts, and its `request_uri_method` (`get` by
-                    default, or `post`, per deployment configuration) tells the wallet how to call "/openid4vp/request". If `mosip:idp:acr:linked-wallet` is the only
+                    `openid4vpClientId` and `openid4vpRequestUri` are its parts, and its `request_uri_method` (`get`
+                    or `post`) tells the wallet how to call "/openid4vp/request", which serves both. If `mosip:idp:acr:linked-wallet` is the only
                     ACR on the request, the engine skips the ACR screen and the first "/flow/execute" call already returns
                     this step. Keep `openid4vpBinding` in the browser: the "/user-code" page sends it
                     to "/openid4vp/response-code" to prove the user came back on the same device.
@@ -2543,7 +2543,7 @@ paths:
                       additionalData:
                         openid4vpClientId: 'x509_san_dns:esignet.example.com'
                         openid4vpRequestUri: 'https://esignet.example.com/openid4vp/request?state=Zx8kQ2p...'
-                        openid4vpWalletUri: 'openid4vp://?client_id=x509_san_dns%3Aesignet.example.com&request_uri=https%3A%2F%2Fesignet.example.com%2Fopenid4vp%2Frequest%3Fstate%3DZx8kQ2p...&request_uri_method=get'
+                        openid4vpWalletUri: 'openid4vp://?client_id=x509_san_dns%3Aesignet.example.com&request_uri=https%3A%2F%2Fesignet.example.com%2Fopenid4vp%2Frequest%3Fstate%3DZx8kQ2p...&request_uri_method=post'
                         openid4vpBinding: 'p0Vb7Qd9...'
                 walletUserCodeRequired:
                   summary: Incomplete flow (wallet presentation verified on another device; user code required)
@@ -2683,8 +2683,9 @@ paths:
         the UI gets it from `data.additionalData.openid4vpRequestUri` of "/flow/execute".
 
         The deep link also carries `request_uri_method`, which tells the wallet how to fetch the request object:
-        `get` (this operation, the default) or `post` (the POST operation on this path). Which one is used is
-        set in the deployment's configuration.
+        `get` (this operation) or `post` (the POST operation on this path). The endpoint
+        always serves both methods; which one the deep link names is set by
+        the deployment (`MOSIP_ESIGNET_OPENID4VP_REQUEST_URI_METHOD`, default `post`).
 
         Returns a signed request object (JAR, `application/oauth-authz-req+jwt`) carrying the DCQL query for the
         credential to present, the `nonce`, `response_mode` (`direct_post.jwt`), the `response_uri`
@@ -2740,16 +2741,14 @@ paths:
       summary: Fetch the OpenID4VP request object (request_uri_method=post)
       operationId: postOpenID4VPRequestObject
       description: |-
-        Used instead of the GET operation when the deep link says `request_uri_method=post`; the deployment's
-        configuration decides which method the deep link asks for. The wallet POSTs to the same `request_uri`
-        (`state` stays in the query) and can send its capabilities and a nonce of its own, so the verifier can tailor
-        the request object to the wallet and the wallet can check that the request object is fresh.
+        The `request_uri_method=post` form of the GET operation. The endpoint serves both
+        methods, whichever one the deep link names. The wallet POSTs to the same `request_uri` (`state` stays in the query; a
+        `state` in the form body is ignored) and can send its capabilities and a nonce of its own, so it can check
+        that the request object is fresh. `wallet_metadata` is only checked to be a JSON object; it does not change
+        the request object.
 
         Returns a signed request object (JAR, `application/oauth-authz-req+jwt`) with the same claims as the GET
         operation. When the wallet sent `wallet_nonce`, the request object carries it in a `wallet_nonce` claim.
-
-        **Note**: not served by the current ThunderID engine build; it is planned for an upcoming engine release.
-        Until then deployments use `request_uri_method=get`.
 
         **Reference**: https://openid.net/specs/openid-4-verifiable-presentations-1_0.html#section-5.10
 
@@ -2784,7 +2783,7 @@ paths:
               schema:
                 type: string
         '400':
-          description: '`state` is missing or the form is malformed (EUDI-1001).'
+          description: '`state` is missing from the query, the form is malformed, or `wallet_metadata` is not a JSON object (EUDI-1001).'
           content:
             application/json:
               schema:

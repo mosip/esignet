@@ -362,8 +362,10 @@ standard library only). When `/flow/execute` shows the wallet step, the driver h
 the wallet, which
 
 1. fetches eSignet's signed request object (`GET` or `POST /openid4vp/request`, as the link's
-   `request_uri_method` says) and checks its `typ`, `x5c` signature, `client_id` and expiry;
-2. issues itself an SD-JWT VC (`dc+sd-jwt`) from a **self-signed issuer**, holding the claims the
+   `request_uri_method` says, unless the scenario overrides it) and checks its `typ`, `x5c` signature,
+   `client_id` and expiry, and after a `POST` that its own `wallet_nonce` is echoed;
+2. issues itself an SD-JWT VC (`dc+sd-jwt`) from the configured trusted issuer, or else a fresh
+   **self-signed issuer**, holding the claims the
    request's DCQL query asks for — by default `uin` = `esignet.identity.individual_id`;
 3. presents it, disclosing only the requested claims, with a key-binding JWT over the request's
    `nonce` and `client_id`;
@@ -385,6 +387,8 @@ The driver keeps polling the wallet step until the flow moves on (consent, or `C
 | `wallet` field | Meaning |
 |---|---|
 | `device` | `same` (default): the user comes back to the login browser, whose binding completes the login. `other`: the login browser is asked for the user code |
+| `request_uri_method` | `get` or `post`: fetch the request object with this method instead of the deep link's. eSignet serves both, but its deep link names only one (`MOSIP_ESIGNET_OPENID4VP_REQUEST_URI_METHOD`), so one scenario pins each |
+| `issuer` | Who issues the credential: `trusted`, `trusted_chain` (certified by the trusted issuer through an intermediate CA), `unlisted` or `unknown` (fresh self-signed); see [Trusted issuers](#trusted-issuers). Default: the configured trusted issuer, or else a fresh self-signed one |
 | `decline` | The wallet refuses (`error=access_denied`) |
 | `user_code` | Typed instead of the issued code (`device: "other"` only) — a wrong-code case |
 | `subject_claim` | The claim (dotted path) the verifier identifies the holder by; the wallet puts the configured individual id there. Default: the single claim the request's DCQL query asks for, so it follows the deployment's verifier configuration. Required when the query asks for more than one claim |
@@ -410,10 +414,28 @@ eSignet's codes — `FET-1079` (presentation or holder rejected), `FET-1121` (wr
 *"a valid credential for an unknown individual"* is accepted by `/openid4vp/response` and then
 refused by the authn provider, which also ends in `FET-1079`.
 
+#### Trusted issuers
+
+Scenarios that set `wallet.issuer` test `verifier_client_config.trusted_issuers`: a credential signed by
+the listed certificate, or chaining to it, is accepted; one from an unknown issuer, or from a CA that is
+in eSignet's trusted issuer directory but not in the row, is rejected with `EUDI-1003`. Each also checks
+that the request's `trusted_authorities` names the listed issuer and not the unlisted one.
+
+They run only when the config names the issuers' key files, and are otherwise reported as skipped:
+
+| Config key | Issuer |
+|---|---|
+| `e2e.wallet.trusted_issuer_file` | Listed in the wallet row. Set it only when the row enforces trusted issuers. Every wallet scenario then uses this issuer by default |
+| `e2e.wallet.unlisted_issuer_file` | In the trusted issuer directory, but not in the row |
+
+Each file is PEM: a P-256 PKCS#8 private key and its self-signed `CA:TRUE` certificate with a URI SAN.
+The CI stack generates both each time it starts from empty volumes, with
+[`docker-compose/init-wallet-issuers.sh`](../../docker-compose/init-wallet-issuers.sh), so no private key is committed.
+
 **What the target needs.**
 
-- A verifier configuration that accepts a self-issued credential: trusted-issuer checks off, or the
-  harness issuer's certificate among the trust anchors. The DCQL query decides which claims the
+- A verifier configuration that accepts the harness's credential: either trusted-issuer checks off, or
+  the harness given an issuer the wallet row lists (see [Trusted issuers](#trusted-issuers)). The DCQL query decides which claims the
   wallet presents; the subject claim (whatever the verifier's DCQL query asks for, e.g. `personal_administrative_number`) must hold an individual the ID system knows.
 - An authn provider that accepts wallet credentials — the `mock` provider with mock-identity-system
   (`kyc-auth` `tokens`). So wallet scenarios ship in the `mock` file only.

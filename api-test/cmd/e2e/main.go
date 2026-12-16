@@ -20,6 +20,7 @@ import (
 	"github.com/mosip/esignet/api-test/internal/e2e"
 	"github.com/mosip/esignet/api-test/internal/esignet"
 	"github.com/mosip/esignet/api-test/internal/result"
+	"github.com/mosip/esignet/api-test/internal/wallet"
 	"github.com/mosip/esignet/api-test/internal/wsotp"
 )
 
@@ -113,6 +114,20 @@ func main() {
 		logger.Printf("dynamic OTP: listening on mock-SMTP for recipient %q", es.OTP.RecipientEmail)
 	}
 
+	// Credential issuers for the wallet scenarios. A configured file that does not load is an error, not
+	// a skip: otherwise a bad path would quietly drop the trusted-issuer scenarios.
+	var issuers e2e.WalletIssuers
+	for path, dst := range map[string]**wallet.Issuer{
+		cfg.E2E.Wallet.TrustedIssuerFile: &issuers.Trusted, cfg.E2E.Wallet.UnlistedIssuerFile: &issuers.Unlisted,
+	} {
+		if path == "" {
+			continue
+		}
+		if *dst, err = wallet.LoadIssuer(path); err != nil {
+			logger.Fatalf("wallet issuer: %v", err)
+		}
+	}
+
 	runner := &e2e.Runner{
 		Base:               base,
 		Issuer:             disco.Issuer,
@@ -135,6 +150,7 @@ func main() {
 		AuthPartnerID:      es.PMS.AuthPartnerID,
 		PolicyID:           es.PMS.PolicyID,
 		PMSClientAPI:       es.PMS.ClientAPI,
+		WalletIssuers:      issuers,
 	}
 
 	rows := runner.Run(ctx, spec)

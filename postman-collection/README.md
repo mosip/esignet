@@ -65,7 +65,7 @@ For the OTP/password branches, the server's `MOSIP_ESIGNET_AUTHN_PROVIDER` must 
 
 #### Linked-wallet branch (OpenID4VP)
 
-Flow execute — select wallet → Wallet — get request object → Wallet — submit VP response → Wallet — exchange response code → Flow execute — wallet poll → (Flow execute — wallet user code) → Flow execute — consent → …
+Flow execute — select wallet → Wallet — get request object → (Wallet — get request object (POST) → Wallet — get request object (POST, invalid metadata)) → Wallet — submit VP response → Wallet — exchange response code → Flow execute — wallet poll → (Flow execute — wallet user code) → Flow execute — consent → …
 
 If `mosip:idp:acr:linked-wallet` is the client's **only** ACR, the engine skips the ACR screen and **Flow execute — start** already lands on the wallet step. Skip **select wallet** and run **Flow execute — wallet poll** first instead; it stores the same QR data.
 
@@ -73,6 +73,8 @@ If `mosip:idp:acr:linked-wallet` is the client's **only** ACR, the engine skips 
 |------|-------------------|-------------------------|
 | **Flow execute — select wallet** | Login UI, user picks *Wallet* (`acr_wallet`) | QR data in `data.additionalData`; stores `wallet_request_uri`, `wallet_state`, `wallet_binding`, and `wallet_deep_link` (the QR payload, also logged to the console) |
 | **Wallet — get request object** | Wallet, after scanning the QR | `GET /openid4vp/request`: signed JAR with `response_type=vp_token`, `response_uri`, `nonce`, `dcql_query`, matching `state`; stores `wallet_nonce` |
+| **Wallet — get request object (POST)** | Wallet, when the deep link says `request_uri_method=post` | `POST /openid4vp/request` with `wallet_metadata` and a fresh `wallet_nonce` form field: same checks as the GET, plus the wallet's nonce echoed in the `wallet_nonce` claim. The endpoint serves both methods, whichever one the deep link names |
+| **Wallet — get request object (POST, invalid metadata)** | Misbehaving wallet | `wallet_metadata` that is not a JSON object is rejected with 400 `EUDI-1001`; the pending request is unaffected |
 | **Wallet — submit VP response** | Wallet, posting the presentation | `POST /openid4vp/response` with `response={{wallet_vp_response}}`; stores `wallet_response_code` from the `redirect_uri` fragment. **Skipped unless `wallet_vp_response` is set** |
 | **Wallet — decline (negative)** | Wallet, user refuses | `POST /openid4vp/response` with `error=access_denied`. **Opt-in: set `wallet_decline=true`**; the next poll must end with `FET-1079` |
 | **Wallet — exchange response code** | eSignet `/user-code` page | `POST /openid4vp/response-code`. With `wallet_binding` (same device) the request completes; clear `wallet_binding` to get a `user_code` (cross device), stored in `wallet_user_code`. Skipped unless `wallet_response_code` is set |
@@ -84,7 +86,7 @@ Postman cannot act as the wallet itself: the response is an SD-JWT VC with a hol
 - **Test wallet / tool**: generate the encrypted response for the current request object and paste it into `wallet_vp_response`, then run the remaining steps.
 - **Real wallet**: open `wallet_deep_link` (or a QR code of it) on the wallet device and present a credential. The wallet then opens `…/user-code?state=…#response_code=…`; copy the `response_code` into `wallet_response_code` and continue from **Wallet — exchange response code**.
 
-Without either, the branch still exercises **select wallet**, **get request object**, **wallet poll** (which keeps returning the QR data) and the opt-in decline test.
+Without either, the branch still exercises **select wallet**, **get request object** (GET and POST), **wallet poll** (which keeps returning the QR data) and the opt-in decline test.
 
 **Server requirements:** the client's `authContextRefs` includes `mosip:idp:acr:linked-wallet`, and the verifier configuration (`VCVerifierClientConfigProvider`) knows the `presentation_definition_id` of the flow's `openid4vp_verify` node.
 

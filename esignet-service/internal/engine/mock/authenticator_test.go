@@ -186,20 +186,28 @@ func (ts *AuthenticatorTestSuite) TestAuthenticate() {
 		defer server.Close()
 
 		p := newTestProvider(t, server.URL, "http://unused", "http://unused")
-		// The engine's OpenID4VPVerifyExecutor passes the credential's subject claim as the
-		// individual ID and the verified presentation under the "openid4vp" credential.
-		identifiers := map[string]interface{}{identifierKeyIndividualID: "8267411571"}
+		// The engine's OpenID4VPVerifyExecutor passes nil identifiers: the holder is the subject of
+		// the "openid4vp" credential. ValidatedVP is the JSON value the wallet sent.
 		credentials := map[string]interface{}{credentialOpenID4VP: &struct {
 			Subject     string
-			ValidatedVP string
-		}{Subject: "8267411571", ValidatedVP: "issuer-jwt~disclosure~kb-jwt"}}
-		result, svcErr := p.Authenticate(context.Background(), identifiers, credentials, metadataWithClientID("client-1"))
+			ValidatedVP json.RawMessage
+		}{Subject: "8267411571", ValidatedVP: json.RawMessage(`"issuer-jwt~disclosure~kb-jwt"`)}}
+		result, svcErr := p.Authenticate(context.Background(), nil, credentials, metadataWithClientID("client-1"))
 		require.Nil(t, svcErr)
 		require.Equal(t, "psut-3", result.EntityReferenceToken)
+		require.Contains(t, result.AttributeToken, "kyc-token-3||8267411571||")
 		require.Equal(t, "8267411571", got.IndividualID)
 		require.Equal(t, []string{"issuer-jwt~disclosure~kb-jwt"}, got.Tokens)
 		require.Empty(t, got.Kbi)
 		require.NotEmpty(t, got.TransactionID)
+	})
+
+	t.Run("wallet (openid4vp) credential without a subject is rejected", func(t *testing.T) {
+		p := newTestProvider(t, "http://unused", "http://unused", "http://unused")
+		credentials := map[string]interface{}{credentialOpenID4VP: &openID4VPCredential{ValidatedVP: "issuer-jwt~kb-jwt"}}
+		result, svcErr := p.Authenticate(context.Background(), nil, credentials, metadataWithClientID("client-1"))
+		require.Nil(t, result)
+		require.Same(t, shared.InvalidIndividualIDError, svcErr)
 	})
 
 	t.Run("kyc-auth authStatus false returns authentication failed", func(t *testing.T) {
@@ -242,6 +250,30 @@ func (ts *AuthenticatorTestSuite) TestAuthenticate() {
 		require.Nil(t, result)
 		require.Same(t, shared.AuthenticationFailedError, svcErr)
 	})
+}
+
+func (ts *AuthenticatorTestSuite) TestIndividualIDFrom() {
+	username := map[string]interface{}{identifierKeyIndividualID: "entered-id"}
+	wallet := func(subject string) map[string]interface{} {
+		return map[string]interface{}{credentialOpenID4VP: &openID4VPCredential{Subject: subject}}
+	}
+	cases := []struct {
+		name                     string
+		identifiers, credentials map[string]interface{}
+		want                     string
+	}{
+		{"wallet: subject from the credentials map", nil, wallet("wallet-id"), "wallet-id"},
+		{"wallet: the verified subject wins over an entered id", username, wallet("wallet-id"), "wallet-id"},
+		{"wallet: no subject does not fall back to an entered id", username, wallet(""), ""},
+		{"wallet: unreadable credential", username, map[string]interface{}{credentialOpenID4VP: make(chan int)}, ""},
+		{"otp: entered id", username, map[string]interface{}{credentialOtp: "111111"}, "entered-id"},
+		{"otp: no id", nil, map[string]interface{}{credentialOtp: "111111"}, ""},
+	}
+	for _, tc := range cases {
+		ts.Run(tc.name, func() {
+			ts.Assert().Equal(tc.want, individualIDFrom(tc.identifiers, tc.credentials))
+		})
+	}
 }
 
 func (ts *AuthenticatorTestSuite) TestGetEntityReference() {

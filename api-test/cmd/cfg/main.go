@@ -201,6 +201,8 @@ func printCheck(c *config.Config, path string) {
 	if c.HasSurface(config.SurfaceE2E) {
 		fmt.Printf("\ne2e\n")
 		fmt.Printf("  spec        %s\n", orDash(c.E2E.Spec))
+		fmt.Printf("  wallet      trusted issuer %s, unlisted issuer %s\n",
+			orDash(c.E2E.Wallet.TrustedIssuerFile), orDash(c.E2E.Wallet.UnlistedIssuerFile))
 		// An unreadable/unparseable spec is reported in place, not returned: this
 		// is a dry run, and the surrounding summary is still worth printing.
 		names, total, err := selectedScenarios(c)

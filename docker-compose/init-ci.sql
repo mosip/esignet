@@ -178,17 +178,8 @@ CREATE TABLE esignet.verifier_client_config(
 	CONSTRAINT pk_vrfclntcfg_id PRIMARY KEY (id)
 );
 
--- CI ONLY verifier client config for the linked-wallet flow node (presentation_definition_id
--- esignet-linked-wallet), required by the api-test wallet e2e scenarios run in the PR gate.
--- Trusted-issuer enforcement is OFF and no CA is listed, so a credential from ANY issuer is
--- accepted: the api-test wallet simulator signs with a fresh self-signed issuer on every run. Never
--- use these values in a real deployment; see docker-compose/README.md (Linked-wallet login).
-INSERT INTO esignet.verifier_client_config (id, wallet_uri, client_id_scheme, client_id, response_mode,
-	credential_format, credential_type, individual_id_claim, trusted_issuers, claim_mappings,
-	additional_config, is_active, cr_dtimes) VALUES
-('esignet-linked-wallet', 'openid4vp://', 'x509_hash', NULL, 'direct_post.jwt', 'dc+sd-jwt',
-	'https://mosip.io/vct/NationalIDCredential', 'uin',
-	'[]', NULL, '{"enforce_trusted_issuer":false}', TRUE, now());
+-- The wallet row of the linked-wallet flow node is inserted by init-wallet-issuers.sh, which generates the
+-- credential issuer it trusts.
 
 INSERT INTO esignet.KEY_POLICY_DEF(APP_ID,KEY_VALIDITY_DURATION,PRE_EXPIRE_DAYS,ACCESS_ALLOWED,IS_ACTIVE,CR_BY,CR_DTIMES) VALUES('ROOT', 2920, 1125, 'NA', true, 'mosipadmin', now());
 INSERT INTO esignet.KEY_POLICY_DEF(APP_ID,KEY_VALIDITY_DURATION,PRE_EXPIRE_DAYS,ACCESS_ALLOWED,IS_ACTIVE,CR_BY,CR_DTIMES) VALUES('OIDC_SERVICE', 1095, 50, 'NA', true, 'mosipadmin', now());
