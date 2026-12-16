@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"math/big"
 	"net/url"
+	"os"
 	"sort"
 	"strings"
 	"time"
@@ -69,6 +70,100 @@ func NewSelfSignedIssuer(id string) (*Issuer, error) {
 		return nil, err
 	}
 	return NewIssuer(id, key, [][]byte{der})
+}
+
+// LoadIssuer reads an issuer from a PEM file holding its P-256 private key (PKCS#8) and its self-signed
+// CA certificate. The issuer ID is the certificate's URI SAN, since eSignet requires iss to match it.
+func LoadIssuer(path string) (*Issuer, error) {
+	//nolint:gosec // G304: operator-supplied by design, from the harness config.
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var key *ecdsa.PrivateKey
+	var cert *x509.Certificate
+	for block, rest := pem.Decode(data); block != nil; block, rest = pem.Decode(rest) {
+		switch block.Type {
+		case "PRIVATE KEY":
+			k, err := x509.ParsePKCS8PrivateKey(block.Bytes)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", path, err)
+			}
+			key, _ = k.(*ecdsa.PrivateKey)
+		case "CERTIFICATE":
+			if cert != nil {
+				return nil, fmt.Errorf("%s: want exactly one certificate", path)
+			}
+			if cert, err = x509.ParseCertificate(block.Bytes); err != nil {
+				return nil, fmt.Errorf("%s: %w", path, err)
+			}
+		}
+	}
+	switch {
+	case key == nil || cert == nil:
+		return nil, fmt.Errorf("%s: want an EC PRIVATE KEY (PKCS#8) and a CERTIFICATE", path)
+	case !key.PublicKey.Equal(cert.PublicKey):
+		return nil, fmt.Errorf("%s: the key does not match the certificate", path)
+	case !cert.IsCA || len(cert.SubjectKeyId) == 0 || len(cert.URIs) == 0:
+		return nil, fmt.Errorf("%s: the certificate needs CA:TRUE, a subject key identifier and a URI SAN", path)
+	}
+	return NewIssuer(cert.URIs[0].String(), key, [][]byte{cert.Raw})
+}
+
+// NewChainedIssuer returns an issuer with a fresh key whose certificate is signed by a fresh
+// intermediate CA, itself signed by root. Its x5c is leaf and intermediate; root is left out, so the
+// verifier has to supply it from its own trust anchors.
+func NewChainedIssuer(root *Issuer) (*Issuer, error) {
+	parent, err := x509.ParseCertificate(root.chain[0])
+	if err != nil {
+		return nil, err
+	}
+	parentKey := root.key
+	var chain [][]byte
+	for _, ca := range []bool{true, false} {
+		key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			return nil, err
+		}
+		serial, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 62))
+		if err != nil {
+			return nil, err
+		}
+		tmpl := &x509.Certificate{
+			SerialNumber:          serial,
+			Subject:               pkix.Name{CommonName: "eSignet api-test chained issuer", Organization: []string{"api-test"}},
+			NotBefore:             time.Now().Add(-time.Hour),
+			NotAfter:              time.Now().Add(24 * time.Hour),
+			KeyUsage:              x509.KeyUsageDigitalSignature,
+			BasicConstraintsValid: true,
+			IsCA:                  ca,
+			URIs:                  parent.URIs,
+		}
+		if ca {
+			tmpl.Subject.CommonName = "eSignet api-test intermediate CA"
+			tmpl.KeyUsage = x509.KeyUsageCertSign
+		}
+		der, err := x509.CreateCertificate(rand.Reader, tmpl, parent, &key.PublicKey, parentKey)
+		if err != nil {
+			return nil, err
+		}
+		if parent, err = x509.ParseCertificate(der); err != nil {
+			return nil, err
+		}
+		parentKey = key
+		chain = append([][]byte{der}, chain...)
+	}
+	return NewIssuer(root.ID, parentKey, chain)
+}
+
+// KeyID returns the base64url subject key identifier of the issuer's own certificate: the value a
+// request's trusted_authorities (type aki) names it by. It is empty if the certificate has none.
+func (i *Issuer) KeyID() string {
+	cert, err := x509.ParseCertificate(i.chain[0])
+	if err != nil {
+		return ""
+	}
+	return b64(cert.SubjectKeyId)
 }
 
 // CertificatePEM returns the issuer's chain as PEM, for adding to a verifier's trust anchors.

@@ -259,6 +259,8 @@ type Runner struct {
 	PMSBaseURL    string
 	AuthPartnerID string
 	PolicyID      string
+	// WalletIssuers are the credential issuers for wallet scenarios; zero for a deployment without them.
+	WalletIssuers WalletIssuers
 	// PMSClientAPI selects which registration endpoint under PMSBaseURL to use; see pmsClientPath.
 	PMSClientAPI string
 
@@ -395,6 +397,15 @@ func (r *Runner) Run(ctx context.Context, spec Spec) []result.ModuleResult {
 			row.Result = "FAILED"
 			row.FailedConditions = []result.Condition{{Src: "e2e", Result: "FAILURE", Msg: "scenario config error: " + msg}}
 			logf("e2e: %-55s -> FAILED (%s)", sc.Name, msg)
+			out = append(out, row)
+			continue
+		}
+
+		if m := r.WalletIssuers.missing(sc.Wallet); m != "" {
+			row.Result = "SKIPPED"
+			row.HarnessOutcome = result.OutcomeSkippedByHarness
+			row.OutcomeDetail = m + " not configured for this deployment"
+			logf("e2e: %-55s -> SKIPPED (%s not configured)", sc.Name, m)
 			out = append(out, row)
 			continue
 		}
@@ -973,7 +984,7 @@ func (r *Runner) runScenario(ctx context.Context, cl *testClient, redirectURI st
 	var wh *walletHandler
 	if isWalletFactor(sc.AuthFactor) {
 		var werr error
-		if wh, werr = newWalletHandler(r.httpClient(), sc.Wallet, answers); werr != nil {
+		if wh, werr = newWalletHandler(r.httpClient(), sc.Wallet, r.WalletIssuers, answers); werr != nil {
 			return nil, calls, consentObservation{}, proto, fmt.Errorf("wallet: %w", werr)
 		}
 		driver.SetWalletHandler(wh)

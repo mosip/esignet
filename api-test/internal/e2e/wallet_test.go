@@ -3,6 +3,8 @@ package e2e
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"os"
 	"regexp"
 	"slices"
@@ -25,6 +27,10 @@ func TestWalletSpecValidate(t *testing.T) {
 		{"zero", &WalletSpec{}, ""},
 		{"other device with wrong code", &WalletSpec{Device: "other", UserCode: "000000"}, ""},
 		{"unknown device", &WalletSpec{Device: "phone"}, "wallet.device"},
+		{"post request object", &WalletSpec{RequestURIMethod: "post"}, ""},
+		{"unknown request method", &WalletSpec{RequestURIMethod: "put"}, "wallet.request_uri_method"},
+		{"chained issuer", &WalletSpec{Issuer: "trusted_chain"}, ""},
+		{"unknown issuer kind", &WalletSpec{Issuer: "self"}, "wallet.issuer"},
 		{"user code on same device", &WalletSpec{UserCode: "000000"}, "user_code needs"},
 		{"decline with faults", &WalletSpec{Decline: true, Faults: WalletFaults{WrongNonce: true}}, "decline"},
 		{"decline with expected error", &WalletSpec{Decline: true, ExpectVerifierError: "EUDI-1003"}, "decline"},
@@ -124,7 +130,7 @@ func TestWalletActionsMatchFlowDefinition(t *testing.T) {
 
 func newTestHandler(t *testing.T, spec *WalletSpec) *walletHandler {
 	t.Helper()
-	h, err := newWalletHandler(http.DefaultClient, spec, map[string]string{esignet.Normalize("individualId"): "2923973658"})
+	h, err := newWalletHandler(http.DefaultClient, spec, WalletIssuers{}, map[string]string{esignet.Normalize("individualId"): "2923973658"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,6 +201,83 @@ func TestWalletHandlerUserCode(t *testing.T) {
 	h.userCode = "482913"
 	if _, in, _ := h.WalletStep(context.Background(), esignet.WalletStep{UserCodeRequired: true, Actions: actions}, noRecord); in["user_code"] != "000000" {
 		t.Errorf("wrong-code scenario typed %v", in)
+	}
+}
+
+// The scenario's request_uri_method wins over the deep link's; without one the link decides.
+func TestWalletHandlerRequestURIMethod(t *testing.T) {
+	var got string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Method
+		w.WriteHeader(http.StatusNotFound) // the method is all this test needs
+	}))
+	defer srv.Close()
+	for _, tc := range []struct{ spec, link, want string }{
+		{"", "get", http.MethodGet},
+		{"", "post", http.MethodPost},
+		{"post", "get", http.MethodPost},
+		{"get", "post", http.MethodGet},
+	} {
+		got = ""
+		h := newTestHandler(t, &WalletSpec{RequestURIMethod: tc.spec})
+		link := "openid4vp://?request_uri=" + url.QueryEscape(srv.URL) + "&request_uri_method=" + tc.link
+		step := esignet.WalletStep{DeepLink: link, Actions: []string{wallet.ActionPoll}}
+		if _, _, err := h.WalletStep(context.Background(), step, func(result.HTTPCall) {}); err == nil {
+			t.Errorf("spec %q, link %q: want the 404 reported", tc.spec, tc.link)
+		}
+		if got != tc.want {
+			t.Errorf("spec %q, link %q: fetched with %q, want %q", tc.spec, tc.link, got, tc.want)
+		}
+	}
+}
+
+func TestWalletIssuersMissing(t *testing.T) {
+	iss := &wallet.Issuer{}
+	for _, tc := range []struct {
+		have WalletIssuers
+		spec *WalletSpec
+		want string
+	}{
+		{WalletIssuers{}, nil, ""},
+		{WalletIssuers{}, &WalletSpec{}, ""},
+		{WalletIssuers{}, &WalletSpec{Issuer: "unknown"}, "e2e.wallet.trusted_issuer_file"},
+		{WalletIssuers{Trusted: iss}, &WalletSpec{Issuer: "unknown"}, ""},
+		{WalletIssuers{Trusted: iss}, &WalletSpec{Issuer: "unlisted"}, "e2e.wallet.unlisted_issuer_file"},
+		{WalletIssuers{Trusted: iss, Unlisted: iss}, &WalletSpec{Issuer: "unlisted"}, ""},
+	} {
+		if got := tc.have.missing(tc.spec); got != tc.want {
+			t.Errorf("missing(%+v) = %q, want %q", tc.spec, got, tc.want)
+		}
+	}
+}
+
+func TestWalletHandlerTrustedAuthorities(t *testing.T) {
+	newIssuer := func() *wallet.Issuer {
+		iss, err := wallet.NewSelfSignedIssuer("https://issuer.example")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return iss
+	}
+	listed, unlisted := newIssuer(), newIssuer()
+
+	h, err := newWalletHandler(http.DefaultClient, nil, WalletIssuers{Trusted: listed, Unlisted: unlisted}, nil)
+	if err != nil || h.w.Issuer != listed {
+		t.Fatalf("a scenario that names no issuer must use the trusted one: %v", err)
+	}
+	for _, tc := range []struct {
+		got    []string
+		passed []bool
+	}{
+		{[]string{listed.KeyID()}, []bool{true, true}},
+		{[]string{listed.KeyID(), unlisted.KeyID()}, []bool{true, false}},
+		{nil, []bool{false, true}},
+	} {
+		h.asserts = nil
+		h.assertTrustedAuthorities(tc.got)
+		if len(h.asserts) != 2 || h.asserts[0].Passed != tc.passed[0] || h.asserts[1].Passed != tc.passed[1] {
+			t.Errorf("trusted_authorities %v: %+v", tc.got, h.asserts)
+		}
 	}
 }
 

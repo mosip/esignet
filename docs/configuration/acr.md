@@ -68,8 +68,10 @@ OpenID4VP presentation and shows the QR code / deep link on the `prompt_wallet` 
 `presentation_definition_id` property is the verifier ID looked up through the
 `VCVerifierClientConfigProvider` (`esignet-service/internal/engine/verifier_client_config_provider.go`),
 which supplies the DCQL query, trusted issuers and response mode. The wallet endpoints this exposes
-are `GET /openid4vp/request` (or `POST`, when the deployment sets `request_uri_method=post`; not yet in the
-engine), `POST /openid4vp/response` and `POST /openid4vp/response-code`; see `docs/esignet-openapi.yaml`.
+are `GET` and `POST /openid4vp/request` (both are always served; `request_uri_method` in the deep
+link tells the wallet which to use; see `MOSIP_ESIGNET_OPENID4VP_REQUEST_URI_METHOD` in
+[configuration §13](../configuration.md#13-openid4vp-linked-wallet-login)),
+`POST /openid4vp/response` and `POST /openid4vp/response-code`; see `docs/esignet-openapi.yaml`.
 
 No env var or `deployment.yaml` key controls this — it is edited directly in the flow YAML under
 `<DATA_DIR>/flows/`.

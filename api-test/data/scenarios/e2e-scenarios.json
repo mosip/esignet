@@ -375,6 +375,24 @@
       "expect_present": ["sub"]
     },
     {
+      "_comment": "request_uri_method=post: the wallet POSTs wallet_metadata and its own wallet_nonce to the request_uri, and the request object must echo that nonce. The scenario sets the method, so POST is covered whichever one eSignet's deep link names.",
+      "name": "wallet positive: login completes with the request object fetched by POST",
+      "auth_factor": "wallet",
+      "acr": ["mosip:idp:acr:linked-wallet"],
+      "wallet": { "request_uri_method": "post" },
+      "scopes": ["openid"],
+      "expect_present": ["sub"]
+    },
+    {
+      "_comment": "request_uri_method=get: a plain GET of the request_uri. The scenario sets the method, so GET is covered whichever one eSignet's deep link names.",
+      "name": "wallet positive: login completes with the request object fetched by GET",
+      "auth_factor": "wallet",
+      "acr": ["mosip:idp:acr:linked-wallet"],
+      "wallet": { "request_uri_method": "get" },
+      "scopes": ["openid"],
+      "expect_present": ["sub"]
+    },
+    {
       "_comment": "Cross-device: the wallet ran on another device, so the /user-code page there cannot present the login browser's binding. eSignet issues a user code instead, which the user types into the login browser.",
       "name": "wallet positive: other-device login is confirmed with the user code",
       "auth_factor": "wallet",
@@ -468,6 +486,44 @@
       "auth_factor": "wallet",
       "acr": ["mosip:idp:acr:linked-wallet"],
       "wallet": { "subject": "0000000000" },
+      "scopes": ["openid"],
+      "expect_login_failure": true,
+      "expect_error_contains": "FET-1079"
+    },
+    {
+      "_comment": "TRUSTED ISSUERS (verifier_client_config.trusted_issuers). These need a deployment that enforces them, and the harness given the matching issuer keys (e2e.wallet in the config, set in the CI stack); they are skipped elsewhere. Each also checks that the request's trusted_authorities names the issuer the row lists, and only that one. Here the credential is signed with the listed self-signed certificate itself: x5c holds just that certificate.",
+      "name": "wallet positive: a credential signed by the listed issuer certificate is accepted",
+      "auth_factor": "wallet",
+      "acr": ["mosip:idp:acr:linked-wallet"],
+      "wallet": { "issuer": "trusted" },
+      "scopes": ["openid"],
+      "expect_present": ["sub"]
+    },
+    {
+      "_comment": "The credential issuer's certificate chains to the listed CA through an intermediate sent in x5c; the CA itself is not sent.",
+      "name": "wallet positive: a credential whose issuer chains to the listed CA is accepted",
+      "auth_factor": "wallet",
+      "acr": ["mosip:idp:acr:linked-wallet"],
+      "wallet": { "issuer": "trusted_chain" },
+      "scopes": ["openid"],
+      "expect_present": ["sub"]
+    },
+    {
+      "_comment": "The issuer certificate has the same URI SAN and shape as the listed one, but eSignet has never seen it.",
+      "name": "wallet negative: a credential from an unknown issuer is rejected",
+      "auth_factor": "wallet",
+      "acr": ["mosip:idp:acr:linked-wallet"],
+      "wallet": { "issuer": "unknown", "expect_verifier_error": "EUDI-1003" },
+      "scopes": ["openid"],
+      "expect_login_failure": true,
+      "expect_error_contains": "FET-1079"
+    },
+    {
+      "_comment": "The issuer is in eSignet's trusted issuer directory, so it is a trust anchor of the deployment, but this wallet's row does not list it. This is what proves the row's list is applied, not just the directory.",
+      "name": "wallet negative: a credential from a trusted CA the wallet row does not list is rejected",
+      "auth_factor": "wallet",
+      "acr": ["mosip:idp:acr:linked-wallet"],
+      "wallet": { "issuer": "unlisted", "expect_verifier_error": "EUDI-1003" },
       "scopes": ["openid"],
       "expect_login_failure": true,
       "expect_error_contains": "FET-1079"

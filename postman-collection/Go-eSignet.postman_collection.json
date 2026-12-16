@@ -1345,6 +1345,132 @@
           "response": []
         },
         {
+          "name": "Wallet — get request object (POST)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "if (!pm.environment.get('wallet_request_uri')) {",
+                  "  throw new Error('Run Flow execute — select wallet first.');",
+                  "}",
+                  "// The wallet's own nonce, echoed in the request object. Not the verifier's nonce, which is stored in",
+                  "// wallet_nonce, so it is kept in a request-local variable.",
+                  "pm.variables.set('wallet_sent_nonce', pm.variables.replaceIn('{{$guid}}'));"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('request object 200', () => pm.response.to.have.status(200));",
+                  "pm.test('JAR content type', () =>",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/oauth-authz-req+jwt'));",
+                  "pm.test('not cacheable', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                  "const parts = pm.response.text().split('.');",
+                  "pm.test('signed JWT', () => pm.expect(parts.length).to.eql(3));",
+                  "const b64 = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return s; };",
+                  "const decode = s => JSON.parse(decodeURIComponent(escape(atob(b64(s)))));",
+                  "const hdr = decode(parts[0]);",
+                  "const req = decode(parts[1]);",
+                  "console.log('Request object claims (POST):', req);",
+                  "pm.test('typ oauth-authz-req+jwt', () => pm.expect(hdr.typ).to.eql('oauth-authz-req+jwt'));",
+                  "pm.test('wallet_nonce echoed', () => pm.expect(req.wallet_nonce).to.eql(pm.variables.get('wallet_sent_nonce')));",
+                  "pm.test('response_type vp_token', () => pm.expect(req.response_type).to.eql('vp_token'));",
+                  "pm.test('response_uri is /openid4vp/response', () =>",
+                  "  pm.expect(req.response_uri).to.match(/\\/openid4vp\\/response(\\?|$)/));",
+                  "pm.test('state matches', () => pm.expect(req.state).to.eql(pm.environment.get('wallet_state')));",
+                  "pm.test('nonce present', () => pm.expect(req.nonce).to.be.a('string').and.not.empty);",
+                  "pm.test('dcql_query present', () => pm.expect(req.dcql_query).to.be.an('object'));",
+                  "pm.environment.set('wallet_nonce', req.nonce);"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "wallet_metadata",
+                  "value": "{\"vp_formats_supported\":{\"dc+sd-jwt\":{\"sd-jwt_alg_values\":[\"ES256\"],\"kb-jwt_alg_values\":[\"ES256\"]}}}",
+                  "type": "text"
+                },
+                {
+                  "key": "wallet_nonce",
+                  "value": "{{wallet_sent_nonce}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{wallet_request_uri}}",
+              "host": [
+                "{{wallet_request_uri}}"
+              ]
+            },
+            "description": "The `request_uri_method=post` form of 'Wallet — get request object': the wallet POSTs its metadata and a nonce of its own to the same `request_uri` (`state` stays in the query) and checks that the request object echoes that nonce in `wallet_nonce`. The endpoint serves both methods, whichever one the deep link names. Fetching again does not change the pending request, so this can run after the GET."
+          },
+          "response": []
+        },
+        {
+          "name": "Wallet — get request object (POST, invalid metadata)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "if (!pm.environment.get('wallet_request_uri')) {",
+                  "  throw new Error('Run Flow execute — select wallet first.');",
+                  "}"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('malformed wallet_metadata 400', () => pm.response.to.have.status(400));",
+                  "pm.test('EUDI-1001', () => pm.expect(pm.response.json().code).to.eql('EUDI-1001'));"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "wallet_metadata",
+                  "value": "not-json",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{wallet_request_uri}}",
+              "host": [
+                "{{wallet_request_uri}}"
+              ]
+            },
+            "description": "Negative test: `wallet_metadata` must be a JSON object. The pending request is unaffected, so the flow can continue."
+          },
+          "response": []
+        },
+        {
           "name": "Wallet — submit VP response",
           "event": [
             {

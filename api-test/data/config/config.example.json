@@ -154,7 +154,20 @@
     "spec": "",
     "auth_factors": [],
     "include": [],
-    "exclude": []
+    "exclude": [],
+
+    "//wallet": [
+      "Credential issuers for the wallet scenarios, for a deployment that enforces",
+      "trusted issuers. Each file is PEM: a P-256 PKCS#8 key and its self-signed CA",
+      "certificate. Leave both empty when enforcement is off; the trusted-issuer",
+      "scenarios are then skipped.",
+      "",
+      "  trusted_issuer_file   listed in the wallet's verifier_client_config row",
+      "                                             (env E2E_WALLET_TRUSTED_ISSUER)",
+      "  unlisted_issuer_file  in eSignet's trusted issuer directory, not in the row",
+      "                                             (env E2E_WALLET_UNLISTED_ISSUER)"
+    ],
+    "wallet": { "trusted_issuer_file": "", "unlisted_issuer_file": "" }
   },
 
   "run": {

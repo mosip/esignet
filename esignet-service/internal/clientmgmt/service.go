@@ -208,6 +208,12 @@ func (s *Service) CreateClient(ctx context.Context, profile Profile, req CreateC
 
 // UpdateClient updates an existing OIDC client.
 func (s *Service) UpdateClient(ctx context.Context, profile Profile, clientID string, req UpdateClientRequest) (ClientResponse, error) {
+	// Validate the body before looking the client up, so an invalid request is reported as such even for an
+	// unknown client id. Assume an encPublicKey here: whether there is one is only known from the stored row.
+	if err := ValidateUpdate(profile, req, true); err != nil {
+		return ClientResponse{}, err
+	}
+
 	q, tx, existing, err := s.lockClient(ctx, clientID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -216,7 +222,7 @@ func (s *Service) UpdateClient(ctx context.Context, profile Profile, clientID st
 		return ClientResponse{}, fmt.Errorf("get client: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	// PUT cannot change encPublicKey, so its presence is carried over as-is.
+	// Validate again with the real value: PUT cannot change encPublicKey, so its presence is carried over as-is.
 	if err := ValidateUpdate(profile, req, existing.EncPublicKey.Valid); err != nil {
 		return ClientResponse{}, err
 	}

@@ -46,6 +46,13 @@ const (
 	defaultTrustedIssuersCacheTTLSecs       = 86400
 	defaultTrustedIssuersDirName            = "trusted-issuers"
 
+	// OpenID4VP engine settings (VerifiedPresentationConfig). Settings without a default here stay 0,
+	// which the engine reads as its own default or, for leeway and key binding max age, as off.
+	defaultVPRequestAudience        = "https://self-issued.me/v2"
+	defaultVPRequestURIMethod       = "post"
+	defaultVPResponseCodeTTLSeconds = 60
+	defaultVPUserCodeTTLSeconds     = 60
+
 	// defaultAuthTransactionIDLength is the fixed length MOSIP IDA/mock-identity-system
 	// require for a transaction id, used when neither deployment.yaml nor
 	// MOSIP_ESIGNET_AUTH_TRANSACTION_ID_LENGTH sets one.
@@ -251,10 +258,23 @@ type InboundHTTPServerConfig struct {
 
 // VerifiedPresentationConfig defines the OpenID4VP configuration (deployment.yaml openid4vp).
 type VerifiedPresentationConfig struct {
-	RequestValiditySeconds     int `yaml:"request_validity_seconds" json:"request_validity_seconds"`
-	StateTTLSeconds            int `yaml:"state_ttl_seconds" json:"state_ttl_seconds"`
-	LeewaySeconds              int `yaml:"leeway_seconds" json:"leeway_seconds"`
-	KeyBindingMaxAgeSeconds    int `yaml:"key_binding_max_age_seconds" json:"key_binding_max_age_seconds"`     //nolint:lll
+	// RequestAudience is the aud claim of the signed request object.
+	RequestAudience string `yaml:"request_audience" json:"request_audience"`
+	// RequestURIMethod ("get" or "post") is the request_uri_method named in the wallet deep link. The
+	// request endpoint serves both methods whatever this says.
+	RequestURIMethod string `yaml:"request_uri_method" json:"request_uri_method"`
+	// ResponseEncValues are the JWE content encryption algorithms offered to the wallet for its response.
+	ResponseEncValues []string `yaml:"response_enc_values" json:"response_enc_values"`
+	// RequestValiditySeconds is the lifetime (exp) of the request object; 0 uses the engine default.
+	RequestValiditySeconds int `yaml:"request_validity_seconds" json:"request_validity_seconds"`
+	// StateTTLSeconds is how long a pending presentation is kept; 0 uses the engine default.
+	StateTTLSeconds int `yaml:"state_ttl_seconds" json:"state_ttl_seconds"`
+	// LeewaySeconds is the clock skew tolerated when validating the credential and key binding.
+	LeewaySeconds int `yaml:"leeway_seconds" json:"leeway_seconds"`
+	// KeyBindingMaxAgeSeconds rejects key binding proofs older than this; 0 disables the check.
+	KeyBindingMaxAgeSeconds int `yaml:"key_binding_max_age_seconds" json:"key_binding_max_age_seconds"`
+	// ResultTokenValiditySeconds is the lifetime of the engine's internal result token; 0 uses the
+	// JWT validity period.
 	ResultTokenValiditySeconds int `yaml:"result_token_validity_seconds" json:"result_token_validity_seconds"` //nolint:lll
 	// ResponseCodeTTLSeconds is how long the response_code issued on the wallet redirect can be exchanged.
 	ResponseCodeTTLSeconds int `yaml:"response_code_ttl_seconds" json:"response_code_ttl_seconds"`
@@ -298,6 +318,9 @@ func LoadAppConfig() (*AppConfig, error) {
 	if err := validateResourceServers(cfg.ResourceServers); err != nil {
 		return nil, fmt.Errorf("resource_servers: %w", err)
 	}
+	if err := validateOpenID4VP(&cfg.VPConfig); err != nil {
+		return nil, fmt.Errorf("openid4vp: %w", err)
+	}
 	return &cfg, nil
 }
 
@@ -307,21 +330,73 @@ func GetEngineOpenID4VPConfig(cfg *AppConfig) *engineconfig.OpenID4VPConfig {
 	return &engineconfig.OpenID4VPConfig{
 		SigningKeyID:               OIDCServiceAppID,
 		ResultRedirectURI:          cfg.Issuer + "/user-code",
-		RequestAudience:            "https://self-issued.me/v2",
-		ResponseEncValues:          []string{"A128GCM", "A256GCM"},
-		RequestValiditySeconds:     0,
-		StateTTLSeconds:            0,
-		LeewaySeconds:              0,
-		KeyBindingMaxAgeSeconds:    0,
-		ResultTokenValiditySeconds: 0,
-		ResponseCodeTTLSeconds:     60,
-		UserCodeTTLSeconds:         60,
-		UserCodeMaxAttempts:        0,
-		RegistrationCertFile:       "",
-		EnforceTrustedIssuer:       false,
-		EnforceKeyBinding:          &enforceKeyBinding,
-		TrustedAnchors:             []engineconfig.TrustedAnchorEntry{},
+		RequestAudience:            cfg.VPConfig.RequestAudience,
+		RequestURIMethod:           cfg.VPConfig.RequestURIMethod,
+		ResponseEncValues:          cfg.VPConfig.ResponseEncValues,
+		RequestValiditySeconds:     cfg.VPConfig.RequestValiditySeconds,
+		StateTTLSeconds:            cfg.VPConfig.StateTTLSeconds,
+		LeewaySeconds:              cfg.VPConfig.LeewaySeconds,
+		KeyBindingMaxAgeSeconds:    cfg.VPConfig.KeyBindingMaxAgeSeconds,
+		ResultTokenValiditySeconds: cfg.VPConfig.ResultTokenValiditySeconds,
+		ResponseCodeTTLSeconds:     cfg.VPConfig.ResponseCodeTTLSeconds,
+		UserCodeTTLSeconds:         cfg.VPConfig.UserCodeTTLSeconds,
+		UserCodeMaxAttempts:        cfg.VPConfig.UserCodeMaxAttempts,
+		// The next two are deliberately not configurable. The embedded engine never reads
+		// RegistrationCertFile. Trusted-issuer enforcement is decided per wallet: every
+		// verifier_client_config row supplies its own value (on unless the row opts out), which overrides
+		// this one; it is on here too so that nothing defaults to accepting any issuer.
+		RegistrationCertFile: "",
+		EnforceTrustedIssuer: false,
+		EnforceKeyBinding:    &enforceKeyBinding,
+		TrustedAnchors:       []engineconfig.TrustedAnchorEntry{},
 	}
+}
+
+// applyOpenID4VPSettings resolves the OpenID4VP engine settings (env > yaml > default).
+func applyOpenID4VPSettings(vp *VerifiedPresentationConfig) {
+	const prefix = "MOSIP_ESIGNET_OPENID4VP_"
+
+	vp.RequestAudience = envOrConfigOrDefault(prefix+"REQUEST_AUDIENCE", vp.RequestAudience, defaultVPRequestAudience)
+	vp.RequestURIMethod = strings.ToLower(strings.TrimSpace(
+		envOrConfigOrDefault(prefix+"REQUEST_URI_METHOD", vp.RequestURIMethod, defaultVPRequestURIMethod)))
+	if v := strings.TrimSpace(os.Getenv(prefix + "RESPONSE_ENC_VALUES")); v != "" {
+		vp.ResponseEncValues = strings.Split(v, ",")
+	}
+	if len(vp.ResponseEncValues) == 0 {
+		vp.ResponseEncValues = []string{"A128GCM", "A256GCM"}
+	}
+	for i, enc := range vp.ResponseEncValues {
+		vp.ResponseEncValues[i] = strings.TrimSpace(enc)
+	}
+
+	vp.RequestValiditySeconds = envIntOrConfigOrDefault(prefix+"REQUEST_VALIDITY_SECONDS", vp.RequestValiditySeconds, 0)
+	vp.StateTTLSeconds = envIntOrConfigOrDefault(prefix+"STATE_TTL_SECONDS", vp.StateTTLSeconds, 0)
+	// 0 switches these two off, so an env var of 0 must be able to override a yaml value.
+	vp.LeewaySeconds = envIntOrConfigOrDefaultAllowEnvZero(prefix+"LEEWAY_SECONDS", vp.LeewaySeconds, 0)
+	vp.KeyBindingMaxAgeSeconds = envIntOrConfigOrDefaultAllowEnvZero(
+		prefix+"KEY_BINDING_MAX_AGE_SECONDS", vp.KeyBindingMaxAgeSeconds, 0)
+	vp.ResultTokenValiditySeconds = envIntOrConfigOrDefault(
+		prefix+"RESULT_TOKEN_VALIDITY_SECONDS", vp.ResultTokenValiditySeconds, 0)
+	vp.ResponseCodeTTLSeconds = envIntOrConfigOrDefault(
+		prefix+"RESPONSE_CODE_TTL_SECONDS", vp.ResponseCodeTTLSeconds, defaultVPResponseCodeTTLSeconds)
+	vp.UserCodeTTLSeconds = envIntOrConfigOrDefault(
+		prefix+"USER_CODE_TTL_SECONDS", vp.UserCodeTTLSeconds, defaultVPUserCodeTTLSeconds)
+	vp.UserCodeMaxAttempts = envIntOrConfigOrDefault(prefix+"USER_CODE_MAX_ATTEMPTS", vp.UserCodeMaxAttempts, 0)
+}
+
+// validateOpenID4VP rejects values that would otherwise only surface as failed wallet logins.
+func validateOpenID4VP(vp *VerifiedPresentationConfig) error {
+	if vp.RequestURIMethod != "get" && vp.RequestURIMethod != "post" {
+		return fmt.Errorf("request_uri_method %q must be get or post", vp.RequestURIMethod)
+	}
+	for _, enc := range vp.ResponseEncValues {
+		switch enc { // what the engine can decrypt
+		case "A128GCM", "A192GCM", "A256GCM", "A128CBC-HS256", "A192CBC-HS384", "A256CBC-HS512":
+		default:
+			return fmt.Errorf("response_enc_values: unsupported algorithm %q", enc)
+		}
+	}
+	return nil
 }
 
 // validateResourceServers rejects an ambiguous resource_servers configuration: no two entries may
@@ -494,6 +569,7 @@ func applyDefaults(cfg *AppConfig) {
 	if cfg.VPConfig.VerifierClientConfigCacheTTLSecs <= 0 {
 		cfg.VPConfig.VerifierClientConfigCacheTTLSecs = defaultVerifierClientConfigCacheTTLSecs
 	}
+	applyOpenID4VPSettings(&cfg.VPConfig)
 
 	cfg.AuthTransactionIDLength = envIntOrConfigOrDefault(
 		"MOSIP_ESIGNET_AUTH_TRANSACTION_ID_LENGTH", cfg.AuthTransactionIDLength, defaultAuthTransactionIDLength)

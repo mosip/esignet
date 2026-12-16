@@ -9,6 +9,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -665,6 +666,81 @@ func (ts *AppConfigTestSuite) TestApplyDefaultsOpenID4VPEnvOverrides() {
 	ts.Require().Equal("/mnt/trusted-issuers", cfg.VPConfig.TrustedIssuers.Dir, "env wins over yaml")
 	ts.Require().EqualValues(172800, cfg.VPConfig.TrustedIssuers.CacheTTLSecs)
 	ts.Require().EqualValues(60, cfg.VPConfig.VerifierClientConfigCacheTTLSecs, "positive yaml value preserved")
+}
+
+func (ts *AppConfigTestSuite) TestEngineOpenID4VPConfigDefaults() {
+	cfg := &AppConfig{}
+	applyDefaults(cfg)
+	got := GetEngineOpenID4VPConfig(cfg)
+
+	ts.Require().Equal("https://self-issued.me/v2", got.RequestAudience)
+	ts.Require().Equal("post", got.RequestURIMethod)
+	ts.Require().Equal([]string{"A128GCM", "A256GCM"}, got.ResponseEncValues)
+	ts.Require().Equal(60, got.ResponseCodeTTLSeconds)
+	ts.Require().Equal(60, got.UserCodeTTLSeconds)
+	ts.Require().False(got.EnforceTrustedIssuer)
+	ts.Require().Zero(got.RequestValiditySeconds)
+	ts.Require().Zero(got.StateTTLSeconds)
+	ts.Require().Zero(got.LeewaySeconds)
+	ts.Require().Zero(got.KeyBindingMaxAgeSeconds)
+	ts.Require().Zero(got.ResultTokenValiditySeconds)
+	ts.Require().Zero(got.UserCodeMaxAttempts)
+	ts.Require().NoError(validateOpenID4VP(&cfg.VPConfig))
+}
+
+func (ts *AppConfigTestSuite) TestEngineOpenID4VPConfigFromYAMLAndEnv() {
+	dir := ts.chdirTemp()
+	ts.writeDeploymentYAML(dir, minimalDeploymentYAML+`
+openid4vp:
+  request_audience: https://yaml.example
+  request_uri_method: get
+  response_enc_values: [A256GCM]
+  request_validity_seconds: 1
+  state_ttl_seconds: 2
+  leeway_seconds: 3
+  key_binding_max_age_seconds: 4
+  result_token_validity_seconds: 5
+  response_code_ttl_seconds: 6
+  user_code_ttl_seconds: 7
+  user_code_max_attempts: 8
+`)
+	load := func() *engineconfig.OpenID4VPConfig {
+		cfg, err := LoadAppConfig()
+		ts.Require().NoError(err)
+		return GetEngineOpenID4VPConfig(cfg)
+	}
+	check := func(got *engineconfig.OpenID4VPConfig, aud, method string, enc []string, ints ...int) {
+		ts.Require().Equal(aud, got.RequestAudience)
+		ts.Require().Equal(method, got.RequestURIMethod)
+		ts.Require().Equal(enc, got.ResponseEncValues)
+		ts.Require().Equal(ints, []int{got.RequestValiditySeconds, got.StateTTLSeconds, got.LeewaySeconds,
+			got.KeyBindingMaxAgeSeconds, got.ResultTokenValiditySeconds, got.ResponseCodeTTLSeconds,
+			got.UserCodeTTLSeconds, got.UserCodeMaxAttempts})
+	}
+	check(load(), "https://yaml.example", "get", []string{"A256GCM"}, 1, 2, 3, 4, 5, 6, 7, 8)
+
+	for name, v := range map[string]string{
+		"REQUEST_AUDIENCE": "https://env.example", "REQUEST_URI_METHOD": "POST",
+		"RESPONSE_ENC_VALUES": "A128GCM, A128CBC-HS256", "REQUEST_VALIDITY_SECONDS": "11",
+		"STATE_TTL_SECONDS": "12", "LEEWAY_SECONDS": "0", "KEY_BINDING_MAX_AGE_SECONDS": "0",
+		"RESULT_TOKEN_VALIDITY_SECONDS": "15", "RESPONSE_CODE_TTL_SECONDS": "16",
+		"USER_CODE_TTL_SECONDS": "17", "USER_CODE_MAX_ATTEMPTS": "18",
+	} {
+		ts.T().Setenv("MOSIP_ESIGNET_OPENID4VP_"+name, v)
+	}
+	check(load(), "https://env.example", "post", []string{"A128GCM", "A128CBC-HS256"}, 11, 12, 0, 0, 15, 16, 17, 18)
+}
+
+func (ts *AppConfigTestSuite) TestLoadAppConfigRejectsInvalidOpenID4VP() {
+	for name, v := range map[string]string{"REQUEST_URI_METHOD": "put", "RESPONSE_ENC_VALUES": "A128GCM,A128GC"} {
+		ts.Run(name, func() {
+			dir := ts.chdirTemp()
+			ts.writeDeploymentYAML(dir, minimalDeploymentYAML)
+			ts.T().Setenv("MOSIP_ESIGNET_OPENID4VP_"+name, v)
+			_, err := LoadAppConfig()
+			ts.Require().ErrorContains(err, "openid4vp: "+strings.ToLower(name))
+		})
+	}
 }
 
 func (ts *AppConfigTestSuite) TestApplyHTTPClientDefaults() {

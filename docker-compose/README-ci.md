@@ -48,6 +48,7 @@ build fails, the stack does not start, or esignet never becomes healthy.
 |---|---|---|---|
 | `database` | `postgres:16-bookworm` | 5455 (host) | Seeded by `init-ci.sql` |
 | `mock-identity-system` | `mosipqa/mock-identity-system:0.14.x` | 8082 | |
+| `wallet-issuers` | `postgres:16-bookworm` | — | One-shot, before `esignet`: creates the wallet scenarios' credential issuers |
 | `esignet` | built from `esignet-service/` | 8080 | `MOSIP_ESIGNET_AUTHN_PROVIDER=mock` |
 | `esignet-ui` | built from `oidc-ui/` | 3000 | nginx config: `nginx-ci.conf` |
 | `mock-relying-party-service` | `mosipqa/mock-relying-party-service:0.14.x` | 8888 | |
@@ -69,6 +70,7 @@ its dependencies' health checks.
 | [`.github/workflows/push-trigger.yml`](../.github/workflows/push-trigger.yml) | New `run-apitest-pr` job |
 | [`docker-compose/docker-compose-ci.yaml`](docker-compose-ci.yaml) | The CI stack and both test runners |
 | [`docker-compose/conformance-suite-private/`](conformance-suite-private) | Suite plan configs (`esignet-config.json`, `esignet-fapi2-config.json`): client ids and PRIVATE JWKS for the four seeded conformance clients. Synthetic CI-only keys; the public halves are in `init-ci.sql` |
+| [`docker-compose/init-wallet-issuers.sh`](init-wallet-issuers.sh) | Run by `wallet-issuers`: generates two throwaway credential issuers for the wallet e2e scenarios and inserts the wallet row that trusts one of them. The keys exist only in Docker volumes |
 | [`docker-compose/init-ci.sql`](init-ci.sql) | Creates `mosip_esignet` and `mosip_mockidentitysystem`, key policies, the `esignet-mock-client` OIDC client and a mock identity (synthetic CI data) |
 | [`docker-compose/nginx-ci.conf`](nginx-ci.conf) | esignet-ui on port 3000; proxies `/v1/esignet/` and `/.well-known/*` to `localhost:8080` |
 | [`docker-compose/nginx-ci-mock.conf`](nginx-ci-mock.conf) | Mock RP UI on port 5000; proxies `/mock-relying-party-service/` to `localhost:8888` |

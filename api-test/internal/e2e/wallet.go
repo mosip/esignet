@@ -22,6 +22,15 @@ type WalletSpec struct {
 	// which proves it with its binding — or "other": the login browser asks for the user code the
 	// wallet device shows.
 	Device string `json:"device"`
+	// RequestURIMethod ("get" or "post") fetches the request object with that method instead of the
+	// one the deep link asks for. eSignet serves both, but its deep link only ever names one.
+	RequestURIMethod string `json:"request_uri_method"`
+	// Issuer picks who issues the credential: "trusted" (the configured trusted issuer),
+	// "trusted_chain" (an issuer certified by it through an intermediate CA), "unlisted" (the
+	// configured issuer that eSignet knows but this wallet's row does not list) or "unknown" (a fresh
+	// self-signed issuer). Naming one skips the scenario where it is not configured. Empty means the
+	// trusted issuer if configured, or else a fresh self-signed one.
+	Issuer string `json:"issuer"`
 	// Decline makes the wallet refuse to present (error=access_denied).
 	Decline bool `json:"decline"`
 	// UserCode is typed into the login browser instead of the issued code (device "other" only),
@@ -81,6 +90,16 @@ func (s *WalletSpec) validate() string {
 	default:
 		return fmt.Sprintf("wallet.device %q, want same or other", s.Device)
 	}
+	switch s.RequestURIMethod {
+	case "", "get", "post":
+	default:
+		return fmt.Sprintf("wallet.request_uri_method %q, want get or post", s.RequestURIMethod)
+	}
+	switch s.Issuer {
+	case "", "trusted", "trusted_chain", "unlisted", "unknown":
+	default:
+		return fmt.Sprintf("wallet.issuer %q, want trusted, trusted_chain, unlisted or unknown", s.Issuer)
+	}
 	if s.UserCode != "" && s.Device != "other" {
 		return "wallet.user_code needs wallet.device \"other\": only the other-device path asks for a user code"
 	}
@@ -94,6 +113,39 @@ func (f WalletFaults) isZero() bool {
 	return !f.WrongNonce && !f.WrongAudience && !f.NoKeyBinding && f.StaleKeyBindingSeconds == 0 &&
 		!f.BadIssuerSignature && !f.BadKeyBindingSignature && f.WrongVCT == "" && len(f.ExtraDisclosures) == 0 &&
 		len(f.OmitClaims) == 0 && !f.WrongCredentialID && !f.WrongState && !f.Unencrypted
+}
+
+// WalletIssuers are the credential issuers the deployment under test is set up for; nil when not
+// configured. Configuring Trusted states that the deployment enforces trusted issuers.
+type WalletIssuers struct {
+	Trusted  *wallet.Issuer // listed in the wallet's verifier_client_config row
+	Unlisted *wallet.Issuer // in eSignet's trusted issuer directory, but not in the row
+}
+
+// missing names the setting a scenario needs but the deployment does not have, or "".
+func (wi WalletIssuers) missing(spec *WalletSpec) string {
+	switch {
+	case spec == nil || spec.Issuer == "":
+		return ""
+	case wi.Trusted == nil:
+		return "e2e.wallet.trusted_issuer_file"
+	case spec.Issuer == "unlisted" && wi.Unlisted == nil:
+		return "e2e.wallet.unlisted_issuer_file"
+	}
+	return ""
+}
+
+// pick returns the issuer a scenario asks for.
+func (wi WalletIssuers) pick(name string) (*wallet.Issuer, error) {
+	switch {
+	case name == "unlisted":
+		return wi.Unlisted, nil
+	case name == "trusted_chain":
+		return wallet.NewChainedIssuer(wi.Trusted)
+	case name == "unknown" || wi.Trusted == nil:
+		return wallet.NewSelfSignedIssuer("https://wallet-issuer.api-test.invalid")
+	}
+	return wi.Trusted, nil
 }
 
 // isWalletFactor reports whether an auth_factor names the linked wallet.
@@ -113,6 +165,7 @@ const (
 type walletHandler struct {
 	spec         WalletSpec
 	w            *wallet.Wallet
+	issuers      WalletIssuers
 	holder       map[string]any
 	individualID string
 
@@ -126,12 +179,15 @@ type walletHandler struct {
 // newWalletHandler builds the wallet for a scenario. The holder starts with the scenario's claims;
 // the configured individual id goes into the subject claim once the request shows which claim that
 // is (see bindSubject).
-func newWalletHandler(client *http.Client, spec *WalletSpec, answers map[string]string) (*walletHandler, error) {
+func newWalletHandler(client *http.Client, spec *WalletSpec, issuers WalletIssuers, answers map[string]string) (*walletHandler, error) {
 	s := WalletSpec{}
 	if spec != nil {
 		s = *spec
 	}
-	issuer, err := wallet.NewSelfSignedIssuer("https://wallet-issuer.api-test.invalid")
+	if m := issuers.missing(&s); m != "" {
+		return nil, fmt.Errorf("wallet.issuer %q needs %s", s.Issuer, m)
+	}
+	issuer, err := issuers.pick(s.Issuer)
 	if err != nil {
 		return nil, err
 	}
@@ -141,7 +197,7 @@ func newWalletHandler(client *http.Client, spec *WalletSpec, answers map[string]
 	}
 	holder := map[string]any{}
 	maps.Copy(holder, s.Claims)
-	return &walletHandler{spec: s, w: w, holder: holder, individualID: answers[esignet.Normalize("individualId")], sleep: sleepCtx}, nil
+	return &walletHandler{spec: s, w: w, issuers: issuers, holder: holder, individualID: answers[esignet.Normalize("individualId")], sleep: sleepCtx}, nil
 }
 
 // bindSubject puts the configured individual id into the holder's subject claim: spec.SubjectClaim,
@@ -230,6 +286,9 @@ func (h *walletHandler) answer(ctx context.Context, step esignet.WalletStep) err
 	if err != nil {
 		return err
 	}
+	if h.spec.RequestURIMethod != "" {
+		dl.RequestURIMethod = h.spec.RequestURIMethod
+	}
 	req, err := h.w.FetchRequest(ctx, dl)
 	if err != nil {
 		return fmt.Errorf("fetch request object: %w", err)
@@ -238,6 +297,15 @@ func (h *walletHandler) answer(ctx context.Context, step esignet.WalletStep) err
 		Field: "wallet: request object signed (x5c)", Expected: "verified",
 		Actual: map[bool]string{true: "verified", false: "no x5c to verify"}[req.SignatureVerified], Passed: req.SignatureVerified,
 	})
+
+	if h.spec.Issuer != "" {
+		h.assertTrustedAuthorities(req.TrustedKeyIDs())
+	}
+	if req.WalletNonce != "" { // POST fetch; FetchRequest fails unless the nonce came back
+		h.asserts = append(h.asserts, result.Assertion{
+			Field: "wallet: wallet_nonce echoed in the request object (POST)", Expected: "echoed", Actual: "echoed", Passed: true,
+		})
+	}
 
 	if h.spec.Decline {
 		return h.w.Decline(ctx, req, "access_denied", "api-test: user declined")
@@ -284,6 +352,22 @@ func (h *walletHandler) answer(ctx context.Context, step esignet.WalletStep) err
 	}
 	h.userCode = ex.UserCode
 	return nil
+}
+
+// assertTrustedAuthorities checks that the request tells the wallet which issuers eSignet accepts: the
+// one the wallet's row lists, and not the one that is only in the trusted issuer directory.
+func (h *walletHandler) assertTrustedAuthorities(got []string) {
+	check := func(field, want string, passed bool) {
+		h.asserts = append(h.asserts, result.Assertion{
+			Field: "wallet: " + field, Expected: want, Actual: "[" + strings.Join(got, ", ") + "]", Passed: passed,
+		})
+	}
+	id := h.issuers.Trusted.KeyID()
+	check("trusted_authorities names the listed issuer", "contains "+id, slices.Contains(got, id))
+	if h.issuers.Unlisted != nil {
+		id = h.issuers.Unlisted.KeyID()
+		check("trusted_authorities omits the unlisted issuer", "does not contain "+id, !slices.Contains(got, id))
+	}
 }
 
 // assertions are the wallet-side protocol checks, for the report.

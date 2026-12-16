@@ -253,3 +253,15 @@ openid4vp:
     dir: ""                # empty = <data_dir>/trusted-issuers; env MOSIP_ESIGNET_TRUSTED_ISSUERS_DIR
     cache_ttl_secs: 86400  # env MOSIP_ESIGNET_TRUSTED_ISSUERS_CACHE_TTL_SECS
   verifier_client_config_cache_ttl_secs: 3600
+  # Protocol settings; each has an env var MOSIP_ESIGNET_OPENID4VP_<KEY IN UPPER CASE>. Defaults shown.
+  # request_uri_method: post              # get | post: method the deep link tells the wallet to use
+  # request_audience: "https://self-issued.me/v2"
+  # response_enc_values: [A128GCM, A256GCM]
+  # request_validity_seconds: 300
+  # state_ttl_seconds: 300
+  # leeway_seconds: 0
+  # key_binding_max_age_seconds: 0        # 0 = no limit
+  # result_token_validity_seconds: 0      # 0 = jwt.validity_period
+  # response_code_ttl_seconds: 60
+  # user_code_ttl_seconds: 60
+  # user_code_max_attempts: 2

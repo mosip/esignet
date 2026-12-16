@@ -153,6 +153,7 @@ override**, so a container needing to change those must mount the config file it
 | `OTP_SOURCE` / `TEST_OTP` | `esignet.otp.*` | | `E2E_SPEC` | `e2e.spec` |
 | `OTP_WS_URL` / `OTP_RECIPIENT_EMAIL` | `esignet.otp.*` | | `E2E_AUTH_FACTORS` | `e2e.auth_factors` |
 | `PMS_BASE_URL` / `AUTH_PARTNER_ID` / `AUTH_POLICY_ID` / `PMS_CLIENT_API` | `esignet.pms.*` | | `E2E_INCLUDE` / `E2E_EXCLUDE` | `e2e.*` |
+| `E2E_WALLET_TRUSTED_ISSUER` | `e2e.wallet.trusted_issuer_file` | | `E2E_WALLET_UNLISTED_ISSUER` | `e2e.wallet.unlisted_issuer_file` |
 
 > **`MOSIP_ESIGNET_BASE_URL` and `MOSIP_ESIGNET_AUTHN_PROVIDER` are deliberately the same names
 > eSignet itself reads** (`server.public_url` and the provider selector — see
