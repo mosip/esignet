@@ -64,6 +64,8 @@ func (ts *AppConfigTestSuite) SetupTest() {
 		"MOSIP_ESIGNET_JWT_VALIDITY_PERIOD",
 		"MOSIP_ESIGNET_JWT_LEEWAY",
 		"MOSIP_ESIGNET_DPOP_LEEWAY",
+		"MOSIP_ESIGNET_CLIENT_ASSERTION_MAX_LIFETIME_SECONDS",
+		"MOSIP_ESIGNET_CLIENT_ASSERTION_MAX_IAT_AGE_SECONDS",
 		"MOSIP_ESIGNET_AUTH_TRANSACTION_ID_LENGTH",
 	} {
 		t.Setenv(key, "")
@@ -431,6 +433,55 @@ func (ts *AppConfigTestSuite) TestApplyDefaultsJWTValidityAndLeeway() {
 		ts.Require().EqualValues(7200, cfg.JWT.ValidityPeriod)
 		ts.Require().EqualValues(30, cfg.JWT.Leeway)
 		ts.Require().EqualValues(20, cfg.OAuth.DPoP.Leeway)
+	})
+}
+
+func (ts *AppConfigTestSuite) TestApplyDefaultsClientAssertion() {
+	t := ts.T()
+	t.Run("defaults when unset", func(_ *testing.T) {
+		cfg := &AppConfig{}
+
+		applyDefaults(cfg)
+
+		ts.Require().EqualValues(defaultClientAssertionMaxLifetimeSecs, cfg.OAuth.ClientAssertion.MaxLifetime)
+		ts.Require().EqualValues(defaultClientAssertionMaxIatAgeSecs, cfg.OAuth.ClientAssertion.MaxIatAge)
+		ts.Require().True(cfg.OAuth.ClientAssertion.IsConfigured())
+		ts.Require().NoError(cfg.OAuth.ClientAssertion.Validate())
+	})
+
+	t.Run("respects yaml-supplied values", func(_ *testing.T) {
+		cfg := &AppConfig{}
+		cfg.OAuth.ClientAssertion.MaxLifetime = 600
+		cfg.OAuth.ClientAssertion.MaxIatAge = 30
+
+		applyDefaults(cfg)
+
+		ts.Require().EqualValues(600, cfg.OAuth.ClientAssertion.MaxLifetime)
+		ts.Require().EqualValues(30, cfg.OAuth.ClientAssertion.MaxIatAge)
+	})
+
+	t.Run("env overrides yaml", func(t *testing.T) {
+		cfg := &AppConfig{}
+		cfg.OAuth.ClientAssertion.MaxLifetime = 600
+		cfg.OAuth.ClientAssertion.MaxIatAge = 30
+		t.Setenv("MOSIP_ESIGNET_CLIENT_ASSERTION_MAX_LIFETIME_SECONDS", "90")
+		t.Setenv("MOSIP_ESIGNET_CLIENT_ASSERTION_MAX_IAT_AGE_SECONDS", "45")
+
+		applyDefaults(cfg)
+
+		ts.Require().EqualValues(90, cfg.OAuth.ClientAssertion.MaxLifetime)
+		ts.Require().EqualValues(45, cfg.OAuth.ClientAssertion.MaxIatAge)
+	})
+
+	t.Run("non-positive values fall back to defaults", func(t *testing.T) {
+		cfg := &AppConfig{}
+		cfg.OAuth.ClientAssertion.MaxLifetime = -1
+		t.Setenv("MOSIP_ESIGNET_CLIENT_ASSERTION_MAX_IAT_AGE_SECONDS", "0")
+
+		applyDefaults(cfg)
+
+		ts.Require().EqualValues(defaultClientAssertionMaxLifetimeSecs, cfg.OAuth.ClientAssertion.MaxLifetime)
+		ts.Require().EqualValues(defaultClientAssertionMaxIatAgeSecs, cfg.OAuth.ClientAssertion.MaxIatAge)
 	})
 }
 

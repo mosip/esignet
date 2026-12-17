@@ -75,6 +75,8 @@ Token/OIDC transaction lifetimes:
 | `MOSIP_ESIGNET_OAUTH_AUTH_CODE_LIFETIME_SECONDS` | `oauth.authorization_code.validity_period` | `60` |
 | `MOSIP_ESIGNET_OAUTH_PAR_EXPIRY_SECONDS` | `oauth.par.expires_in` | `3600` |
 | `MOSIP_ESIGNET_DPOP_LEEWAY` | `oauth.dpop.leeway` | `10` |
+| `MOSIP_ESIGNET_CLIENT_ASSERTION_MAX_LIFETIME_SECONDS` | `oauth.client_assertion.max_lifetime` | `300` — max seconds a `private_key_jwt` client assertion's `exp` may be past its `iat` (or now, when `iat` is absent) |
+| `MOSIP_ESIGNET_CLIENT_ASSERTION_MAX_IAT_AGE_SECONDS` | `oauth.client_assertion.max_iat_age` | `120` — max seconds a client assertion's `iat` may be in the past; a future `iat` is rejected beyond `jwt.leeway` |
 | `MOSIP_ESIGNET_AUTH_TRANSACTION_ID_LENGTH` | `auth_transaction_id_length` | `10` — length IDA/mock-identity-system require for a transaction id |
 | — | `oauth.dpop.required` | `false` |
 | — | `oauth.dpop.iat_window` | `60` |
