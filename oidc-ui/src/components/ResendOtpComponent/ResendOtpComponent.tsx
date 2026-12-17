@@ -3,6 +3,19 @@ import { type ComponentRenderContext, useTranslation } from "@thunderid/react";
 import { CaptchaComponent } from "../index";
 import type { ResendOtpFlowComponent } from "./ResendOtpModel";
 
+interface SavedOtpState {
+  deadline: number;
+  attemptsLeft: number;
+  totalAttempts: number;
+}
+
+// The SDK unmounts the form while a verification is in flight, which drops all
+// component state. A failed verification response carries no OTP data, so the
+// last known countdown is kept here to restore on the next mount.
+const savedOtpState = new Map<string, SavedOtpState>();
+
+export const clearSavedOtpState = () => savedOtpState.clear();
+
 export default function ResendOtpComponent({
   component,
   context,
@@ -16,8 +29,13 @@ export default function ResendOtpComponent({
   // timeLeft and attemptsLeft come from the backend (OTP executor additionalData).
   const additionalData = context.additionalData ?? {};
   const expiresIn = Number(additionalData.timeLeft ?? 0) || 0;
+  const [saved] = useState<SavedOtpState | undefined>(() =>
+    additionalData.timeLeft == null
+      ? savedOtpState.get(component.id)
+      : undefined,
+  );
   const [attemptsLeft, setAttemptsLeft] = useState<number>(() =>
-    Number(additionalData.attemptsLeft ?? 1),
+    saved ? saved.attemptsLeft : Number(additionalData.attemptsLeft ?? 1),
   );
   const reportedAttempts =
     additionalData.attemptsLeft == null
@@ -31,7 +49,9 @@ export default function ResendOtpComponent({
     setAttemptsLeft(reportedAttempts);
   }
   const noAttemptsLeft = Number.isFinite(attemptsLeft) && attemptsLeft <= 0;
-  const [totalAttempts, setTotalAttempts] = useState<number>(0);
+  const [totalAttempts, setTotalAttempts] =   useState<number>(
+      saved?.totalAttempts ?? 0,
+    );
   const reportedTotal = Number(additionalData.totalAttempts);
   if (
     Number.isInteger(reportedTotal) &&
@@ -49,12 +69,14 @@ export default function ResendOtpComponent({
   // The countdown is derived from a deadline rather than a ticking counter, so
   // restarting it is a single state update and never drifts.
   const [deadline, setDeadline] = useState<number>(
-    () => Date.now() + expiresIn * 1000,
+    () => saved?.deadline ?? Date.now() + expiresIn * 1000,
   );
   const [now, setNow] = useState<number>(() => Date.now());
   // Set once a real countdown has run, so a step that never carried timeLeft
   // is not expired on mount.
-  const [hasCountdown, setHasCountdown] = useState<boolean>(expiresIn > 0);
+  const [hasCountdown, setHasCountdown] = useState<boolean>(
+    expiresIn > 0 || !!saved,
+  );
   const [showCaptcha, setShowCaptcha] = useState<boolean>(false);
   const [captchaError, setCaptchaError] = useState<boolean>(false);
   // Disables the resend action while the request is in flight.
@@ -76,7 +98,8 @@ export default function ResendOtpComponent({
   // Fresh backend data: restart the countdown and release the in-flight lock.
   if (prevCountdownKey !== countdownKey) {
     setPrevCountdownKey(countdownKey);
-    // Verification responses can omit OTP data; keep the existing deadline.
+    // Verification responses can omit OTP data; keep the existing deadline
+    // (restored from savedOtpState if the component was remounted).
     if (countdownKey !== null) {
       startCountdown();
       releaseSend();
@@ -114,6 +137,12 @@ export default function ResendOtpComponent({
       sendingRef.current = false;
     }
   }, [submitting]);
+
+  useEffect(() => {
+    if (hasCountdown) {
+      savedOtpState.set(component.id, { deadline, attemptsLeft, totalAttempts });
+    }
+  }, [component.id, hasCountdown, deadline, attemptsLeft, totalAttempts]);
 
   useEffect(() => {
     if (!timeLeft) {

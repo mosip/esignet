@@ -2,7 +2,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, act, fireEvent } from "@testing-library/react";
 import React from "react";
 
-import ResendOtpComponent from "../../components/ResendOtpComponent/ResendOtpComponent";
+import ResendOtpComponent, {
+  clearSavedOtpState,
+} from "../../components/ResendOtpComponent/ResendOtpComponent";
 import ResendOtpRenderer from "../../components/ResendOtpComponent/ResendOtpRenderer";
 import type { ResendOtpFlowComponent } from "../../components/ResendOtpComponent/ResendOtpModel";
 
@@ -93,7 +95,70 @@ const cancelLink = () => screen.getByTestId("thunderid-resend-otp-cancel");
 
 beforeEach(() => {
   vi.clearAllMocks();
+  clearSavedOtpState();
   captchaChangedCapture.fn = undefined;
+});
+
+describe("ResendOtpComponent — remount after failed verification", () => {
+  it("restores countdown, attempts and expiry when the response has no OTP data", () => {
+    const expireStep = vi.fn();
+    const component = makeComponent({ id: "resend-remount" });
+    const first = render(
+      <ResendOtpComponent
+        component={component}
+        context={makeContext({
+          additionalData: {
+            timeLeft: "60",
+            attemptsLeft: "2",
+            totalAttempts: "3",
+          },
+        })}
+      />,
+    );
+    first.unmount();
+
+    render(
+      <ResendOtpComponent
+        component={component}
+        context={makeContext({ expireStep })}
+      />,
+    );
+    expect(screen.getByText(/1:00/)).toBeDefined();
+    expect(resendLink()).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "2 of 3 attempts left",
+    );
+    expect(expireStep).not.toHaveBeenCalled();
+  });
+
+  it("expires the step again when the OTP timed out before the remount", () => {
+    vi.useFakeTimers();
+    try {
+      const expireStep = vi.fn();
+      const component = makeComponent({ id: "resend-expired" });
+      const first = render(
+        <ResendOtpComponent
+          component={component}
+          context={makeContext({ additionalData: { timeLeft: "5" } })}
+        />,
+      );
+      first.unmount();
+      act(() => {
+        vi.advanceTimersByTime(6000);
+      });
+
+      render(
+        <ResendOtpComponent
+          component={component}
+          context={makeContext({ expireStep })}
+        />,
+      );
+      expect(expireStep).toHaveBeenCalled();
+      expect(resendLink()).not.toBeDisabled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("ResendOtpComponent — countdown state", () => {
