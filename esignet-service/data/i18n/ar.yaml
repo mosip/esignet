@@ -1274,7 +1274,7 @@ consent:
   title: "يطلب الوصول إلى ما يلي:"
   description: يرغب هذا التطبيق في الوصول إلى المعلومات التالية. يرجى المراجعة واختيار ما ترغب في مشاركته.
   allow: السماح
-  deny: رفض
+  deny: "إلغاء"
   timer_label: يرجى اتخاذ الإجراء المناسب خلال
   essential_claims: البيانات الأساسية
   optional_claims: البيانات الاختيارية
@@ -1308,6 +1308,10 @@ consent:
   profile: الملف الشخصي
   required: مطلوب
   mosip_identity_vc_ldp: هوية Mosip VC
+  cancel_confirm_header: "يرجى التأكيد"
+  cancel_confirm_message: "هل ترغب في المتابعة؟"
+  cancel_stay: "البقاء"
+  cancel_discontinue: "عدم المتابعة"
 
 signin:
   images.app_logo.alt: شعار التطبيق

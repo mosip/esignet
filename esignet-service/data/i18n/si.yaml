@@ -1274,7 +1274,7 @@ consent:
   title: "පහත සඳහන් දේවලට ප්‍රවේශය ඉල්ලා සිටී:"
   description: මෙම යෙදුමට පහත තොරතුරු වෙත ප්‍රවේශ වීමට අවශ්‍යයි. කරුණාකර සමාලෝචනය කර ඔබ බෙදාගැනීමට කැමති දේ තෝරන්න.
   allow: ඉඩ දෙන්න
-  deny: ප්‍රතික්ෂේප කරන්න
+  deny: "අවලංගු කරන්න"
   timer_label: කරුණාකර සුදුසු ක්‍රියාමාර්ගය ගන්න
   essential_claims: අත්‍යවශ්‍ය තොරතුරු
   optional_claims: කැමැත්ත මත ලබාදෙන තොරතුරු
@@ -1308,6 +1308,10 @@ consent:
   profile: පැතිකඩ
   required: අවශ්‍යයි
   mosip_identity_vc_ldp: Mosip VC අනන්‍යතාවය
+  cancel_confirm_header: "කරුණාකර තහවුරු කරන්න"
+  cancel_confirm_message: "ඔබට ඉදිරියට යාමට අවශ්‍යද?"
+  cancel_stay: "රැඳී සිටින්න"
+  cancel_discontinue: "නවත්වන්න"
 
 signin:
   images.app_logo.alt: යෙදුම් ලාංඡනය

@@ -1274,7 +1274,7 @@ consent:
   title: "កំពុងស្នើសុំចូលប្រើព័ត៌មានដូចខាងក្រោម៖"
   description: កម្មវិធីនេះចង់ចូលប្រើព័ត៌មានដូចខាងក្រោម។ សូមពិនិត្យ និងជ្រើសរើសអ្វីដែលអ្នកចង់ចែករំលែក។
   allow: អនុញ្ញាត
-  deny: បដិសេធ
+  deny: "បោះបង់"
   timer_label: សូមធ្វើសកម្មភាពសមស្របក្នុងរយៈពេល
   essential_claims: ព័ត៌មានចាំបាច់
   optional_claims: ព័ត៌មានស្ម័គ្រចិត្ត
@@ -1308,6 +1308,10 @@ consent:
   profile: ទម្រង់
   required: ចាំបាច់
   mosip_identity_vc_ldp: អត្តសញ្ញាណ VC របស់ Mosip
+  cancel_confirm_header: "សូមបញ្ជាក់"
+  cancel_confirm_message: "តើអ្នកចង់បន្តទេ?"
+  cancel_stay: "នៅបន្ត"
+  cancel_discontinue: "បញ្ឈប់"
 
 signin:
   images.app_logo.alt: រូបសញ្ញាកម្មវិធី

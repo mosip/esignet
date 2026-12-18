@@ -6,6 +6,7 @@ import SelectComponentRenderer from "./SelectComponent/SelectComponentRenderer";
 import QrCodeRenderer from "./QrCodeComponent/QrCodeRenderer";
 import UserCodeRenderer from "./UserCodeComponent/UserCodeRenderer";
 import WlaRenderer from "./WlaComponent/WlaRenderer";
+import ConsentCancelRenderer from "./ConsentCancelComponent/ConsentCancelRenderer";
 
 import SbiComponent from "./SbiComponent/SbiComponent";
 import ResendOtpComponent from "./ResendOtpComponent/ResendOtpComponent";
@@ -16,6 +17,7 @@ import QrCodeComponent from "./QrCodeComponent/QrCodeComponent";
 import UserCodeComponent from "./UserCodeComponent/UserCodeComponent";
 import UserCodeInput from "./UserCodeComponent/UserCodeInput";
 import WlaComponent from "./WlaComponent/WlaComponent";
+import ConsentCancelComponent from "./ConsentCancelComponent/ConsentCancelComponent";
 
 import GoogleReCaptcha from "./CaptchaComponent/GoogleReCaptcha";
 import HCaptcha from "./CaptchaComponent/HCaptcha";
@@ -31,6 +33,7 @@ export {
   QrCodeRenderer,
   UserCodeRenderer,
   WlaRenderer,
+  ConsentCancelRenderer,
 
   // export all components
   SbiComponent,
@@ -44,6 +47,8 @@ export {
   UserCodeInput,
   // QR_CODE + USER_CODE in one step
   WlaComponent,
+  // consent Cancel button with confirmation dialog
+  ConsentCancelComponent,
 
   // export all captcha providers
   GoogleReCaptcha,
@@ -91,3 +96,6 @@ export {
   DEFAULT_USER_CODE_IDENTIFIER,
   DEFAULT_SUBMIT_ACTION,
 } from "./WlaComponent/WlaModel";
+
+// export constants from the consent cancel model
+export { CONSENT_DENY_ACTION_ID } from "./ConsentCancelComponent/ConsentCancelModel";
