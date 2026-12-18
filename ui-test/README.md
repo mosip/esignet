@@ -116,6 +116,118 @@ Most scenarios don't sign up through the UI — they log in with an identity the
 
 ---
 
+## 👛 Wallet login (OpenID4VP)
+
+The `LoginWithWallet*.feature` files cover login with a digital wallet (parent story #2563, automation task #2812).
+A phone wallet cannot be driven from Selenium, so the scenarios drive the real eSignet UI in the browser and play the
+phone in code: `utils/WalletSimulator.java` is a small OpenID4VP wallet that fetches the signed request object, builds an
+SD-JWT VC presentation signed with a test issuer key, encrypts it to the verifier's key and posts it. The happy path is:
+
+1. The browser opens the wallet option (`#acr_wallet`) and shows the QR view. The test records the `flow/execute` responses to
+   read the wallet link (`openid4vp://...&request_uri=...`) instead of decoding the QR image.
+2. The wallet fetches the request object and posts a presentation of a credential for the registered individual.
+3. The wallet exchanges the `response_code` it got (with the request's `state`) for the one-time user code, the way the phone
+   page does (`POST /openid4vp/response-code`, no `binding`, so it counts as a different device).
+4. The browser types that code into the six boxes on the desktop, then the existing consent and relying party steps finish the login.
+
+Everything on the screens is located by the `data-testid` attributes of the oidc-ui components. The QR component also
+publishes the screen it shows in `data-screen` (waiting, scanned, received, verifying, failed, expired, offline).
+
+**Feature files** (each scenario is tagged with its QA test case number, for example `@TC_GH-2563_UI_16`):
+
+| File | Covers |
+|------|--------|
+| `LoginWithWallet.feature` | Happy path: correct user code logs the user in on a different device (UI_14, UI_21, UI_47). |
+| `LoginWithWalletWaitView.feature` | Wallet option shown, QR with a decreasing countdown and no refresh option, wait-view messages, no wallet option when the request leaves out the wallet ACR, status polling, QR expiry, a request opened and never answered, offline banner (UI_01, 02, 03, 06, 07, 08, 09, 10). |
+| `LoginWithWalletUserCode.feature` | Wrong code then correct, wrong codes until the attempts run out, expired code, code entered just before expiry, refused characters and incomplete codes (UI_15 to 19, plus UI_30 and UI_49 which use the same flow). |
+| `LoginWithWalletCredentialChecks.feature` | Decline, no matching credential, second wallet on the same QR (UI_22, 23, 31); changed claim, untrusted issuer, wrong credential type, unknown individual, blocked user (UI_24, 26, 27, 28, 29). |
+| `LoginWithWalletPhonePage.feature` | The code page the phone browser shows, opened in a second tab: content, a changed link, a link used twice, and the same-device case where the login finishes without a code (UI_11, 12, 20). |
+
+Code: `stepdefinitions/LoginWithWalletStepDefinition.java` (all wallet steps), `stepdefinitions/WalletScenarioHooks.java`,
+`pages/WalletLoginPage.java`, `utils/WalletSimulator.java` (which can also build broken credentials), `utils/WalletUiParsers.java`
+(small pure helpers).
+
+### What the environment under test needs
+
+1. **A client that offers the wallet.** Its `authContextRefs` include `mosip:idp:acr:linked-wallet`, and the authorize request
+   asks for that ACR (the suite's default ACR list does).
+2. **A wallet row** in `verifier_client_config`, with the `id` the flow node uses (`MOSIP_ESIGNET_OPENID4VP_VERIFIER_ID`).
+   See `docker-compose/README.md` ("Linked-wallet (OpenID4VP) login") for example rows and `docs/configuration.md` section 13.
+   Two settings of that row matter to the tests:
+   - `individual_id_claim`: set `walletIndividualIdClaim` to the same name (the local guide uses `uin`).
+   - Trusted issuers. Either the row turns the check off (`additional_config` = `{"enforce_trusted_issuer":false}`, the local
+     testing row in the guide: any issuer is accepted), or the check is on and the simulator's issuer must chain to a CA listed in
+     the row's `trusted_issuers` (the CA's `<thumbprint>.pem` sits in the trusted issuers directory). Only the second setup can
+     show that an untrusted issuer is refused: see `walletTrustedIssuerEnforced` below.
+3. **A keystore for the simulator**: a PKCS12 file with an EC P-256 key and certificate. The suite ships a **test-only,
+   self-signed** one inside the jar (`certs/wallet-issuer.p12`, alias `wallet-issuer`, password `changeit`, valid to 2031), and
+   the defaults of `walletIssuerKeystorePath`, `walletIssuerKeystorePassword` and `walletIssuerKeyAlias` point at it, so nothing
+   has to be set for an environment that does not enforce trusted issuers. It signs fake credentials and nothing else. **Never
+   register it as a trusted issuer in an environment that matters**: anyone with this repository could then mint credentials that
+   environment accepts. To use another key, point the three settings at your own file, for example one made with
+   `keytool -genkeypair -alias wallet-issuer -keyalg EC -groupname secp256r1 -sigalg SHA256withECDSA -validity 1825 -dname "CN=Wallet Test Issuer" -ext "SAN=dns:wallet-test-issuer.local" -storetype PKCS12 -keystore wallet-issuer.p12 -storepass <password>`
+   and keep that file outside the repository. The `SAN=dns:` name is what `walletIssuer` must point at (here
+   `walletIssuer = dns:wallet-test-issuer.local`, the default): eSignet's verifier rejects a credential whose `iss` does not name
+   its issuer certificate, so a certificate without a SAN cannot work. For another name, change both.
+4. **An identity the wallet can log in as**: `walletIndividualId` (a UIN known to the identity system), or leave it blank to use
+   the prerequisite identity (`mockUin` / `uin`).
+
+### Settings (`config.properties`, section "Wallet login")
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `walletLoginEnabled` | `false` | Scenarios tagged `@walletLogin` run only when `true`, so a build without wallet login is not turned red. Can be passed with `-D`. |
+| `runPendingWalletScenarios` | `false` | Scenarios tagged `@walletPending` also need this. Everything except the happy path is `@walletPending` until it has been proven on the target environment. Can be passed with `-D`. |
+| `runKnownGapScenarios` | `false` | Scenarios tagged `@waitingForBackend` check what the UI is built to show but the backend does not send yet (attempts left, user code countdown). They document the gap; set `true` to run them. Can be passed with `-D`. |
+| `walletTrustedIssuerEnforced` | `false` | `true` only when the row enforces trusted issuers and the simulator's issuer is registered: enables `@needsTrustedIssuerCheck` (UI_26). |
+| `walletMaxCodeAttempts` | `2` | Wrong user codes that end the login. The story and the backend say 2, the QA sheet says 3. |
+| `walletIssuerKeystorePath` / `Password` / `Alias` | `certs/wallet-issuer.p12` / `changeit` / `wallet-issuer` | The simulator's issuer key: the bundled test-only keystore unless you point these elsewhere (see above). |
+| `walletIssuer` | `dns:wallet-test-issuer.local` | The credential's `iss`. eSignet's verifier accepts it only when it names the issuer certificate: `dns:<a DNS name of the certificate>`, or a URI equal to a URI name of the certificate. Must match the keystore in use. |
+| `walletIndividualIdClaim` / `walletIndividualId` | `uin` / blank | Claim that carries the individual ID, and the individual ID itself. |
+| `walletResponseCodeEndpoint` | `/openid4vp/response-code` | Where the phone page exchanges the response code. |
+| `walletCodePageOrigin` | blank | Origin that serves the code page when it differs from the one in the wallet's redirect (a local setup with the UI and the backend on different ports). Blank = open the redirect as it is. |
+| `walletBlockedIndividualId` | blank | An individual ID the policy check refuses. Blank = the scenario tagged `@needsBlockedUser` (UI_29) is skipped. |
+| `walletExpectedClientName` | blank | Asserts `client_metadata.client_name` of the request. Blank = not asserted: the backend leaves the name out when it is a translatable reference. |
+| `walletUiWaitSeconds`, `walletQrExpirySeconds`, `walletUserCodeExpirySeconds`, `walletPollMinMillis`, `walletPollMaxMillis` | see file | Waits and fallback timings. |
+| `walletMsg.*` | English texts of `esignet-service/data/i18n/en.yaml` | Texts the scenarios look for. A blank value means "not asserted". Only checked on an English run. |
+
+Other tags: `@qaSheetDiffers` marks a scenario that checks what the UI does today where the QA sheet expects something else;
+`@slow` waits for a real countdown; `@walletOffline` switches the browser offline; `@waitingForBackend` marks a scenario that
+checks what the UI is built to show but the backend does not send yet (runs only with `runKnownGapScenarios=true`);
+`@needsBlockedUser` needs `walletBlockedIndividualId`; `@needsTrustedIssuerCheck` needs `walletTrustedIssuerEnforced=true`.
+Scenarios whose tag condition is not met are skipped with the reason in the report, not failed.
+
+### Where do I set what?
+
+| What | Where |
+|---|---|
+| Defaults for everyone (timeouts, message texts, features off) | `config.properties` in the repository |
+| Per-environment values (base URL, client, keystore, individual ID) | Environment variables named like the setting (the Helm chart turns every key of `uitestrig.configMap` and the secret into one; this works for every key that exists in `config.properties`), or a properties file given with `-Dconfig.override=<file>`. `-D` options only work for the few settings the suite overlays itself: `walletLoginEnabled`, `runPendingWalletScenarios`, `runKnownGapScenarios`, `featureFilesToExecute`, `headless`, `pluginToExecute` and the other keys listed under Configuration |
+| Your own machine only (localhost, visible browser, your UIN) | a private `.properties` file outside the repository, passed with `-Dconfig.override=<file>`; it is layered on top of `config.properties`, so no rebuild is needed when you change it.|
+
+Settings that adapt the suite to an environment, all blank by default (blank = the suite's usual behaviour):
+`authorizeRedirectUri` (the redirect URI exactly as the client registered it), `authorizeUseCodeChallenge` (`true` for clients that
+require PKCE), `chromeExtraArguments` (extra Chrome flags, for example `--disable-web-security` when the UI and the backend run on
+different ports locally; never needed on a deployed environment).
+
+### Running
+
+```
+mvn clean install "-Dgpg.skip=true" "-Dmaven.gitcommitid.skip=true"
+java "-Dconfig.override=<your file>" -jar target/uitest-esignet-2.0.0-SNAPSHOT-jar-with-dependencies.jar
+```
+
+Choose what runs with `featureFilesToExecute` (for example `LoginWithWallet`), and add `runPendingWalletScenarios=true` for the rest.
+
+**Unit tests.** `src/test/java/utils` checks, with no server or browser, what `WalletSimulator` builds, the way a real verifier
+would (signatures, digests, key binding, decryption), and the small helpers. They are skipped by default like every other
+surefire run in this module; run them with `mvn test -DskipTests=false`.
+
+**Not automated:** cases that need a real phone or the real Inji app, and cases that need something the environment does not
+have yet (for example a status list for revoked credentials, or a user the policy check blocks).
+
+---
+
 ## 🔐 PAR & DPoP
 
 ### How the authorize URL is built

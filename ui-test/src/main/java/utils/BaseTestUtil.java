@@ -242,6 +242,13 @@ public class BaseTestUtil {
 			chromeOptions.addArguments("--disable-gpu");
 			chromeOptions.addArguments("--disable-setuid-sandbox");
 			chromeOptions.addArguments("--remote-allow-origins=*");
+			// Optional extra Chrome flags (comma separated), e.g. for a local setup where the UI and the backend run on
+			// different ports. Blank = none.
+			for (String extraArgument : EsignetConfigManager.getProperty("chromeExtraArguments", "").split(",")) {
+				if (!extraArgument.trim().isEmpty()) {
+					chromeOptions.addArguments(extraArgument.trim());
+				}
+			}
 			if (isHeadless) {
 				LOGGER.info("Running in headless mode");
 				boolean chromium = chromeBinary != null && chromeBinary.toLowerCase().contains("chromium");

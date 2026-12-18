@@ -288,7 +288,8 @@ public class LoginOptionsStepDefinition {
 
 	@Then("verify get otp button is enabled in authentication screen")
 	public void verifyGetOtpButtonEnabledInAuthenticationScreen() {
-		Assert.assertTrue(loginOptionsPage.isGetOtpButtonEnabled(), "Get otp button is not enabled");
+		Assert.assertTrue(loginOptionsPage.isGetOtpButtonEnabledOnceFormIsComplete(),
+				"Get otp button is not enabled even with the form complete and the captcha solved");
 	}
 
 	@Then("verify user navigate to verify otp screen")
