@@ -39,6 +39,11 @@ const (
 	defaultDesignCacheTTLSecs    = 86400
 	defaultFlowCacheTTLSecs      = 86400
 
+	// defaultClientAssertionMaxLifetimeSecs caps how far a private_key_jwt client assertion's
+	// 'exp' may be past its 'iat'; defaultClientAssertionMaxIatAgeSecs caps how old its 'iat' may be.
+	defaultClientAssertionMaxLifetimeSecs = 300
+	defaultClientAssertionMaxIatAgeSecs   = 120
+
 	// defaultVerifierClientConfigCacheTTLSecs is how long a verifier_client_config row is cached
 	// in the runtime store; defaultTrustedIssuersCacheTTLSecs is how long a trusted issuer CA file
 	// is cached in memory before it is re-read from defaultTrustedIssuersDirName (under DataDir).
@@ -540,6 +545,17 @@ func applyDefaults(cfg *AppConfig) {
 	cfg.OAuth.TokenRevocation.Enabled = boolPtr(false)
 	cfg.OAuth.Logout.Enabled = boolPtr(false)
 	cfg.OAuth.DPoP.Leeway = envIntOrConfigOrDefault("MOSIP_ESIGNET_DPOP_LEEWAY", cfg.OAuth.DPoP.Leeway, 10)
+	// private_key_jwt client assertion iat/exp policy, enforced by the engine at every
+	// client-authenticated endpoint (PAR, token, introspect). Both fields are always set to
+	// positive values, so the engine's policy is always on: 'exp' may not exceed 'iat' (or
+	// now, when 'iat' is absent) by more than MaxLifetime, and 'iat' may not be older than
+	// MaxIatAge nor more than jwt.leeway in the future.
+	cfg.OAuth.ClientAssertion.MaxLifetime = int64(envIntOrConfigOrDefault(
+		"MOSIP_ESIGNET_CLIENT_ASSERTION_MAX_LIFETIME_SECONDS",
+		int(cfg.OAuth.ClientAssertion.MaxLifetime), defaultClientAssertionMaxLifetimeSecs))
+	cfg.OAuth.ClientAssertion.MaxIatAge = int64(envIntOrConfigOrDefault(
+		"MOSIP_ESIGNET_CLIENT_ASSERTION_MAX_IAT_AGE_SECONDS",
+		int(cfg.OAuth.ClientAssertion.MaxIatAge), defaultClientAssertionMaxIatAgeSecs))
 
 	if cfg.SecurityConfig.RequestTimeLeewaySecs <= 0 {
 		cfg.SecurityConfig.RequestTimeLeewaySecs = defaultRequestTimeLeewaySecs

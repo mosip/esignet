@@ -152,6 +152,10 @@ oauth:
     leeway: 10  # override via MOSIP_ESIGNET_DPOP_LEEWAY
     allowed_algs: ["ES256", "PS256", "ES384", "ES512", "EdDSA", "RS256"]
     max_jti_length: 256
+  # private_key_jwt client assertion iat/exp policy (PAR, token, introspect endpoints).
+  client_assertion:
+    max_lifetime: 300    # max seconds 'exp' may be past 'iat'; override via MOSIP_ESIGNET_CLIENT_ASSERTION_MAX_LIFETIME_SECONDS
+    max_iat_age: 120     # max seconds 'iat' may be in the past; override via MOSIP_ESIGNET_CLIENT_ASSERTION_MAX_IAT_AGE_SECONDS
   allowed_subject_types: ["pairwise"]
   allowed_grant_types: ["authorization_code"]
   allowed_response_types: ["code"]
