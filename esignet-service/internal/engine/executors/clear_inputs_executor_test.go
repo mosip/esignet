@@ -55,6 +55,25 @@ func (ts *ClearInputsExecutorTestSuite) TestExecuteClearsConfiguredInputs() {
 	}
 }
 
+func (ts *ClearInputsExecutorTestSuite) TestExecuteClearsConfiguredInputsFromRuntimeData() {
+	e := NewClearInputsExecutor()
+	ctx := &providers.NodeContext{
+		NodeInputs: []providers.Input{{Identifier: "username"}, {Identifier: otpUsernameKey}},
+		UserInputs: map[string]string{"username": "user1"},
+		RuntimeData: map[string]string{
+			otpUsernameKey:     "user1",
+			otpAttemptCountKey: "1",
+		},
+	}
+
+	resp, err := e.Execute(ctx)
+	ts.Require().NoError(err)
+	ts.Equal(providers.ExecComplete, resp.Status)
+	ts.NotContains(ctx.UserInputs, "username")
+	ts.NotContains(ctx.RuntimeData, otpUsernameKey)
+	ts.Equal("1", ctx.RuntimeData[otpAttemptCountKey], "unlisted runtime data must be kept")
+}
+
 func (ts *ClearInputsExecutorTestSuite) TestExecuteWithNoConfiguredInputs() {
 	t := ts.T()
 	e := NewClearInputsExecutor()

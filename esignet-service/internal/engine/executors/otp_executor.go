@@ -34,6 +34,12 @@ const (
 	otpAttemptCountKey = "otpAttemptCount"
 	// otpLastSentAtKey stores the unix time of the last successful OTP send in RuntimeData.
 	otpLastSentAtKey = "otpLastSentAt"
+	// otpUsernameKey stores, in RuntimeData, the individual ID the last OTP was sent to. The engine
+	// deletes "username" from UserInputs after a failed OTP verification, and the OTP screen does not
+	// ask for it again, so resend and the restore executor read it from here. It is deliberately not
+	// "username": the engine treats an input found in RuntimeData as already entered, which would let
+	// the individual ID screen skip its field.
+	otpUsernameKey = "otpUsername"
 	// AdditionalData keys read by the UI's resend-OTP component.
 	additionalKeyTimeLeft        = "timeLeft"
 	additionalKeyOTPValidityMins = "otpValidityMins"
@@ -166,6 +172,8 @@ func (e *otpExecutor) Execute(ctx *providers.NodeContext) (*providers.ExecutorRe
 
 	ctx.RuntimeData[otpAttemptCountKey] = strconv.Itoa(attemptCount + 1)
 	ctx.RuntimeData[otpLastSentAtKey] = strconv.FormatInt(time.Now().Unix(), 10)
+	// Saved only after a successful send, so it always names the ID the current OTP was sent to.
+	ctx.RuntimeData[otpUsernameKey] = username
 
 	// Backend-driven values for the OTP screen; the resend countdown equals the OTP validity.
 	execResp.AdditionalData = map[string]string{
@@ -245,11 +253,13 @@ func maxOTPAttemptsFromContext(ctx *providers.NodeContext) int {
 	return defaultMaxOTPAttempts
 }
 
+// usernameFromContext returns the individual ID from UserInputs or, when the engine has cleared
+// it after a failed OTP verification, the ID the last OTP was sent to.
 func usernameFromContext(ctx *providers.NodeContext) (string, error) {
 	if username := ctx.UserInputs[usernameAttr]; username != "" {
 		return username, nil
 	}
-	if username := ctx.RuntimeData[usernameAttr]; username != "" {
+	if username := ctx.RuntimeData[otpUsernameKey]; username != "" {
 		return username, nil
 	}
 	return "", fmt.Errorf("username not found in context")

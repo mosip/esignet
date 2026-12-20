@@ -259,7 +259,7 @@ func (ts *OtpExecutorTestSuite) TestExecuteResendTooEarlyIsRejected() {
 	e := NewOtpExecutor(provider, 3)
 	sentAt := time.Now().Add(-60 * time.Second).Unix()
 	ctx := newOtpNodeContext(map[string]string{}, map[string]string{
-		usernameAttr:       "user1",
+		otpUsernameKey:     "user1",
 		otpAttemptCountKey: "1",
 		otpLastSentAtKey:   strconv.FormatInt(sentAt, 10),
 	})
@@ -299,7 +299,7 @@ func (ts *OtpExecutorTestSuite) TestExecuteResendAfterOTPExpiredIsAllowed() {
 	e := NewOtpExecutor(provider, 3)
 	sentAt := time.Now().Add(-4 * time.Minute).Unix()
 	ctx := newOtpNodeContext(map[string]string{}, map[string]string{
-		usernameAttr:       "user1",
+		otpUsernameKey:     "user1",
 		otpAttemptCountKey: "1",
 		otpLastSentAtKey:   strconv.FormatInt(sentAt, 10),
 	})
@@ -432,7 +432,7 @@ func (ts *OtpExecutorTestSuite) TestExecuteSuccessViaRuntimeData() {
 	t := ts.T()
 	provider := &fakeAuthnProvider{sendOTPResult: &shared.SendOTPResult{TransactionID: "txn-2"}}
 	e := NewOtpExecutor(provider, 3)
-	ctx := newOtpNodeContext(map[string]string{}, map[string]string{usernameAttr: "user2"})
+	ctx := newOtpNodeContext(map[string]string{}, map[string]string{otpUsernameKey: "user2"})
 
 	resp, err := e.Execute(ctx)
 	if err != nil {
@@ -443,6 +443,75 @@ func (ts *OtpExecutorTestSuite) TestExecuteSuccessViaRuntimeData() {
 	}
 	if provider.lastIdentifiers[usernameAttr] != "user2" {
 		t.Errorf("SendOTP identifiers[username] = %v, want user2", provider.lastIdentifiers[usernameAttr])
+	}
+}
+
+func (ts *OtpExecutorTestSuite) TestExecuteIgnoresUsernameInRuntimeData() {
+	t := ts.T()
+	provider := &fakeAuthnProvider{sendOTPResult: &shared.SendOTPResult{TransactionID: "txn-2"}}
+	e := NewOtpExecutor(provider, 3)
+	ctx := newOtpNodeContext(map[string]string{}, map[string]string{usernameAttr: "user2"})
+
+	resp, err := e.Execute(ctx)
+	if err != nil {
+		t.Fatalf("Execute() error = %v", err)
+	}
+	if resp.Status != providers.ExecUserInputRequired {
+		t.Errorf("Status = %q, want %q", resp.Status, providers.ExecUserInputRequired)
+	}
+	if provider.lastIdentifiers != nil {
+		t.Errorf("SendOTP called with %v, want no call", provider.lastIdentifiers)
+	}
+}
+
+func (ts *OtpExecutorTestSuite) TestExecuteSuccessSavesUsername() {
+	t := ts.T()
+	provider := &fakeAuthnProvider{sendOTPResult: &shared.SendOTPResult{TransactionID: "txn-4"}}
+	e := NewOtpExecutor(provider, 3)
+	ctx := newOtpNodeContext(map[string]string{usernameAttr: "user1"}, map[string]string{})
+
+	if _, err := e.Execute(ctx); err != nil {
+		t.Fatalf("Execute() error = %v", err)
+	}
+	if got := ctx.RuntimeData[otpUsernameKey]; got != "user1" {
+		t.Errorf("RuntimeData[%q] = %q, want user1", otpUsernameKey, got)
+	}
+}
+
+func (ts *OtpExecutorTestSuite) TestExecuteSuccessReplacesSavedUsername() {
+	t := ts.T()
+	provider := &fakeAuthnProvider{sendOTPResult: &shared.SendOTPResult{TransactionID: "txn-5"}}
+	e := NewOtpExecutor(provider, 3)
+	ctx := newOtpNodeContext(map[string]string{usernameAttr: "user2"},
+		map[string]string{otpUsernameKey: "user1"})
+
+	if _, err := e.Execute(ctx); err != nil {
+		t.Fatalf("Execute() error = %v", err)
+	}
+	if provider.lastIdentifiers[usernameAttr] != "user2" {
+		t.Errorf("SendOTP identifiers[username] = %v, want user2", provider.lastIdentifiers[usernameAttr])
+	}
+	if got := ctx.RuntimeData[otpUsernameKey]; got != "user2" {
+		t.Errorf("RuntimeData[%q] = %q, want user2", otpUsernameKey, got)
+	}
+}
+
+func (ts *OtpExecutorTestSuite) TestExecuteFailedSendDoesNotSaveUsername() {
+	t := ts.T()
+	cases := map[string]*common.ServiceError{
+		"client error": shared.SendOTPFailedError,
+		"server error": {Code: "internal_error", Type: common.ServerErrorType},
+	}
+	for name, sendErr := range cases {
+		t.Run(name, func(t *testing.T) {
+			e := NewOtpExecutor(&fakeAuthnProvider{sendOTPErr: sendErr}, 3)
+			ctx := newOtpNodeContext(map[string]string{usernameAttr: "bad"}, map[string]string{})
+
+			_, _ = e.Execute(ctx)
+			if got, ok := ctx.RuntimeData[otpUsernameKey]; ok {
+				t.Errorf("RuntimeData[%q] = %q, want unset", otpUsernameKey, got)
+			}
+		})
 	}
 }
 

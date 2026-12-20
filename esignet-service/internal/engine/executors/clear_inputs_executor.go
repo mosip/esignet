@@ -23,7 +23,7 @@ type clearInputsExecutor struct {
 var _ providers.Executor = (*clearInputsExecutor)(nil)
 
 // NewClearInputsExecutor creates an executor that removes its configured inputs
-// (the node's executor.inputs) from UserInputs/RuntimeData/ForwardedData.
+// (the node's executor.inputs) from UserInputs and RuntimeData.
 func NewClearInputsExecutor() providers.Executor {
 	return &clearInputsExecutor{}
 }
@@ -36,13 +36,15 @@ func (e *clearInputsExecutor) GetType() providers.ExecutorType {
 	return providers.ExecutorTypeUtility
 }
 
-// Execute deletes each of this node's configured inputs from UserInputs, RuntimeData,
-// and ForwardedData, and resets the selected action. This forces a downstream PROMPT
-// node to treat those inputs as unsatisfied and re-ask the user for them.
+// Execute deletes each of this node's configured inputs from UserInputs and RuntimeData, and
+// resets the selected action. This forces a downstream PROMPT node to treat those inputs as
+// unsatisfied and re-ask the user for them, and drops values saved by executors (such as the
+// individual ID the last OTP was sent to). ForwardedData is not touched.
 func (e *clearInputsExecutor) Execute(ctx *providers.NodeContext) (*providers.ExecutorResponse, error) {
 	for _, input := range ctx.NodeInputs {
 		delete(ctx.UserInputs, input.Identifier)
-		applog.GetLogger().Debug(ctx.Context, "cleared input from engine userinput context",
+		delete(ctx.RuntimeData, input.Identifier)
+		applog.GetLogger().Debug(ctx.Context, "cleared input from engine context",
 			applog.String("identifier", input.Identifier))
 	}
 	// Reset the selected action so the target PROMPT node re-renders its inputs
