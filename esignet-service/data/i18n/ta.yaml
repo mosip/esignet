@@ -1274,7 +1274,7 @@ consent:
   title: "பின்வருவனவற்றை அணுக விரும்புகிறது:"
   description: இந்த பயன்பாடு பின்வரும் தகவலை அணுக விரும்புகிறது. மதிப்பாய்வு செய்து நீங்கள் பகிர விரும்புவதைத் தேர்ந்தெடுக்கவும்.
   allow: அனுமதி
-  deny: மறு
+  deny: "ரத்துசெய்"
   timer_label: தயவுசெய்து பொருத்தமான நடவடிக்கையை எடுக்கவும்
   essential_claims: அத்தியாவசிய தகவல்கள்
   optional_claims: விருப்பத் தகவல்கள்
@@ -1308,6 +1308,10 @@ consent:
   profile: சுயவிவரம்
   required: தேவை
   mosip_identity_vc_ldp: Mosip VC அடையாளம்
+  cancel_confirm_header: "தயவுசெய்து உறுதிப்படுத்தவும்"
+  cancel_confirm_message: "நீங்கள் தொடர விரும்புகிறீர்களா?"
+  cancel_stay: "இங்கேயே இருங்கள்"
+  cancel_discontinue: "தொடர வேண்டாம்"
 
 signin:
   images.app_logo.alt: பயன்பாட்டு லோகோ
