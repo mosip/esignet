@@ -102,8 +102,32 @@ Feature: /client-mgmt/oidc-client and /client-mgmt/oauth-client — the other tw
     Then the response status should be 200
     And the JSON value at "errors.0.errorCode" should be "invalid_input"
 
-    # rejected on the update path too — the client id need not exist, the
-    # profile rule is checked before the row is looked up
+    # The rejected create above registered nothing, and update looks the row up
+    # before it applies the profile rule — so an unknown id answers
+    # invalid_client_id. Register a valid client (no language map) first, so the
+    # PUT below reaches the profile rule.
+    When I send a "POST" request to "/client-mgmt/oidc-client" with body:
+      """
+      {
+        "requestTime": "{{now}}",
+        "request": {
+          "clientId": "{{cid}}",
+          "clientName": "api oidc langmap",
+          "relyingPartyId": "api-e2e-rp",
+          "logoUri": "https://example.org/logo.png",
+          "redirectUris": ["https://example.org/cb"],
+          "publicKey": {{pubjwk}},
+          "userClaims": ["name"],
+          "authContextRefs": ["mosip:idp:acr:static-code"],
+          "grantTypes": ["authorization_code"],
+          "clientAuthMethods": ["private_key_jwt"]
+        }
+      }
+      """
+    Then the response status should be 200
+    And the JSON value at "response.clientId" should be "{{cid}}"
+
+    # rejected on the update path too
     When I send a "PUT" request to "/client-mgmt/oidc-client/{{cid}}" with body:
       """
       {
@@ -221,6 +245,31 @@ Feature: /client-mgmt/oidc-client and /client-mgmt/oauth-client — the other tw
       """
     Then the response status should be 200
     And the JSON value at "errors.0.errorCode" should be "invalid_input"
+
+    # The rejected create above registered nothing, and update looks the row up
+    # before it applies the profile rule, so register a valid client (with a
+    # language map) first. The PUT below then reaches the profile rule.
+    When I send a "POST" request to "/client-mgmt/oauth-client" with body:
+      """
+      {
+        "requestTime": "{{now}}",
+        "request": {
+          "clientId": "{{cid}}",
+          "clientName": "api oauth nolangmap",
+          "clientNameLangMap": { "eng": "api oauth nolangmap" },
+          "relyingPartyId": "api-e2e-rp",
+          "logoUri": "https://example.org/logo.png",
+          "redirectUris": ["https://example.org/cb"],
+          "publicKey": {{pubjwk}},
+          "userClaims": ["name"],
+          "authContextRefs": ["mosip:idp:acr:static-code"],
+          "grantTypes": ["authorization_code"],
+          "clientAuthMethods": ["private_key_jwt"]
+        }
+      }
+      """
+    Then the response status should be 200
+    And the JSON value at "response.clientId" should be "{{cid}}"
 
     When I send a "PUT" request to "/client-mgmt/oauth-client/{{cid}}" with body:
       """

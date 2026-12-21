@@ -252,10 +252,32 @@ Feature: Client field validation — the rejection paths for each list field
   # ------------------------------------------------- update: non-empty lists --
 
   # Update requires every list to carry at least one entry, where create only
-  # demands it of redirectUris. The client id below is never registered and does
-  # not need to be: update validates the body before it looks the row up, so
-  # these are rejections about the payload, not about the client being missing.
+  # demands it of redirectUris. Update looks the client up before it validates
+  # the body, so a client is registered first; otherwise every PUT below would
+  # answer invalid_client_id instead of the list-specific code.
   Scenario: Update rejects an empty value for each required list
+    When I send a "POST" request to "/client-mgmt/client" with body:
+      """
+      {
+        "requestTime": "{{now}}",
+        "request": {
+          "clientId": "{{cid}}",
+          "clientName": "api upd empty",
+          "clientNameLangMap": { "eng": "api upd empty" },
+          "relyingPartyId": "api-e2e-rp",
+          "logoUri": "https://example.org/logo.png",
+          "redirectUris": ["https://example.org/cb"],
+          "publicKey": {{pubjwk}},
+          "userClaims": ["name"],
+          "authContextRefs": ["mosip:idp:acr:static-code"],
+          "grantTypes": ["authorization_code"],
+          "clientAuthMethods": ["private_key_jwt"]
+        }
+      }
+      """
+    Then the response status should be 200
+    And the JSON value at "response.clientId" should be "{{cid}}"
+
     When I send a "PUT" request to "/client-mgmt/client/{{cid}}" with body:
       """
       {
