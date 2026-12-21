@@ -26,6 +26,8 @@ type Handler struct {
 	logger *applog.Logger
 }
 
+const errRequestTimeRequired = "requestTime is required"
+
 // NewHandler creates a new Handler.
 func NewHandler(svc *Service, logger *applog.Logger) *Handler {
 	return &Handler{svc: svc, logger: logger}
@@ -66,7 +68,7 @@ func (h *Handler) createClient(profile Profile) http.HandlerFunc {
 			return
 		}
 		if strings.TrimSpace(req.RequestTime) == "" {
-			writeSpecError(r.Context(), w, "invalid_request", "requestTime is required")
+			writeSpecError(r.Context(), w, "invalid_request", errRequestTimeRequired)
 			return
 		}
 		if !hasRequestObject(body) {
@@ -113,7 +115,7 @@ func (h *Handler) updateClient(profile Profile) http.HandlerFunc {
 			return
 		}
 		if strings.TrimSpace(req.RequestTime) == "" {
-			writeSpecError(r.Context(), w, "invalid_request", "requestTime is required")
+			writeSpecError(r.Context(), w, "invalid_request", errRequestTimeRequired)
 			return
 		}
 		if !hasRequestObject(body) {
@@ -159,7 +161,7 @@ func (h *Handler) patchClient(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.TrimSpace(wrapper.RequestTime) == "" {
-		writeSpecError(r.Context(), w, "invalid_request", "requestTime is required")
+		writeSpecError(r.Context(), w, "invalid_request", errRequestTimeRequired)
 		return
 	}
 	if !hasRequestObject(body) {

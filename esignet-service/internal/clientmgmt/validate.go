@@ -210,6 +210,25 @@ func ValidateUpdate(profile Profile, req UpdateClientRequest, hasEncPublicKey bo
 // retainedAdditionalConfig is checked only when the patch clears the key
 // without replacing the configuration.
 func ValidatePatch(req PatchClientRequest, fields PatchFields, supportedEncAlgs []string, hasEncPublicKey bool, retainedAdditionalConfig json.RawMessage) (PatchClientRequest, error) {
+	var err error
+	req, err = validatePatchPrimitiveFields(req, fields)
+	if err != nil {
+		return PatchClientRequest{}, err
+	}
+	if err = validatePatchCollectionFields(req, fields); err != nil {
+		return PatchClientRequest{}, err
+	}
+	hasEncPublicKey, err = validatePatchEncPublicKey(req, fields, supportedEncAlgs, hasEncPublicKey)
+	if err != nil {
+		return PatchClientRequest{}, err
+	}
+	if err = validatePatchAdditionalConfig(req, fields, hasEncPublicKey, retainedAdditionalConfig); err != nil {
+		return PatchClientRequest{}, err
+	}
+	return req, nil
+}
+
+func validatePatchPrimitiveFields(req PatchClientRequest, fields PatchFields) (PatchClientRequest, error) {
 	if fields.ClientName {
 		if err := validateClientName(req.ClientName); err != nil {
 			return PatchClientRequest{}, err
@@ -232,53 +251,62 @@ func ValidatePatch(req PatchClientRequest, fields PatchFields, supportedEncAlgs 
 			return PatchClientRequest{}, err
 		}
 	}
+	return req, nil
+}
+
+func validatePatchCollectionFields(req PatchClientRequest, fields PatchFields) error {
 	if fields.RedirectURIs {
 		if err := validateRedirectURIs(req.RedirectURIs, 1, 5); err != nil {
-			return PatchClientRequest{}, err
+			return err
 		}
 	}
 	if fields.Claims {
 		if err := validateClaims(req.Claims, 1, 30); err != nil {
-			return PatchClientRequest{}, err
+			return err
 		}
 	}
 	if fields.AcrValues {
 		if err := validateACRs(req.AcrValues, allowedACRAll, 1, 30); err != nil {
-			return PatchClientRequest{}, err
+			return err
 		}
 	}
 	if fields.GrantTypes {
 		if err := validateGrantTypes(req.GrantTypes, 1, 3); err != nil {
-			return PatchClientRequest{}, err
+			return err
 		}
 	}
 	if fields.AuthMethods {
 		if err := validateAuthMethods(req.AuthMethods, 1, 3); err != nil {
-			return PatchClientRequest{}, err
+			return err
 		}
 	}
-	if fields.EncPublicKey {
-		if req.EncPublicKey.IsNull {
-			hasEncPublicKey = false
-		} else {
-			if err := validateEncJWK(req.EncPublicKey.Value, supportedEncAlgs); err != nil {
-				return PatchClientRequest{}, err
-			}
-			hasEncPublicKey = true
-		}
+	return nil
+}
+
+func validatePatchEncPublicKey(req PatchClientRequest, fields PatchFields, supportedEncAlgs []string, hasEncPublicKey bool) (bool, error) {
+	if !fields.EncPublicKey {
+		return hasEncPublicKey, nil
 	}
+	if req.EncPublicKey.IsNull {
+		return false, nil
+	}
+	if err := validateEncJWK(req.EncPublicKey.Value, supportedEncAlgs); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func validatePatchAdditionalConfig(req PatchClientRequest, fields PatchFields, hasEncPublicKey bool, retainedAdditionalConfig json.RawMessage) error {
 	if fields.AdditionalConfig {
-		if len(req.AdditionalConfig) > 0 {
-			if err := validateAdditionalConfig(req.AdditionalConfig, hasEncPublicKey); err != nil {
-				return PatchClientRequest{}, err
-			}
+		if len(req.AdditionalConfig) == 0 {
+			return nil
 		}
-	} else if fields.EncPublicKey && req.EncPublicKey.IsNull && len(retainedAdditionalConfig) > 0 {
-		if err := validateAdditionalConfig(retainedAdditionalConfig, false); err != nil {
-			return PatchClientRequest{}, err
-		}
+		return validateAdditionalConfig(req.AdditionalConfig, hasEncPublicKey)
 	}
-	return req, nil
+	if fields.EncPublicKey && req.EncPublicKey.IsNull && len(retainedAdditionalConfig) > 0 {
+		return validateAdditionalConfig(retainedAdditionalConfig, false)
+	}
+	return nil
 }
 
 func validateClientID(id string) error {
