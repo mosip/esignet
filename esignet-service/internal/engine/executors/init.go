@@ -22,10 +22,11 @@ func Initialize(
 	resourceSvc providers.ResourceServerProvider,
 ) map[string]providers.Executor {
 	executors := map[string]providers.Executor{
-		ExecutorNameEsignetClearInputs:   NewClearInputsExecutor(),
-		ExecutorNameEsignetOTP:           NewOtpExecutor(authnProvider, appConfig.OTPValidityMins),
-		ExecutorNameEsignetAuthorization: NewAuthorizationExecutor(clientSvc, resourceSvc),
-		ExecutorNameEsignetTransactionID: NewTransactionIDExecutor(appConfig),
+		ExecutorNameEsignetClearInputs:        NewClearInputsExecutor(),
+		ExecutorNameEsignetOTP:                NewOtpExecutor(authnProvider, appConfig.OTPValidityMins),
+		ExecutorNameEsignetRestoreOtpUsername: NewRestoreOtpUsernameExecutor(),
+		ExecutorNameEsignetAuthorization:      NewAuthorizationExecutor(clientSvc, resourceSvc),
+		ExecutorNameEsignetTransactionID:      NewTransactionIDExecutor(appConfig),
 	}
 	return executors
 }

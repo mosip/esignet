@@ -536,7 +536,7 @@ nodes:
                 message: "validation.otp.required"
         action:
           ref: action_submit_otp
-          nextNode: basic_auth
+          nextNode: restore_otp_username
       - action:
           ref: RESEND_OTP
           nextNode: send_mosip_otp
@@ -560,7 +560,19 @@ nodes:
           identifier: login_id_select
           type: CUSTOM
           required: false
+        # Individual ID the last OTP was sent to, saved by eSignetOtpExecutor.
+        - identifier: otpUsername
+          type: TEXT_INPUT
+          required: false
     onSuccess: prompt_uin_otp
+
+  # After a wrong OTP the engine deletes username along with otp, and prompt_otp asks only for
+  # otp, so put back the individual ID the OTP was sent to before verifying it.
+  - id: restore_otp_username
+    type: TASK_EXECUTION
+    executor:
+      name: eSignetRestoreOtpUsernameExecutor
+    onSuccess: basic_auth
 
   - id: basic_auth
     type: TASK_EXECUTION
