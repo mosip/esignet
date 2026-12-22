@@ -75,6 +75,14 @@ func metadataWithClientID(clientID string) *providers.AuthnMetadata {
 	return &providers.AuthnMetadata{RuntimeMetadata: map[string][]string{runtimeKeyClientID: {clientID}}}
 }
 
+// typedMetadata is metadataWithClientID with the credential type an extended
+// CredentialsAuthExecutor pins.
+func typedMetadata(clientID, credentialType string) *providers.AuthnMetadata {
+	m := metadataWithClientID(clientID)
+	m.CredentialType = credentialType
+	return m
+}
+
 func getAttributesMetadataWithClientID(clientID string) *providers.GetAttributesMetadata {
 	return &providers.GetAttributesMetadata{RuntimeMetadata: map[string][]string{runtimeKeyClientID: {clientID}}}
 }
@@ -154,7 +162,8 @@ func (ts *AuthenticatorTestSuite) TestAuthenticate() {
 		p := newTestProvider(t, server.URL, "http://unused", "http://unused")
 		identifiers := map[string]interface{}{identifierKeyIndividualID: "ind-1"}
 		credentials := map[string]interface{}{credentialOtp: "111111"}
-		result, svcErr := p.Authenticate(context.Background(), identifiers, credentials, metadataWithClientID("client-1"))
+		result, svcErr := p.Authenticate(context.Background(), identifiers, credentials,
+			typedMetadata("client-1", shared.CredentialTypeOTP))
 		require.Nil(t, svcErr)
 		require.NotNil(t, result)
 		require.Equal(t, "psut-1", result.EntityReferenceToken)
@@ -171,7 +180,8 @@ func (ts *AuthenticatorTestSuite) TestAuthenticate() {
 		p := newTestProvider(t, server.URL, "http://unused", "http://unused")
 		identifiers := map[string]interface{}{identifierKeyIndividualID: "ind-1"}
 		credentials := map[string]interface{}{credentialPassword: "secret"}
-		result, svcErr := p.Authenticate(context.Background(), identifiers, credentials, metadataWithClientID("client-1"))
+		result, svcErr := p.Authenticate(context.Background(), identifiers, credentials,
+			typedMetadata("client-1", shared.CredentialTypePassword))
 		require.Nil(t, svcErr)
 		require.Equal(t, "psut-2", result.EntityReferenceToken)
 	})
@@ -220,7 +230,8 @@ func (ts *AuthenticatorTestSuite) TestAuthenticate() {
 		p := newTestProvider(t, server.URL, "http://unused", "http://unused")
 		identifiers := map[string]interface{}{identifierKeyIndividualID: "ind-1"}
 		credentials := map[string]interface{}{credentialOtp: "111111"}
-		result, svcErr := p.Authenticate(context.Background(), identifiers, credentials, metadataWithClientID("client-1"))
+		result, svcErr := p.Authenticate(context.Background(), identifiers, credentials,
+			typedMetadata("client-1", shared.CredentialTypeOTP))
 		require.Nil(t, result)
 		require.Same(t, shared.AuthenticationFailedError, svcErr)
 	})
@@ -234,7 +245,8 @@ func (ts *AuthenticatorTestSuite) TestAuthenticate() {
 		p := newTestProvider(t, server.URL, "http://unused", "http://unused")
 		identifiers := map[string]interface{}{identifierKeyIndividualID: "ind-1"}
 		credentials := map[string]interface{}{credentialOtp: "111111"}
-		result, svcErr := p.Authenticate(context.Background(), identifiers, credentials, metadataWithClientID("client-1"))
+		result, svcErr := p.Authenticate(context.Background(), identifiers, credentials,
+			typedMetadata("client-1", shared.CredentialTypeOTP))
 		require.Nil(t, result)
 		require.Same(t, shared.AuthenticationFailedError, svcErr)
 	})
@@ -246,7 +258,8 @@ func (ts *AuthenticatorTestSuite) TestAuthenticate() {
 		p := newTestProvider(t, server.URL, "http://unused", "http://unused")
 		identifiers := map[string]interface{}{identifierKeyIndividualID: "ind-1"}
 		credentials := map[string]interface{}{credentialOtp: "111111"}
-		result, svcErr := p.Authenticate(context.Background(), identifiers, credentials, metadataWithClientID("client-1"))
+		result, svcErr := p.Authenticate(context.Background(), identifiers, credentials,
+			typedMetadata("client-1", shared.CredentialTypeOTP))
 		require.Nil(t, result)
 		require.Same(t, shared.AuthenticationFailedError, svcErr)
 	})
@@ -673,42 +686,6 @@ func (ts *AuthenticatorTestSuite) TestNoOpMethods() {
 func (ts *AuthenticatorTestSuite) TestSetChallenge() {
 	t := ts.T()
 
-	t.Run("otp", func(t *testing.T) {
-		req := &KycAuthRequestDto{}
-		ok := setChallenge(req, nil, map[string]interface{}{credentialOtp: "111111"})
-		require.True(t, ok)
-		require.Equal(t, "111111", req.Otp)
-	})
-
-	t.Run("password", func(t *testing.T) {
-		req := &KycAuthRequestDto{}
-		ok := setChallenge(req, nil, map[string]interface{}{credentialPassword: "secret"})
-		require.True(t, ok)
-		require.Equal(t, "secret", req.Password)
-	})
-
-	t.Run("pin", func(t *testing.T) {
-		req := &KycAuthRequestDto{}
-		ok := setChallenge(req, map[string]interface{}{credentialPin: "1234"}, nil)
-		require.True(t, ok)
-		require.Equal(t, "1234", req.Pin)
-	})
-
-	t.Run("biometrics", func(t *testing.T) {
-		req := &KycAuthRequestDto{}
-		ok := setChallenge(req, nil, map[string]interface{}{credentialBio: "bio-data"})
-		require.True(t, ok)
-		require.Equal(t, "bio-data", req.Biometrics)
-		require.Empty(t, req.Kbi)
-	})
-
-	t.Run("kbi fallback", func(t *testing.T) {
-		req := &KycAuthRequestDto{}
-		ok := setChallenge(req, nil, map[string]interface{}{"fullName": "Jane"})
-		require.True(t, ok)
-		require.NotEmpty(t, req.Kbi)
-	})
-
 	// engineOpenID4VPCredential mirrors the engine's internal OpenID4VPCredential: exported
 	// fields, no json tags, passed by pointer.
 	type engineOpenID4VPCredential struct {
@@ -722,13 +699,12 @@ func (ts *AuthenticatorTestSuite) TestSetChallenge() {
 
 	t.Run("openid4vp sends the presentation as a token", func(t *testing.T) {
 		req := &KycAuthRequestDto{}
-		ok := setChallenge(req, map[string]interface{}{identifierKeyIndividualID: "8267411571"},
-			map[string]interface{}{credentialOpenID4VP: &engineOpenID4VPCredential{
-				Format:      "dc+sd-jwt",
-				Subject:     "8267411571",
-				Claims:      map[string]interface{}{"uin": "8267411571"},
-				ValidatedVP: "eyJhbGciOiJFUzI1NiJ9.e30.sig~disclosure~kb-jwt",
-			}})
+		ok := setChallenge(req, map[string]interface{}{credentialOpenID4VP: &engineOpenID4VPCredential{
+			Format:      "dc+sd-jwt",
+			Subject:     "8267411571",
+			Claims:      map[string]interface{}{"uin": "8267411571"},
+			ValidatedVP: "eyJhbGciOiJFUzI1NiJ9.e30.sig~disclosure~kb-jwt",
+		}}, "")
 		require.True(t, ok)
 		require.Equal(t, []string{"eyJhbGciOiJFUzI1NiJ9.e30.sig~disclosure~kb-jwt"}, req.Tokens)
 		require.Empty(t, req.Kbi, "the wallet credential must not be sent as a KBI answer")
@@ -736,9 +712,9 @@ func (ts *AuthenticatorTestSuite) TestSetChallenge() {
 
 	t.Run("openid4vp without a presentation is rejected, not sent as kbi", func(t *testing.T) {
 		req := &KycAuthRequestDto{}
-		ok := setChallenge(req, nil, map[string]interface{}{
+		ok := setChallenge(req, map[string]interface{}{
 			credentialOpenID4VP: &engineOpenID4VPCredential{Subject: "8267411571"},
-		})
+		}, "")
 		require.False(t, ok)
 		require.Empty(t, req.Tokens)
 		require.Empty(t, req.Kbi)
@@ -746,23 +722,82 @@ func (ts *AuthenticatorTestSuite) TestSetChallenge() {
 
 	t.Run("openid4vp with an unreadable value is rejected", func(t *testing.T) {
 		req := &KycAuthRequestDto{}
-		ok := setChallenge(req, nil, map[string]interface{}{credentialOpenID4VP: make(chan int)})
+		ok := setChallenge(req, map[string]interface{}{credentialOpenID4VP: make(chan int)}, "")
 		require.False(t, ok)
 		require.Empty(t, req.Kbi)
 	})
 
-	t.Run("no challenge found", func(t *testing.T) {
+	t.Run("no type reads only the wallet presentation", func(t *testing.T) {
 		req := &KycAuthRequestDto{}
-		ok := setChallenge(req, map[string]interface{}{}, map[string]interface{}{})
-		require.False(t, ok)
-	})
-
-	t.Run("empty otp value does not fall back to kbi since otp is not a kbi answer", func(t *testing.T) {
-		req := &KycAuthRequestDto{}
-		ok := setChallenge(req, nil, map[string]interface{}{credentialOtp: ""})
+		ok := setChallenge(req, map[string]interface{}{credentialOtp: "111111", "fullName": "Jane"}, "")
 		require.False(t, ok)
 		require.Empty(t, req.Otp)
 		require.Empty(t, req.Kbi)
+	})
+}
+
+func (ts *AuthenticatorTestSuite) TestSetChallengeWithCredentialType() {
+	t := ts.T()
+
+	t.Run("otp type reads only the otp", func(t *testing.T) {
+		req := &KycAuthRequestDto{}
+		ok := setChallenge(req, map[string]interface{}{credentialOtp: "111111", credentialPassword: "secret"},
+			shared.CredentialTypeOTP)
+		require.True(t, ok)
+		require.Equal(t, "111111", req.Otp)
+		require.Empty(t, req.Password)
+	})
+
+	t.Run("pinned type with an empty value is rejected", func(t *testing.T) {
+		req := &KycAuthRequestDto{}
+		ok := setChallenge(req, map[string]interface{}{credentialOtp: ""}, shared.CredentialTypeOTP)
+		require.False(t, ok)
+		require.Empty(t, req.Otp)
+	})
+
+	t.Run("password type ignores an otp", func(t *testing.T) {
+		req := &KycAuthRequestDto{}
+		ok := setChallenge(req, map[string]interface{}{credentialOtp: "111111", credentialPassword: "secret"},
+			shared.CredentialTypePassword)
+		require.True(t, ok)
+		require.Equal(t, "secret", req.Password)
+		require.Empty(t, req.Otp)
+	})
+
+	t.Run("biometric type", func(t *testing.T) {
+		req := &KycAuthRequestDto{}
+		ok := setChallenge(req, map[string]interface{}{credentialBio: "bio-data"}, shared.CredentialTypeBiometric)
+		require.True(t, ok)
+		require.Equal(t, "bio-data", req.Biometrics)
+	})
+
+	t.Run("kbi type sends the answers even when an otp is present", func(t *testing.T) {
+		req := &KycAuthRequestDto{}
+		ok := setChallenge(req, map[string]interface{}{credentialOtp: "111111", "fullName": "Jane"},
+			shared.CredentialTypeKBI)
+		require.True(t, ok)
+		require.Empty(t, req.Otp)
+		require.NotEmpty(t, req.Kbi)
+	})
+
+	t.Run("pinned type whose credential is missing is rejected", func(t *testing.T) {
+		req := &KycAuthRequestDto{}
+		ok := setChallenge(req, map[string]interface{}{credentialPassword: "secret"}, shared.CredentialTypeOTP)
+		require.False(t, ok)
+		require.Empty(t, req.Password)
+	})
+
+	t.Run("kbi type without answers is rejected", func(t *testing.T) {
+		req := &KycAuthRequestDto{}
+		ok := setChallenge(req, map[string]interface{}{credentialOtp: "111111"}, shared.CredentialTypeKBI)
+		require.False(t, ok)
+	})
+
+	t.Run("unknown type is rejected", func(t *testing.T) {
+		req := &KycAuthRequestDto{}
+		ok := setChallenge(req, map[string]interface{}{credentialOtp: "111111"}, "passkey")
+		require.False(t, ok)
+		require.Empty(t, req.Otp)
 	})
 }
 

@@ -146,33 +146,8 @@ func (p *mosipAuthnProvider) Authenticate(ctx context.Context, identifiers, cred
 	authRequest := &AuthRequest{
 		Timestamp: requestTime,
 	}
-	credentialSet := false
-
-	if otp, ok := credentials["otp"].(string); ok && otp != "" {
-		authRequest.OTP = otp
-		credentialSet = true
-	} else if password, ok := credentials["password"].(string); ok && password != "" {
-		authRequest.Password = password
-		credentialSet = true
-	} else if encodedBiometric, ok := biometricCredential(credentials); ok {
-		decodedBiometric, err := B64Decode(encodedBiometric)
-		if err != nil {
-			applog.GetLogger().Error(ctx, "Biometric decode failed", applog.Error(err))
-			return nil, shared.InvalidRequestError
-		}
-		var biometrics []Biometric
-		if err := json.Unmarshal(decodedBiometric, &biometrics); err != nil {
-			applog.GetLogger().Error(ctx, "Biometric unmarshal failed", applog.Error(err))
-			return nil, shared.InvalidRequestError
-		}
-		if len(biometrics) == 0 {
-			return nil, shared.InvalidRequestError
-		}
-		authRequest.Biometrics = biometrics
-		credentialSet = true
-	}
-	if !credentialSet {
-		return nil, shared.InvalidRequestError
+	if svcErr := setAuthChallenge(ctx, authRequest, credentials, metadata.CredentialType); svcErr != nil {
+		return nil, svcErr
 	}
 
 	transactionID, err := shared.GenerateTransactionID(metadata.RuntimeMetadata, p.appConfig.AuthTransactionIDLength)
@@ -617,6 +592,65 @@ func B64Decode(s string) ([]byte, error) {
 		lastErr = err
 	}
 	return nil, lastErr
+}
+
+// setAuthChallenge sets the auth factor on authRequest. A non-empty credentialType (pinned
+// by an extended CredentialsAuthExecutor) selects the only factor read; IDA supports OTP,
+// password and biometric, so any other type is rejected. An unknown or empty credentialType is rejected.
+func setAuthChallenge(ctx context.Context, authRequest *AuthRequest, credentials map[string]interface{},
+	credentialType string) *common.ServiceError {
+	switch credentialType {
+	case shared.CredentialTypeOTP:
+		return setOTPChallenge(authRequest, credentials)
+	case shared.CredentialTypePassword:
+		return setPasswordChallenge(authRequest, credentials)
+	case shared.CredentialTypeBiometric:
+		return setBiometricChallenge(ctx, authRequest, credentials)
+	default:
+		applog.GetLogger().Error(ctx, "Unsupported credential type", applog.String("credentialType", credentialType))
+		return shared.InvalidRequestError
+	}
+}
+
+func setOTPChallenge(authRequest *AuthRequest, credentials map[string]interface{}) *common.ServiceError {
+	otp, ok := credentials[shared.CredentialTypeOTP].(string)
+	if !ok || otp == "" {
+		return shared.InvalidRequestError
+	}
+	authRequest.OTP = otp
+	return nil
+}
+
+func setPasswordChallenge(authRequest *AuthRequest, credentials map[string]interface{}) *common.ServiceError {
+	password, ok := credentials[shared.CredentialTypePassword].(string)
+	if !ok || password == "" {
+		return shared.InvalidRequestError
+	}
+	authRequest.Password = password
+	return nil
+}
+
+func setBiometricChallenge(ctx context.Context, authRequest *AuthRequest,
+	credentials map[string]interface{}) *common.ServiceError {
+	encodedBiometric, ok := biometricCredential(credentials)
+	if !ok {
+		return shared.InvalidRequestError
+	}
+	decodedBiometric, err := B64Decode(encodedBiometric)
+	if err != nil {
+		applog.GetLogger().Error(ctx, "Biometric decode failed", applog.Error(err))
+		return shared.InvalidRequestError
+	}
+	var biometrics []Biometric
+	if err := json.Unmarshal(decodedBiometric, &biometrics); err != nil {
+		applog.GetLogger().Error(ctx, "Biometric unmarshal failed", applog.Error(err))
+		return shared.InvalidRequestError
+	}
+	if len(biometrics) == 0 {
+		return shared.InvalidRequestError
+	}
+	authRequest.Biometrics = biometrics
+	return nil
 }
 
 func biometricCredential(credentials map[string]interface{}) (string, bool) {

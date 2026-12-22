@@ -110,6 +110,15 @@ func authnMetadataFor(clientID string) *providers.AuthnMetadata {
 	return &providers.AuthnMetadata{RuntimeMetadata: map[string][]string{runtimeKeyClientID: {clientID}}}
 }
 
+// authnMetadataWithCredentialType returns authn metadata for clientID pinned to credentialType,
+// as an extended CredentialsAuthExecutor passes it to Authenticate.
+func authnMetadataWithCredentialType(clientID, credentialType string) *providers.AuthnMetadata {
+	return &providers.AuthnMetadata{
+		RuntimeMetadata: map[string][]string{runtimeKeyClientID: {clientID}},
+		CredentialType:  credentialType,
+	}
+}
+
 func getAttributesMetadataFor(clientID string) *providers.GetAttributesMetadata {
 	return &providers.GetAttributesMetadata{RuntimeMetadata: map[string][]string{runtimeKeyClientID: {clientID}}}
 }
@@ -307,6 +316,61 @@ func (ts *AuthenticatorTestSuite) TestBiometricCredential() {
 
 	_, ok = biometricCredential(map[string]interface{}{"biometric": 42})
 	require.False(t, ok)
+}
+
+func (ts *AuthenticatorTestSuite) TestSetAuthChallenge() {
+	t := ts.T()
+	ctx := context.Background()
+	bio := base64.StdEncoding.EncodeToString([]byte(`[{"data":"d","hash":"h","sessionKey":"k","specVersion":"1.0"}]`))
+	both := map[string]interface{}{"otp": "111111", "password": "secret"}
+
+	t.Run("no type is rejected for otp", func(t *testing.T) {
+		req := &AuthRequest{}
+		require.Same(t, shared.InvalidRequestError, setAuthChallenge(ctx, req, both, ""))
+		require.Empty(t, req.OTP)
+		require.Empty(t, req.Password)
+	})
+
+	t.Run("no type is rejected for biometric", func(t *testing.T) {
+		req := &AuthRequest{}
+		require.Same(t, shared.InvalidRequestError, setAuthChallenge(ctx, req, map[string]interface{}{"biometric": bio}, ""))
+		require.Empty(t, req.Biometrics)
+	})
+
+	t.Run("otp type", func(t *testing.T) {
+		req := &AuthRequest{}
+		require.Nil(t, setAuthChallenge(ctx, req, both, shared.CredentialTypeOTP))
+		require.Equal(t, "111111", req.OTP)
+		require.Empty(t, req.Password)
+	})
+
+	t.Run("password type ignores an otp", func(t *testing.T) {
+		req := &AuthRequest{}
+		require.Nil(t, setAuthChallenge(ctx, req, both, shared.CredentialTypePassword))
+		require.Equal(t, "secret", req.Password)
+		require.Empty(t, req.OTP)
+	})
+
+	t.Run("biometric type ignores an otp", func(t *testing.T) {
+		req := &AuthRequest{}
+		creds := map[string]interface{}{"otp": "111111", "biometric": bio}
+		require.Nil(t, setAuthChallenge(ctx, req, creds, shared.CredentialTypeBiometric))
+		require.Len(t, req.Biometrics, 1)
+		require.Empty(t, req.OTP)
+	})
+
+	t.Run("pinned type whose credential is missing is rejected", func(t *testing.T) {
+		req := &AuthRequest{}
+		svcErr := setAuthChallenge(ctx, req, map[string]interface{}{"otp": "111111"}, shared.CredentialTypePassword)
+		require.Same(t, shared.InvalidRequestError, svcErr)
+		require.Empty(t, req.OTP)
+	})
+
+	t.Run("kbi type is not supported by IDA", func(t *testing.T) {
+		req := &AuthRequest{}
+		svcErr := setAuthChallenge(ctx, req, map[string]interface{}{"fullName": "Jane"}, shared.CredentialTypeKBI)
+		require.Same(t, shared.InvalidRequestError, svcErr)
+	})
 }
 
 func (ts *AuthenticatorTestSuite) TestGenerateHashAndHexEncode() {
@@ -1131,6 +1195,8 @@ func (ts *AuthenticatorTestSuite) TestAuthenticateValidationErrors() {
 	t := ts.T()
 	validSvc := newValidClientService()
 	validMeta := authnMetadataFor("client-1")
+	otpMeta := authnMetadataWithCredentialType("client-1", shared.CredentialTypeOTP)
+	bioMeta := authnMetadataWithCredentialType("client-1", shared.CredentialTypeBiometric)
 
 	cases := []struct {
 		name        string
@@ -1143,7 +1209,7 @@ func (ts *AuthenticatorTestSuite) TestAuthenticateValidationErrors() {
 		{
 			name:        "missing client id in runtime metadata",
 			provider:    newProvider(validSvc),
-			metadata:    &providers.AuthnMetadata{},
+			metadata:    &providers.AuthnMetadata{CredentialType: shared.CredentialTypeOTP},
 			identifiers: map[string]interface{}{"username": "ind-1"},
 			credentials: map[string]interface{}{"otp": "111111"},
 			wantErr:     shared.ClientNotFoundError,
@@ -1154,7 +1220,15 @@ func (ts *AuthenticatorTestSuite) TestAuthenticateValidationErrors() {
 			metadata:    nil,
 			identifiers: map[string]interface{}{"username": "ind-1"},
 			credentials: map[string]interface{}{"otp": "111111"},
-			wantErr:     shared.ClientNotFoundError,
+			wantErr:     shared.InvalidRequestError,
+		},
+		{
+			name:        "no credential type is rejected",
+			provider:    newProvider(validSvc),
+			metadata:    validMeta,
+			identifiers: map[string]interface{}{"username": "ind-1"},
+			credentials: map[string]interface{}{"otp": "111111"},
+			wantErr:     shared.InvalidRequestError,
 		},
 		{
 			name:        "missing username",
@@ -1175,7 +1249,7 @@ func (ts *AuthenticatorTestSuite) TestAuthenticateValidationErrors() {
 		{
 			name:        "unrecognized credential key",
 			provider:    newProvider(validSvc),
-			metadata:    validMeta,
+			metadata:    otpMeta,
 			identifiers: map[string]interface{}{"username": "ind-1"},
 			credentials: map[string]interface{}{"foo": "bar"},
 			wantErr:     shared.InvalidRequestError,
@@ -1183,7 +1257,7 @@ func (ts *AuthenticatorTestSuite) TestAuthenticateValidationErrors() {
 		{
 			name:        "biometric invalid base64",
 			provider:    newProvider(validSvc),
-			metadata:    validMeta,
+			metadata:    bioMeta,
 			identifiers: map[string]interface{}{"username": "ind-1"},
 			credentials: map[string]interface{}{"biometric": "!!!not-base64!!!"},
 			wantErr:     shared.InvalidRequestError,
@@ -1191,7 +1265,7 @@ func (ts *AuthenticatorTestSuite) TestAuthenticateValidationErrors() {
 		{
 			name:        "biometric invalid json",
 			provider:    newProvider(validSvc),
-			metadata:    validMeta,
+			metadata:    bioMeta,
 			identifiers: map[string]interface{}{"username": "ind-1"},
 			credentials: map[string]interface{}{"biometric": base64.StdEncoding.EncodeToString([]byte("not-json"))},
 			wantErr:     shared.InvalidRequestError,
@@ -1199,9 +1273,20 @@ func (ts *AuthenticatorTestSuite) TestAuthenticateValidationErrors() {
 		{
 			name:        "biometric empty array",
 			provider:    newProvider(validSvc),
-			metadata:    validMeta,
+			metadata:    bioMeta,
 			identifiers: map[string]interface{}{"username": "ind-1"},
 			credentials: map[string]interface{}{"biometric": base64.StdEncoding.EncodeToString([]byte("[]"))},
+			wantErr:     shared.InvalidRequestError,
+		},
+		{
+			name:     "credential type pinned to a credential that is absent",
+			provider: newProvider(validSvc),
+			metadata: &providers.AuthnMetadata{
+				RuntimeMetadata: validMeta.RuntimeMetadata,
+				CredentialType:  shared.CredentialTypePassword,
+			},
+			identifiers: map[string]interface{}{"username": "ind-1"},
+			credentials: map[string]interface{}{"otp": "111111"},
 			wantErr:     shared.InvalidRequestError,
 		},
 	}
@@ -1226,7 +1311,7 @@ func (ts *AuthenticatorTestSuite) TestAuthenticateFailsWhenPartnerCertificateFet
 	result, svcErr := p.Authenticate(context.Background(),
 		map[string]interface{}{"username": "ind-1"},
 		map[string]interface{}{"otp": "111111"},
-		authnMetadataFor("client-1"))
+		authnMetadataWithCredentialType("client-1", shared.CredentialTypeOTP))
 
 	require.Nil(t, result)
 	require.Same(t, shared.AuthenticationFailedError, svcErr)
@@ -1248,7 +1333,7 @@ func (ts *AuthenticatorTestSuite) TestAuthenticateFailsWhenRequestSigningFails()
 	result, svcErr := p.Authenticate(context.Background(),
 		map[string]interface{}{"username": "ind-1"},
 		map[string]interface{}{"password": "pw"},
-		authnMetadataFor("client-1"))
+		authnMetadataWithCredentialType("client-1", shared.CredentialTypePassword))
 
 	require.Nil(t, result)
 	require.Same(t, shared.AuthenticationFailedError, svcErr)
@@ -1280,7 +1365,7 @@ func (ts *AuthenticatorTestSuite) TestAuthenticateFailsWhenKycAuthCallErrors() {
 	result, svcErr := p.Authenticate(context.Background(),
 		map[string]interface{}{"username": "ind-1"},
 		map[string]interface{}{"otp": "111111"},
-		authnMetadataFor("client-1"))
+		authnMetadataWithCredentialType("client-1", shared.CredentialTypeOTP))
 
 	require.Nil(t, result)
 	require.Same(t, shared.AuthenticationFailedError, svcErr)
@@ -1319,7 +1404,7 @@ func (ts *AuthenticatorTestSuite) TestAuthenticateKeepsCacheOnUnrelatedKycAuthEr
 	result, svcErr := p.Authenticate(context.Background(),
 		map[string]interface{}{"username": "ind-1"},
 		map[string]interface{}{"otp": "111111"},
-		authnMetadataFor("client-1"))
+		authnMetadataWithCredentialType("client-1", shared.CredentialTypeOTP))
 
 	require.Nil(t, result)
 	require.Same(t, shared.AuthenticationFailedError, svcErr)
@@ -1354,9 +1439,10 @@ func (ts *AuthenticatorTestSuite) TestAuthenticateSuccess() {
 		return p
 	}
 
-	assertSuccess := func(t *testing.T, credentials map[string]interface{}) {
+	assertSuccess := func(t *testing.T, credentialType string, credentials map[string]interface{}) {
 		result, svcErr := newTestProvider().Authenticate(context.Background(),
-			map[string]interface{}{"username": "ind-1"}, credentials, authnMetadataFor("client-1"))
+			map[string]interface{}{"username": "ind-1"}, credentials,
+			authnMetadataWithCredentialType("client-1", credentialType))
 		require.Nil(t, svcErr)
 		require.Equal(t, "authtok", result.EntityReferenceToken)
 		parts := strings.Split(result.AttributeToken.(string), "||")
@@ -1367,15 +1453,15 @@ func (ts *AuthenticatorTestSuite) TestAuthenticateSuccess() {
 	}
 
 	t.Run("otp credential", func(t *testing.T) {
-		assertSuccess(t, map[string]interface{}{"otp": "111111"})
+		assertSuccess(t, shared.CredentialTypeOTP, map[string]interface{}{"otp": "111111"})
 	})
 	t.Run("password credential", func(t *testing.T) {
-		assertSuccess(t, map[string]interface{}{"password": "pw123"})
+		assertSuccess(t, shared.CredentialTypePassword, map[string]interface{}{"password": "pw123"})
 	})
 	t.Run("biometric credential", func(t *testing.T) {
 		bioJSON, err := json.Marshal([]Biometric{{Data: "abc"}})
 		require.NoError(t, err)
-		assertSuccess(t, map[string]interface{}{"biometric": base64.StdEncoding.EncodeToString(bioJSON)})
+		assertSuccess(t, shared.CredentialTypeBiometric, map[string]interface{}{"biometric": base64.StdEncoding.EncodeToString(bioJSON)})
 	})
 }
 

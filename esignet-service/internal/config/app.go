@@ -512,9 +512,12 @@ func applyDefaults(cfg *AppConfig) {
 	cfg.Flow.MaxVersionHistory = 1
 	cfg.Flow.AutoInferRegistration = false
 	cfg.Flow.Store = cacheType
+	// CredentialsAuthExecutor is left out on purpose: flows authenticate through its
+	// credential-typed instances (executors.ExtendedExecutors), which the engine builds
+	// whether or not the base executor is listed here.
 	cfg.Flow.Executors = []string{
-		"CredentialsAuthExecutor", "AuthAssertExecutor", "ConsentExecutor", "AuthorizationExecutor",
-		"OpenID4VPVerifyExecutor", // linked-wallet login (openid4vp_verify node in flow-esignet.yaml)
+		"AuthAssertExecutor", "ConsentExecutor", "AuthorizationExecutor",
+		"OpenID4VPVerifyExecutor",
 	}
 	cfg.Flow.Interceptors = []string{}
 

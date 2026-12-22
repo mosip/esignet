@@ -104,7 +104,7 @@ func (p *mockAuthnProvider) Authenticate(ctx context.Context, identifiers, crede
 		TransactionID: transactionID,
 		IndividualID:  individualID,
 	}
-	if !setChallenge(kycAuthRequest, identifiers, credentials) {
+	if !setChallenge(kycAuthRequest, credentials, metadata.CredentialType) {
 		return nil, shared.InvalidRequestError
 	}
 
@@ -337,32 +337,20 @@ func individualIDFrom(identifiers, credentials map[string]any) string {
 	return individualID
 }
 
-// setChallenge inspects identifiers and credentials for a supported auth factor and
-// populates the corresponding field on the kyc-auth request. Only otp/password/biometric
-// (which arrive as sensitive PASSWORD_INPUT/OTP_INPUT flow inputs) reach the credentials
-// map; pin arrives via identifiers (see credentials_auth_executor.go). KBI has no fixed
-// field set - if otp/password/pin/biometric are absent, whatever remains in credentials
-// is forwarded as the KBI challenge as-is.
-// Returns false when no supported challenge was found.
-func setChallenge(req *KycAuthRequestDto, identifiers, credentials map[string]any) bool {
-	if otp, ok := credentials[credentialOtp].(string); ok && otp != "" {
-		req.Otp = otp
-		return true
-	}
-	if password, ok := credentials[credentialPassword].(string); ok && password != "" {
-		req.Password = password
-		return true
-	}
-	if pin, ok := identifiers[credentialPin].(string); ok && pin != "" {
-		req.Pin = pin
-		return true
-	}
-	if bio, ok := credentials[credentialBio].(string); ok && bio != "" {
-		req.Biometrics = bio
-		return true
-	}
-	// Checked before KBI: kbiChallenge treats every remaining credential as a KBI answer.
-	if vp, ok := credentials[credentialOpenID4VP]; ok {
+// setChallenge populates the kyc-auth request with the auth factor credentialType names, read
+// from credentials; any other credential is ignored. The type is pinned by an extended
+// CredentialsAuthExecutor (see executors.ExtendedExecutors). KBI has no fixed field set:
+// whatever remains in credentials once otp/password/pin/biometric are removed is forwarded
+// as the KBI challenge as-is. The engine's OpenID4VPVerifyExecutor pins no type, so an empty
+// type reads only the verified wallet presentation.
+// Returns false when the factor is absent or the type is not supported.
+func setChallenge(req *KycAuthRequestDto, credentials map[string]any, credentialType string) bool {
+	switch credentialType {
+	case "":
+		vp, ok := credentials[credentialOpenID4VP]
+		if !ok {
+			return false
+		}
 		// The verified presentation (vp_token) is the kyc-auth "tokens" factor.
 		cred, ok := parseOpenID4VPCredential(vp)
 		if !ok || cred.ValidatedVP == "" {
@@ -370,12 +358,29 @@ func setChallenge(req *KycAuthRequestDto, identifiers, credentials map[string]an
 		}
 		req.Tokens = []string{cred.ValidatedVP}
 		return true
-	}
-	if kbi, ok := kbiChallenge(credentials); ok {
+	case shared.CredentialTypeOTP:
+		return setStringChallenge(&req.Otp, credentials[credentialOtp])
+	case shared.CredentialTypePassword:
+		return setStringChallenge(&req.Password, credentials[credentialPassword])
+	case shared.CredentialTypeBiometric:
+		return setStringChallenge(&req.Biometrics, credentials[credentialBio])
+	case shared.CredentialTypeKBI:
+		kbi, ok := kbiChallenge(credentials)
 		req.Kbi = kbi
-		return true
+		return ok
+	default:
+		return false
 	}
-	return false
+}
+
+// setStringChallenge stores value in field when it is a non-empty string.
+func setStringChallenge(field *string, value any) bool {
+	s, ok := value.(string)
+	if !ok || s == "" {
+		return false
+	}
+	*field = s
+	return true
 }
 
 // openID4VPCredential is the part of the engine's OpenID4VP credential this provider needs. The

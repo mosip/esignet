@@ -113,6 +113,32 @@ func (ts *AuthenticatorTestSuite) TestAuthenticate() {
 		require.Same(t, shared.InvalidRequestError, svcErr)
 	})
 
+	t.Run("credential type other than kbi is rejected", func(t *testing.T) {
+		p := newTestProvider("http://unused", "http://unused")
+		identifiers := map[string]interface{}{sunbirdIndividualIDKey: "POL123"}
+		credentials := map[string]interface{}{"fullName": "Jane Doe", "dob": "01/01/1990"}
+		result, svcErr := p.Authenticate(context.Background(), identifiers, credentials,
+			&providers.AuthnMetadata{CredentialType: shared.CredentialTypeOTP})
+		require.Nil(t, result)
+		require.Same(t, shared.InvalidRequestError, svcErr)
+	})
+
+	t.Run("kbi credential type is accepted", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode([]map[string]interface{}{{"osid": "entity-1"}})
+		}))
+		defer server.Close()
+
+		p := newTestProvider(server.URL, "http://unused")
+		identifiers := map[string]interface{}{sunbirdIndividualIDKey: "POL123"}
+		credentials := map[string]interface{}{"fullName": "Jane Doe", "dob": "01/01/1990"}
+		result, svcErr := p.Authenticate(context.Background(), identifiers, credentials,
+			&providers.AuthnMetadata{CredentialType: shared.CredentialTypeKBI})
+		require.Nil(t, svcErr)
+		require.Equal(t, "entity-1", result.EntityReferenceToken)
+	})
+
 	t.Run("successful match", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			require.Equal(t, http.MethodPost, r.Method)

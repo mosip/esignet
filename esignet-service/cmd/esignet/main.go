@@ -180,6 +180,7 @@ func main() {
 		thunderidengine.WithObservabilityProvider(observabilityProvider),
 		thunderidengine.WithIDPProvider(engine.NewIDPProvider(appCfg)),
 		thunderidengine.WithCustomExecutors(executors.Initialize(appCfg, authnProvider, clientSvc, resourceProvider)),
+		thunderidengine.WithExtendedExecutors(executors.ExtendedExecutors()),
 		thunderidengine.WithRuntimeStoreProvider(runtimeStore),
 		thunderidengine.WithTransactioner(engine.NewNoOpTransactioner()),
 		thunderidengine.WithAttestationProvider(engine.NewAttestationProvider(appCfg)),

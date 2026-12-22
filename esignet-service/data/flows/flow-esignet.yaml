@@ -577,7 +577,7 @@ nodes:
   - id: basic_auth
     type: TASK_EXECUTION
     executor:
-      name: CredentialsAuthExecutor
+      name: eSignetOTPAuthExecutor
       inputs:
         - ref: username_input
           identifier: username
@@ -692,7 +692,7 @@ nodes:
   - id: basic_cred_auth_uin
     type: TASK_EXECUTION
     executor:
-      name: CredentialsAuthExecutor
+      name: eSignetPasswordAuthExecutor
       inputs:
         - ref: username_input
           identifier: username
@@ -712,7 +712,7 @@ nodes:
   - id: basic_cred_auth_mobile
     type: TASK_EXECUTION
     executor:
-      name: CredentialsAuthExecutor
+      name: eSignetPasswordAuthExecutor
       inputs:
         - ref: username_input
           identifier: username
@@ -732,7 +732,7 @@ nodes:
   - id: basic_cred_auth_email
     type: TASK_EXECUTION
     executor:
-      name: CredentialsAuthExecutor
+      name: eSignetPasswordAuthExecutor
       inputs:
         - ref: username_input
           identifier: username
@@ -887,7 +887,7 @@ nodes:
   - id: basic_bio_auth
     type: TASK_EXECUTION
     executor:
-      name: CredentialsAuthExecutor
+      name: eSignetBiometricAuthExecutor
       inputs:
         - ref: username_input
           identifier: username
@@ -971,7 +971,7 @@ nodes:
   - id: basic_kbi_auth
     type: TASK_EXECUTION
     executor:
-      name: CredentialsAuthExecutor
+      name: eSignetKBIAuthExecutor
       inputs:
         - ref: username_input
           identifier: username
