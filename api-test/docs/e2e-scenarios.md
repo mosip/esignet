@@ -16,8 +16,9 @@ One scenario file ships per plugin:
 Selected by `e2e.spec`, or overridden for one run with `-spec`.
 
 **Contents:** [File shape](#file-shape) · [Scenario fields](#scenario-fields) · [Filtering](#filtering) ·
-[Protocol combinations](#protocol-combinations) · [Introspection](#introspection-coverage) ·
-[Consent](#consent-coverage) · [Captcha](#captcha-coverage) · [Linked wallet](#linked-wallet-coverage)
+[Protocol combinations](#protocol-combinations) · [OIDC conformance](#oidc-conformance-coverage) ·
+[Introspection](#introspection-coverage) · [Consent](#consent-coverage) · [Captcha](#captcha-coverage) ·
+[Linked wallet](#linked-wallet-coverage)
 
 ---
 
@@ -65,6 +66,7 @@ one authentication factor against it.
 | `introspect` | Introspection cases to run once the flow has completed — see [Introspection](#introspection-coverage) |
 | `consent` | How to answer the consent step and what to assert — see below |
 | `client_lifecycle` | Deactivates the scenario's client partway through the flow — see [Client status](#client-status-coverage) |
+| `dedicated_client` | Registers a client for this scenario alone instead of reusing the pooled one, so the flow is shown to work for a second, independently registered client |
 | `known_issue` | A reason string for an already-tracked environment gap. A **claim-assertion** failure or a **login** failure then lands in the **Known** bucket with that reason instead of Failed, leaving the exit code alone; the failing check is still shown. A scenario that starts passing is still reported as passed |
 | `requires_credential` | Names an answer key (e.g. `password`) that must be non-empty, after `credentials` overrides are merged in, for the scenario to run at all. Left unconfigured on this deployment, the scenario is reported **SKIPPED** instead of attempting a login with no credential to use |
 
@@ -139,6 +141,9 @@ A **negative** case is written by making the RP disagree with the client, throug
 | `dpop_key_mismatch` | Redeem the code with a proof from a *different* key than the one bound at PAR |
 | `bearer_at_userinfo` | Present a DPoP-bound token with the `Bearer` scheme |
 
+`flow` has more fields, for the OIDC Core behaviours rather than the protocol switches: see
+[OIDC conformance coverage](#oidc-conformance-coverage).
+
 ```jsonc
 { "name": "protocol negative: DPoP-bound client rejects a token call with no proof",
   "auth_factor": "otp",
@@ -166,6 +171,87 @@ other scenario — the affected ones fail with an explicit message rather than b
 
 Registration-side validation of these same keys — allowlisting, type checking, the update path — is
 covered by the `api` surface in `additional-config.feature`, where no login is needed.
+
+---
+
+## OIDC conformance coverage
+
+Some `oidcc-test-plan` modules are driven here instead of by the conformance suite
+([mosip/esignet#2923](https://github.com/mosip/esignet/issues/2923), from #2846). The plugin configs
+list them under the plan's `skip`, so the conformance section reports them as skipped and the e2e
+section runs them. Each scenario name starts with the module it covers, for example
+`oidcc-codereuse: …`, so `"include": ["^oidcc-"]` selects them all. A build-time test checks that
+every shipped scenario file covers every module.
+
+### ID token checks on every positive flow
+
+Every flow that completes, `oidcc-*` or not, validates the ID token as OIDC Core 3.1.3.7 requires of a
+relying party. It also checks that userinfo answers for the same subject (5.3.2):
+
+| Assertion | Passes when |
+|---|---|
+| `id_token` | An ID token came back, for a request whose scopes include `openid` |
+| `id_token signature` | It verifies against a key at discovery's `jwks_uri` (`RS256` or `PS256`) |
+| `id_token iss` | It equals discovery's `issuer` |
+| `id_token aud` | It is, or contains, the client id |
+| `id_token exp` | It is in the future |
+| `id_token iat` | It is present and no more than 60 seconds in the future |
+| `id_token sub` | It is present |
+| `id_token nonce echo` | It equals the `nonce` sent at authorize |
+| `userinfo sub matches id_token sub` | userinfo's `sub` equals the ID token's |
+
+### `flow` fields
+
+| `flow` field | Effect |
+|---|---|
+| `extra_params` | Parameters added to the authorization request, whether it goes on the query or to `/oauth2/par`. `acr_values` here replaces the client's registered ACRs on this request only. The parameters the harness sets itself are refused: `response_type`, `client_id`, `redirect_uri`, `scope`, `state`, `nonce`, `code_challenge`, `code_challenge_method`, `claims`, `request`, `request_uri`, `prompt` |
+| `request_object` | `unsigned`: every authorization parameter, `state` and `nonce` included, goes inside an `alg: none` request object (OIDC Core 6.1). The query keeps only `client_id`, `response_type`, `scope`, `redirect_uri` and `request`. Passes when the object is processed (`state` and `nonce` echoed, claims released) **or** refused with `request_not_supported`. Not with PAR |
+| `code_reuse` | `{"delay_seconds": N}`: once the flow has completed, waits N seconds (0–300) and redeems the same code again. The second redemption must be answered with HTTP 400 and `invalid_grant`, with no `access_token` |
+| `userinfo_method` | `get` (default) or `post_header`: the token in the `Authorization` header on a GET or a POST (RFC 6750 §2.1). `post_body`: the token as the `access_token` form parameter (§2.2), which eSignet does not support, so no shipped scenario uses it |
+| `prompt_none_followup` | Once the flow has completed, sends a second authorize with `prompt=none` in the **same browser session**, then redeems the code it returns. Fails if the server asks for a login again. Plain flows only: no PAR, DPoP or request object |
+
+`code_reuse` and `prompt_none_followup` run after a completed flow, so a scenario cannot combine them
+with `expect_login_failure`.
+
+### Module to scenario
+
+| # (#2846) | Module | Scenario |
+|---|---|---|
+| 1 | `oidcc-server` | Plain flow, reported with the ID token checks above |
+| 2 | `oidcc-claims-essential` | `userinfo_claims: {"name": {"essential": true}}` releases `name` |
+| 3 | `oidcc-scope-email` | `email` scope releases `email` |
+| 4 | `oidcc-scope-phone` | `phone` scope releases `phone_number` |
+| 5 | `oidcc-scope-profile` | `profile` scope releases `name` |
+| 6 | `oidcc-alternate-happy-flow` | `dedicated_client`: a second client completes the flow with `openid email phone` |
+| 8 | `oidcc-prompt-none-logged-in` | `prompt_none_followup` (**known issue**, below) |
+| 9 | `oidcc-claims-locales` | `extra_params: {"claims_locales": "se"}` |
+| 14 | `oidcc-userinfo-get` | `userinfo_method: get` |
+| 15 | `oidcc-userinfo-post-body` | **Not covered**, because it is unsupported (below). Stays in the conformance plan |
+| 16 | `oidcc-userinfo-post-header` | `userinfo_method: post_header` |
+| 17 | `oidcc-ensure-request-with-acr-values-succeeds` | `acr_values` names one registered ACR and one unregistered one |
+| 18 | `oidcc-ensure-request-with-unknown-parameter-succeeds` | `extra_params: {"extra": "foobar"}` |
+| 19 | `oidcc-ui-locales` | `extra_params: {"ui_locales": "se"}` |
+| 22 | `oidcc-unsigned-request-object-supported-correctly-or-rejected-as-unsupported` | `request_object: unsigned` (**known issue**, below) |
+| 23 | `oidcc-ensure-request-with-valid-pkce-succeeds` | `pkce: S256` on a client that does not require PKCE |
+| 24 | `oidcc-codereuse` | `code_reuse: {"delay_seconds": 0}` |
+| 25 | `oidcc-codereuse-30seconds` | `code_reuse: {"delay_seconds": 30}`. The code lifetime is 60 seconds from login, so the second redemption is refused for reuse, not for expiry |
+
+### What eSignet does not support
+
+These behaviours come from the embedded Thunder engine, and the scenarios report them as they are:
+
+- **`prompt=none` (known issue).** eSignet keeps no login session. Thunder answers every `prompt=none`
+  with `login_required`, so the follow-up fails and the scenario lands in the Known bucket.
+- **Request objects (known issue).** Thunder ignores the `request` parameter. It neither processes the
+  object nor refuses it with `request_not_supported`, and discovery does not advertise
+  `request_parameter_supported`. The `state` sent only inside the object is lost, so the callback
+  fails the state check and the scenario lands in the Known bucket.
+- **The userinfo token in a form body (RFC 6750 §2.2).** Thunder reads the token only from the
+  `Authorization` header and answers a body-only request with 401. #15 is therefore not automated.
+- **Token revocation on code reuse.** A reused code is refused, but tokens issued from its first
+  redemption are not revoked: eSignet does not enable Thunder's
+  `oauth.revocation.token_family.on_code_replay`. OAuth only says SHOULD here, so the scenarios do not
+  assert it.
 
 ---
 

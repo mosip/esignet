@@ -308,6 +308,16 @@ func TestAssertConsentDenyRequiresSomethingWithheld(t *testing.T) {
 	}
 }
 
+// oidccModules are the oidcc-test-plan modules each shipped spec covers in place of the conformance surface; the plugin configs skip them there.
+var oidccModules = []string{
+	"oidcc-server", "oidcc-claims-essential", "oidcc-scope-email", "oidcc-scope-phone", "oidcc-scope-profile",
+	"oidcc-alternate-happy-flow", "oidcc-prompt-none-logged-in", "oidcc-claims-locales",
+	"oidcc-ensure-request-with-acr-values-succeeds", "oidcc-ensure-request-with-unknown-parameter-succeeds",
+	"oidcc-ui-locales", "oidcc-unsigned-request-object-supported-correctly-or-rejected-as-unsupported",
+	"oidcc-ensure-request-with-valid-pkce-succeeds", "oidcc-codereuse", "oidcc-codereuse-30seconds",
+	"oidcc-userinfo-get", "oidcc-userinfo-post-header",
+}
+
 // The shipped spec files must parse into the current schema and satisfy the consent invariants.
 func TestShippedSpecsParseAndAreConsistent(t *testing.T) {
 	for _, f := range []string{"e2e-scenarios.json", "e2e-scenarios-mosip.json", "e2e-scenarios-sunbird.json"} {
@@ -324,20 +334,29 @@ func TestShippedSpecsParseAndAreConsistent(t *testing.T) {
 			// Every successful login stores a consent record keyed by scopes+claims hash and client config, since a differently-configured client is a different client.
 			var sawConsent, sawReuse bool
 			consented := map[string]string{}
+			names := map[string]bool{}
 			for _, sc := range spec.Scenarios {
 				if sc.AuthFactor == "" {
 					t.Errorf("scenario %q has no auth_factor", sc.Name)
 				}
-				if msg := sc.ClientLifecycle.validate(); msg != "" {
+				// The report and the include/exclude filters address scenarios by name, so a duplicate would be indistinguishable.
+				if names[sc.Name] {
+					t.Errorf("scenario name %q is used twice", sc.Name)
+				}
+				names[sc.Name] = true
+				if msg := scenarioConfigError(sc); msg != "" {
 					t.Errorf("scenario %q: %s", sc.Name, msg)
 				}
 				cfg := ClientConfig{}
 				if sc.ClientConfig != nil {
 					cfg = *sc.ClientConfig
 				}
+				if _, err := resolveFlow(cfg, sc.Flow); err != nil {
+					t.Errorf("scenario %q: %v", sc.Name, err)
+				}
 				key := cfg.key() + "|" + strings.Join(sc.Scopes, " ") + "|" + fmt.Sprint(sc.UserinfoClaims)
-				// A scenario that changes its client's status gets a client of its own, so keying by name keeps it out of everyone else's consent bookkeeping.
-				if sc.ClientLifecycle != nil {
+				// A scenario that changes its client's status, or asks for a client of its own, gets one, so keying by name keeps it out of everyone else's consent bookkeeping.
+				if sc.ClientLifecycle != nil || sc.DedicatedClient {
 					key += "|dedicated:" + sc.Name
 				}
 
@@ -369,6 +388,16 @@ func TestShippedSpecsParseAndAreConsistent(t *testing.T) {
 					if _, ok := consented[key]; !ok {
 						consented[key] = sc.Name
 					}
+				}
+			}
+			// Every plugin covers the oidcc-test-plan modules moved here from the conformance surface (mosip/esignet#2923).
+			for _, m := range oidccModules {
+				found := false
+				for n := range names {
+					found = found || strings.HasPrefix(n, m+":")
+				}
+				if !found {
+					t.Errorf("no scenario covers %s (names must start with %q)", m, m+":")
 				}
 			}
 			if !sawConsent {

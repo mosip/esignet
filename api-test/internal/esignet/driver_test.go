@@ -1,8 +1,11 @@
 package esignet
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -294,5 +297,41 @@ func TestResolveInputsSynthesizesConsent(t *testing.T) {
 	// Without a prompt it must report the consent problem, not "no configured answer".
 	if _, errMsg := d.resolveInputs([]string{"consent_decisions"}, time.Now(), ""); !strings.Contains(errMsg, "consent") {
 		t.Errorf("errMsg = %q, want one naming consent", errMsg)
+	}
+}
+
+// RunInSameSession must present the cookies the previous Run collected, and report only its own calls.
+func TestRunInSameSessionReusesTheBrowserSession(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		cb := "https://rp.example/cb?state=" + req.URL.Query().Get("state")
+		if _, err := req.Cookie("op-session"); err == nil {
+			http.Redirect(w, req, cb+"&code=again", http.StatusFound)
+			return
+		}
+		http.SetCookie(w, &http.Cookie{Name: "op-session", Value: "1", Path: "/"})
+		http.Redirect(w, req, cb+"&code=first", http.StatusFound)
+	}))
+	defer srv.Close()
+
+	d := New(nil, nil, false, 5*time.Second)
+	if fr := d.RunInSameSession(context.Background(), srv.URL, srv.URL+"/authorize"); fr.OK() {
+		t.Fatalf("RunInSameSession with no earlier run succeeded: %+v", fr)
+	}
+
+	first := d.Run(context.Background(), srv.URL, srv.URL+"/authorize?state=1")
+	if !strings.Contains(first.RedirectURI, "code=first") {
+		t.Fatalf("first run redirect = %q", first.RedirectURI)
+	}
+	again := d.RunInSameSession(context.Background(), srv.URL, srv.URL+"/authorize?state=2")
+	if !strings.Contains(again.RedirectURI, "code=again") {
+		t.Errorf("same-session run redirect = %q, want the session cookie honoured", again.RedirectURI)
+	}
+	if len(again.Calls) != 1 {
+		t.Errorf("same-session run carries %d calls, want only its own 1", len(again.Calls))
+	}
+
+	// A plain Run starts a fresh browser, as it always has.
+	if fresh := d.Run(context.Background(), srv.URL, srv.URL+"/authorize?state=3"); !strings.Contains(fresh.RedirectURI, "code=first") {
+		t.Errorf("fresh run redirect = %q, want no session carried over", fresh.RedirectURI)
 	}
 }

@@ -331,6 +331,133 @@
       "scopes": ["openid"],
       "client_lifecycle": { "deactivate": "before_authorize", "reactivate": true },
       "expect_present": ["sub"]
+    },
+
+    {
+      "_comment": "oidcc-* scenarios: the oidcc-test-plan modules automated here instead of in the conformance surface (mosip/esignet#2923, from #2846). Each name starts with the module it covers. The id_token checks (signature, iss, aud, exp, iat, sub, nonce) and the userinfo sub match run on every positive flow in this file; oidcc-server is the plain case they are reported on.",
+      "name": "oidcc-server: code flow issues a valid id_token and a matching userinfo sub",
+      "auth_factor": "otp",
+      "scopes": ["openid"],
+      "expect_present": ["sub"]
+    },
+    {
+      "name": "oidcc-claims-essential: an essential name claim requested via the claims parameter is released",
+      "auth_factor": "otp",
+      "scopes": ["openid"],
+      "userinfo_claims": { "name": { "essential": true } },
+      "expect_present": ["sub", "name"]
+    },
+    {
+      "name": "oidcc-scope-email: the email scope releases the email claim",
+      "auth_factor": "otp",
+      "scopes": ["openid", "email"],
+      "expect_present": ["sub", "email"]
+    },
+    {
+      "name": "oidcc-scope-phone: the phone scope releases the phone_number claim",
+      "auth_factor": "otp",
+      "scopes": ["openid", "phone"],
+      "expect_present": ["sub", "phone_number"]
+    },
+    {
+      "name": "oidcc-scope-profile: the profile scope releases the name claim",
+      "auth_factor": "otp",
+      "scopes": ["openid", "profile"],
+      "expect_present": ["sub", "name"]
+    },
+    {
+      "_comment": "A second, independently registered client completes the flow with a different scope set, so the provider is shown not to depend on the pooled client.",
+      "name": "oidcc-alternate-happy-flow: a second, independently registered client completes the flow",
+      "auth_factor": "otp",
+      "dedicated_client": true,
+      "scopes": ["openid", "email", "phone"],
+      "expect_present": ["sub"]
+    },
+    {
+      "_comment": "After a completed login, a second authorize with prompt=none in the same browser session must return a code without showing the login page (OIDC Core 3.1.2.1).",
+      "name": "oidcc-prompt-none-logged-in: prompt=none in a logged-in session returns a code without a login",
+      "auth_factor": "otp",
+      "scopes": ["openid"],
+      "flow": { "prompt_none_followup": true },
+      "expect_present": ["sub"],
+      "known_issue": "eSignet keeps no login session: the embedded Thunder engine answers every prompt=none with login_required (authz/requestvalidator/validator.go), so a logged-in user cannot be re-authorized without a login. Tracked from mosip/esignet#2923."
+    },
+    {
+      "name": "oidcc-claims-locales: a request carrying claims_locales succeeds",
+      "auth_factor": "otp",
+      "scopes": ["openid", "profile"],
+      "flow": { "extra_params": { "claims_locales": "se" } },
+      "expect_present": ["sub"]
+    },
+    {
+      "_comment": "acr_values names one ACR the client has registered and one it has not; the unknown value must not make the request fail.",
+      "name": "oidcc-ensure-request-with-acr-values-succeeds: a request carrying acr_values succeeds",
+      "auth_factor": "otp",
+      "scopes": ["openid"],
+      "flow": { "extra_params": { "acr_values": "mosip:idp:acr:generated-code urn:example:acr:unregistered" } },
+      "expect_present": ["sub"]
+    },
+    {
+      "name": "oidcc-ensure-request-with-unknown-parameter-succeeds: an unknown authorize parameter is ignored",
+      "auth_factor": "otp",
+      "scopes": ["openid"],
+      "flow": { "extra_params": { "extra": "foobar" } },
+      "expect_present": ["sub"]
+    },
+    {
+      "name": "oidcc-ui-locales: a request carrying ui_locales succeeds",
+      "auth_factor": "otp",
+      "scopes": ["openid"],
+      "flow": { "extra_params": { "ui_locales": "se" } },
+      "expect_present": ["sub"]
+    },
+    {
+      "_comment": "Every parameter, state and nonce included, travels only inside an alg=none request object. Passes when the provider processes it (state and nonce echoed, the essential name claim released) or refuses it with request_not_supported.",
+      "name": "oidcc-unsigned-request-object-supported-correctly-or-rejected-as-unsupported: an unsigned request object is processed or refused",
+      "auth_factor": "otp",
+      "scopes": ["openid"],
+      "userinfo_claims": { "name": { "essential": true } },
+      "flow": { "request_object": "unsigned" },
+      "expect_present": ["sub", "name"],
+      "known_issue": "The embedded Thunder engine neither processes nor refuses a request object: it ignores the request parameter instead of answering request_not_supported (OIDC Core 6.1), so the state and nonce sent only inside the object are lost. Tracked from mosip/esignet#2923."
+    },
+    {
+      "_comment": "The client does not require PKCE; an S256 challenge sent anyway must be accepted and verified at token.",
+      "name": "oidcc-ensure-request-with-valid-pkce-succeeds: a valid S256 PKCE pair succeeds on a client that does not require it",
+      "auth_factor": "otp",
+      "scopes": ["openid"],
+      "flow": { "pkce": "S256" },
+      "expect_present": ["sub"]
+    },
+    {
+      "name": "oidcc-codereuse: a redeemed authorization code is refused the second time",
+      "auth_factor": "otp",
+      "scopes": ["openid"],
+      "flow": { "code_reuse": { "delay_seconds": 0 } },
+      "expect_present": ["sub"]
+    },
+    {
+      "_comment": "The code lifetime is 60 seconds from login, so a second redemption 30 seconds later is refused for reuse, not expiry.",
+      "name": "oidcc-codereuse-30seconds: a redeemed authorization code is refused 30 seconds later",
+      "auth_factor": "otp",
+      "scopes": ["openid"],
+      "flow": { "code_reuse": { "delay_seconds": 30 } },
+      "expect_present": ["sub"]
+    },
+    {
+      "name": "oidcc-userinfo-get: userinfo answers a GET with the token in the Authorization header",
+      "auth_factor": "otp",
+      "scopes": ["openid"],
+      "flow": { "userinfo_method": "get" },
+      "expect_present": ["sub"]
+    },
+    {
+      "_comment": "oidcc-userinfo-post-body is not covered: eSignet reads the token only from the Authorization header, so the RFC 6750 s2.2 form-body parameter is unsupported (mosip/esignet#2923).",
+      "name": "oidcc-userinfo-post-header: userinfo answers a POST with the token in the Authorization header",
+      "auth_factor": "otp",
+      "scopes": ["openid"],
+      "flow": { "userinfo_method": "post_header" },
+      "expect_present": ["sub"]
     }
   ]
 }

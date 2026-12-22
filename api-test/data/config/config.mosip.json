@@ -39,6 +39,24 @@
         "client_registration": "static_client"
       },
       "config_file": "conformance-suite-private/esignet-config.json",
+      "_skip_comment": "The oidcc-* modules below are covered by the e2e surface instead (mosip/esignet#2923): see the oidcc-* scenarios in this plugin's e2e scenario file.",
+      "skip": [
+        "oidcc-server",
+        "oidcc-claims-essential",
+        "oidcc-scope-email",
+        "oidcc-scope-phone",
+        "oidcc-scope-profile",
+        "oidcc-alternate-happy-flow",
+        "oidcc-prompt-none-logged-in",
+        "oidcc-claims-locales",
+        "oidcc-ensure-request-with-acr-values-succeeds",
+        "oidcc-ensure-request-with-unknown-parameter-succeeds",
+        "oidcc-ui-locales",
+        "oidcc-unsigned-request-object-supported-correctly-or-rejected-as-unsupported",
+        "oidcc-ensure-request-with-valid-pkce-succeeds",
+        "oidcc-codereuse",
+        "oidcc-codereuse-30seconds"
+      ],
       "known_issues": [
         {
           "module": "oidcc-discovery-endpoint-verification",
