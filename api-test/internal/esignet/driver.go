@@ -11,6 +11,7 @@ import (
 	"net/http/cookiejar"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -103,6 +104,9 @@ type Driver struct {
 	// orchestrator reuses one Driver across every module.
 	consentPrompted bool
 	consentDenied   []string
+
+	// last is the browser session the most recent Run used, kept so RunInSameSession can present its cookies again.
+	last *session
 }
 
 // SetOTPProvider installs a dynamic OTP source.
@@ -377,13 +381,26 @@ func (d *Driver) RunToLogin(ctx context.Context, base, authorizeURL string) Flow
 	return d.runFlow(ctx, base, authorizeURL, true)
 }
 
+// RunInSameSession drives another authorization in the browser session of the previous Run, as a user who has just logged in would (prompt=none needs that session). The result carries only this run's calls.
+func (d *Driver) RunInSameSession(ctx context.Context, base, authorizeURL string) FlowResult {
+	if d.last == nil {
+		return FlowResult{Error: "no earlier run whose session could be reused"}
+	}
+	return d.runIn(ctx, d.last, base, authorizeURL, false)
+}
+
 func (d *Driver) runFlow(ctx context.Context, base, authorizeURL string, stopAtLogin bool) FlowResult {
+	d.last = d.newSession()
+	return d.runIn(ctx, d.last, base, authorizeURL, stopAtLogin)
+}
+
+func (d *Driver) runIn(ctx context.Context, s *session, base, authorizeURL string, stopAtLogin bool) FlowResult {
 	// One Driver is reused for every module, so per-flow consent observations must start clean.
 	d.consentPrompted, d.consentDenied = false, nil
 
-	s := d.newSession()
+	start := len(s.calls)
 	fr := d.run(ctx, s, base, authorizeURL, stopAtLogin)
-	fr.Calls = s.calls
+	fr.Calls = slices.Clone(s.calls[start:])
 	fr.ConsentPrompted = d.consentPrompted
 	fr.ConsentDenied = d.consentDenied
 	return fr

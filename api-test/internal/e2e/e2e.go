@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -144,6 +145,9 @@ type Scenario struct {
 
 	// ClientLifecycle deactivates (and optionally reactivates) the scenario's own client partway through the flow.
 	ClientLifecycle *ClientLifecycle `json:"client_lifecycle"`
+
+	// DedicatedClient registers a client for this scenario alone instead of sharing the pooled one, proving the flow works for a second, independently registered client.
+	DedicatedClient bool `json:"dedicated_client"`
 
 	// Introspect submits the tokens the flow obtained to /oauth2/introspect after completion; only meaningful when the flow is expected to succeed.
 	Introspect []IntrospectCase `json:"introspect"`
@@ -414,9 +418,9 @@ func (r *Runner) Run(ctx context.Context, spec Spec) []result.ModuleResult {
 		if sc.ClientConfig != nil {
 			cfg = *sc.ClientConfig
 		}
-		// A scenario that changes its client's status gets one of its own — see clientPool.dedicated.
+		// A scenario that changes its client's status, or asks for a client of its own, gets one — see clientPool.dedicated.
 		get := pool.get
-		if sc.ClientLifecycle != nil {
+		if sc.ClientLifecycle != nil || sc.DedicatedClient {
 			get = pool.dedicated
 		}
 		cl, cerr := get(ctx, &setupCalls, cfg, sc.Acr)
@@ -477,6 +481,23 @@ func (r *Runner) Run(ctx context.Context, spec Spec) []result.ModuleResult {
 			loginField = fmt.Sprintf("flow (acr=%s, client %s)", sc.AuthFactor, sc.ClientLifecycle.label())
 		}
 		switch {
+		case errors.Is(ferr, errRequestNotSupported) && !sc.ExpectLoginFailure:
+			// OIDC Core 6.1 lets a provider that does not support request objects refuse them with request_not_supported; alongside processing the object correctly, that is the outcome the scenario accepts.
+			row.Assertions = append([]result.Assertion{{
+				Field: loginField, Expected: "request object processed, or refused with request_not_supported",
+				Actual: "refused with request_not_supported", Passed: true,
+			}}, consentAssertions...)
+			row.Assertions = append(row.Assertions, protoAsserts...)
+			if conds := failedConditions(row.Assertions); len(conds) > 0 {
+				row.Result = "FAILED"
+				row.FailedConditions = conds
+				logf("e2e: %-55s -> FAILED (request object refused as unsupported, but %d assertion(s) failed)", sc.Name, len(conds))
+			} else {
+				row.Result = "PASSED"
+				logf("e2e: %-55s -> PASSED (request object refused as unsupported)", sc.Name)
+			}
+			out = append(out, row)
+			continue
 		case ferr != nil && sc.ExpectLoginFailure:
 			// Negative case: rejection is the expected outcome, provided the consent and echo assertions hold.
 			row.Assertions = append([]result.Assertion{
@@ -887,6 +908,10 @@ func scenarioConfigError(sc Scenario) string {
 	if msg := sc.ClientLifecycle.validate(); msg != "" {
 		return msg
 	}
+	// Both run only once the flow has completed, which a negative case never does, so the expected-rejection branch would pass without either being attempted.
+	if sc.Flow != nil && sc.ExpectLoginFailure && (sc.Flow.CodeReuse != nil || sc.Flow.PromptNoneFollowup) {
+		return "flow.code_reuse and flow.prompt_none_followup run after a completed flow, so they cannot be combined with expect_login_failure"
+	}
 	return ""
 }
 
@@ -951,6 +976,10 @@ func (r *Runner) runScenario(ctx context.Context, cl *testClient, redirectURI st
 		}
 		q.Set("claims", string(cj))
 	}
+	// Extra parameters go on last, so an acr_values here replaces the registered ACRs for this request only.
+	for k, v := range plan.extraParams {
+		q.Set(k, v)
+	}
 
 	// Status changes are applied here, between building the request and sending it, so the stage name in the spec is literally where it happens.
 	lcAsserts, lcErr := r.applyAt(ctx, &calls, cl, sc.ClientLifecycle, stageBeforeAuthorize)
@@ -961,6 +990,13 @@ func (r *Runner) runScenario(ctx context.Context, cl *testClient, redirectURI st
 
 	// Push the request first when the plan calls for it; per RFC 9126 the authorize URL then carries only client_id and the returned request_uri.
 	authURL := r.AuthEndpoint + "?" + q.Encode()
+	if plan.requestObject {
+		ro, rerr := unsignedRequestObject(q, cl.clientID, r.Issuer)
+		if rerr != nil {
+			return nil, calls, consentObservation{}, proto, rerr
+		}
+		authURL = requestObjectURL(r.AuthEndpoint, q, ro)
+	}
 	if plan.usePAR {
 		requestURI, aerr, ferr := r.pushAuthorizationRequest(ctx, &calls, cl, q, dp)
 		proto = append(proto, aerr...)
@@ -995,6 +1031,9 @@ func (r *Runner) runScenario(ctx context.Context, cl *testClient, redirectURI st
 		proto = append(proto, wh.assertions()...)
 	}
 	consentSeen := consentObservation{prompted: fr.ConsentPrompted, denied: fr.ConsentDenied}
+	if plan.requestObject && refusedRequestObject(fr) {
+		return nil, calls, consentSeen, proto, errRequestNotSupported
+	}
 	if !fr.OK() {
 		return nil, calls, consentSeen, proto,
 			fmt.Errorf("login flow failed: %s", firstNonEmpty(fr.Error, "no redirect_uri"))
@@ -1017,25 +1056,13 @@ func (r *Runner) runScenario(ctx context.Context, cl *testClient, redirectURI st
 	}
 
 	// token exchange (private_key_jwt + PKCE): aud is the ISSUER, which is what eSignet validates against.
-	aud := r.Issuer
-	if aud == "" {
-		aud = r.TokenEndpoint
-	}
-	assertion, err := clientAssertion(cl.priv, cl.kid, cl.clientID, aud)
-	if err != nil {
-		return nil, calls, consentSeen, proto, fmt.Errorf("client assertion: %w", err)
-	}
-	form := url.Values{
-		"grant_type":            {"authorization_code"},
-		"code":                  {code},
-		"redirect_uri":          {redirectURI},
-		"client_id":             {cl.clientID},
-		"client_assertion_type": {clientAssertionTypeJWTBearer},
-		"client_assertion":      {assertion},
-	}
 	// A flow that sent no challenge has no verifier to present.
-	if plan.pkce != pkceNone {
-		form.Set("code_verifier", verifier)
+	if plan.pkce == pkceNone {
+		verifier = ""
+	}
+	form, err := r.codeGrantForm(cl, code, redirectURI, verifier)
+	if err != nil {
+		return nil, calls, consentSeen, proto, err
 	}
 
 	// The token proof normally uses the same key as the PAR proof; a mismatch scenario deliberately swaps in a second key to prove binding is enforced.
@@ -1051,13 +1078,7 @@ func (r *Runner) runScenario(ctx context.Context, cl *testClient, redirectURI st
 	if err != nil {
 		return nil, calls, consentSeen, proto, fmt.Errorf("token request: %w", err)
 	}
-	var tok struct {
-		AccessToken string `json:"access_token"`
-		IDToken     string `json:"id_token"`
-		TokenType   string `json:"token_type"`
-		Error       string `json:"error"`
-		ErrorDesc   string `json:"error_description"`
-	}
+	var tok tokenResponse
 	_ = json.Unmarshal(rb, &tok)
 	if tok.AccessToken == "" {
 		return nil, calls, consentSeen, proto, fmt.Errorf("token exchange failed (HTTP %d): %s", status, firstNonEmpty(tok.Error+" "+tok.ErrorDesc, snippet(rb)))
@@ -1086,6 +1107,16 @@ func (r *Runner) runScenario(ctx context.Context, cl *testClient, redirectURI st
 				Actual: firstNonEmpty(got, "(absent)"), Passed: got == tokenSigner.jkt,
 			})
 		}
+	}
+
+	// An openid request must be answered with an ID token (OIDC Core 3.1.3.3), and the RP must validate it before trusting anything in it (3.1.3.7).
+	if slices.Contains(sc.Scopes, "openid") {
+		proto = append(proto, result.Assertion{
+			Field: "id_token", Expected: "(present)", Actual: presence(tok.IDToken), Passed: tok.IDToken != "",
+		})
+	}
+	if tok.IDToken != "" {
+		proto = append(proto, r.idTokenAssertions(ctx, tok.IDToken, cl.clientID, time.Now())...)
 	}
 
 	// nonce echo: OIDC Core 3.1.3.7 requires the ID token to carry back the authorize request's nonce.
@@ -1117,7 +1148,7 @@ func (r *Runner) runScenario(ctx context.Context, cl *testClient, redirectURI st
 		// Bearer: no proof to sign, and none to retry with a nonce.
 		usigner = nil
 	}
-	ustatus, ub, err := r.getWithDPoP(ctx, &calls, "userinfo", r.UserinfoEndpoint, uheaders, usigner, tok.AccessToken)
+	ustatus, ub, err := r.callUserinfo(ctx, &calls, plan.userinfoMethod, uheaders, usigner, tok.AccessToken)
 	if err != nil {
 		return nil, calls, consentSeen, proto, fmt.Errorf("userinfo request: %w", err)
 	}
@@ -1129,10 +1160,20 @@ func (r *Runner) runScenario(ctx context.Context, cl *testClient, redirectURI st
 	if err != nil {
 		return nil, calls, consentSeen, proto, fmt.Errorf("userinfo parse: %w", err)
 	}
+	if tk.sub != "" {
+		proto = append(proto, subMatchAssertion(tk.sub, claims))
+	}
 
-	// Introspection runs last, on tokens the flow has just proven usable, so a failure here is the endpoint's, not a stale token's.
+	// Introspection runs on tokens the flow has just proven usable, so a failure here is the endpoint's, not a stale token's.
 	if len(introspectCases) > 0 {
 		proto = append(proto, r.introspect(ctx, &calls, cl, introspectCases, tk)...)
+	}
+	// The follow-ups need the completed flow behind them: a logged-in browser session, and a code already redeemed.
+	if plan.promptNoneFollowup {
+		proto = append(proto, r.promptNoneFollowup(ctx, &calls, driver, cl, redirectURI, q, plan.pkce == pkceS256)...)
+	}
+	if plan.codeReuse {
+		proto = append(proto, r.redeemAgain(ctx, &calls, cl, code, redirectURI, verifier, tokenSigner, plan.codeReuseDelay)...)
 	}
 	return claims, calls, consentSeen, proto, nil
 }
@@ -1186,39 +1227,26 @@ func (r *Runner) pushAuthorizationRequest(ctx context.Context, calls *[]result.H
 // postWithDPoP posts a form, attaching a DPoP proof when dp is non-nil, retried exactly once on a use_dpop_nonce handshake.
 func (r *Runner) postWithDPoP(ctx context.Context, calls *[]result.HTTPCall, label, endpoint, body string, dp *dpopSigner, accessToken string) (int, []byte, error) {
 	headers := map[string]string{"Content-Type": "application/x-www-form-urlencoded"}
-	if dp == nil {
-		status, rb, err := r.do(ctx, calls, label, http.MethodPost, endpoint, headers, body)
-		return status, rb, err
-	}
-	for attempt := 0; ; attempt++ {
-		proof, err := dp.proof(http.MethodPost, endpoint, accessToken)
-		if err != nil {
-			return 0, nil, fmt.Errorf("%s dpop proof: %w", label, err)
-		}
-		headers["DPoP"] = proof
-		status, rb, respHeaders, err := r.doWithHeaders(ctx, calls, label, http.MethodPost, endpoint, headers, body)
-		if err != nil {
-			return status, rb, err
-		}
-		if attempt == 0 && isDPoPNonceError(rb) && dp.dpopNonceFrom(respHeaders) {
-			continue
-		}
-		return status, rb, nil
-	}
+	return r.sendWithDPoP(ctx, calls, label, http.MethodPost, endpoint, headers, body, dp, accessToken)
 }
 
-// getWithDPoP is postWithDPoP for a resource read, retrying once on a RFC 9449 s8 DPoP-Nonce challenge; dp nil means Bearer, so the call is made once.
+// getWithDPoP is postWithDPoP for a resource read; dp nil means Bearer, so the call is made once.
 func (r *Runner) getWithDPoP(ctx context.Context, calls *[]result.HTTPCall, label, endpoint string, headers map[string]string, dp *dpopSigner, accessToken string) (int, []byte, error) {
+	return r.sendWithDPoP(ctx, calls, label, http.MethodGet, endpoint, headers, "", dp, accessToken)
+}
+
+// sendWithDPoP makes one call, attaching a DPoP proof for method when dp is non-nil and retrying exactly once on a RFC 9449 s8 DPoP-Nonce challenge.
+func (r *Runner) sendWithDPoP(ctx context.Context, calls *[]result.HTTPCall, label, method, endpoint string, headers map[string]string, body string, dp *dpopSigner, accessToken string) (int, []byte, error) {
 	if dp == nil {
-		return r.do(ctx, calls, label, http.MethodGet, endpoint, headers, "")
+		return r.do(ctx, calls, label, method, endpoint, headers, body)
 	}
 	for attempt := 0; ; attempt++ {
-		proof, err := dp.proof(http.MethodGet, endpoint, accessToken)
+		proof, err := dp.proof(method, endpoint, accessToken)
 		if err != nil {
 			return 0, nil, fmt.Errorf("%s dpop proof: %w", label, err)
 		}
 		headers["DPoP"] = proof
-		status, rb, respHeaders, err := r.doWithHeaders(ctx, calls, label, http.MethodGet, endpoint, headers, "")
+		status, rb, respHeaders, err := r.doWithHeaders(ctx, calls, label, method, endpoint, headers, body)
 		if err != nil {
 			return status, rb, err
 		}
