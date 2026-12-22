@@ -206,6 +206,17 @@ public class LoginOptionsPage extends BasePage {
 	}
 
 	private WebElement findVisibleWalletLoginButton() {
+		// The flow based login page names its wallet option acr_wallet (flow-esignet.yaml).
+		for (WebElement button : driver.findElements(By.id("acr_wallet"))) {
+			try {
+				if (button.isDisplayed()) {
+					return button;
+				}
+			} catch (StaleElementReferenceException e) {
+				// Re-rendered while checking; the next poll finds it again.
+				LOGGER.debug("Wallet login option went stale while checking it: {}", e.getMessage());
+			}
+		}
 		for (WebElement button : driver.findElements(By.cssSelector("[id^='login_with_']"))) {
 			String id = button.getAttribute("id");
 			if (id != null && !NON_WALLET_LOGIN_IDS.contains(id) && button.isDisplayed()) {
@@ -1112,6 +1123,23 @@ public class LoginOptionsPage extends BasePage {
 
 	public boolean isGetOtpButtonEnabled() {
 		return isButtonEnabled(getOtpButton, "Verified get otp button is enabled");
+	}
+
+	/**
+	 * The Get OTP button is enabled once the whole form is valid, and the captcha is part of the form: the login page
+	 * keeps the button disabled until it is solved. So the captcha is solved first (a no-op when there is none, or when
+	 * it already holds a token), then the button gets a moment to react before its state is read.
+	 */
+	public boolean isGetOtpButtonEnabledOnceFormIsComplete() {
+		solveRecaptchaIfPresent();
+		try {
+			new WebDriverWait(driver, Duration.ofSeconds(10)).pollingEvery(Duration.ofMillis(250))
+					.ignoring(StaleElementReferenceException.class).until(webDriver -> getOtpButton.isEnabled());
+		} catch (TimeoutException | NoSuchElementException e) {
+			// Read below: the button stays disabled, so the caller's assertion reports it.
+			LOGGER.debug("Get OTP button did not become enabled within 10s: {}", e.getMessage());
+		}
+		return isGetOtpButtonEnabled();
 	}
 
 	public boolean isMobileNumberSelected() {

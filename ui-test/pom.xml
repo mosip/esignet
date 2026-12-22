@@ -41,6 +41,9 @@
 		<maven.compiler.source>21</maven.compiler.source>
 		<selenium.version>4.14.1</selenium.version>
 		<surefire.plugin.version>3.5.3</surefire.plugin.version>
+		<!-- Unit tests under src/test are skipped by default (the UI suite runs through runners.Runner, not surefire).
+		     Run them with: mvn test -DskipTests=false -->
+		<skipTests>true</skipTests>
 		<maven.shade.plugin.version>3.2.4</maven.shade.plugin.version>
 		<lombok.version>1.18.30</lombok.version>
 		<fileName>uitest-esignet-${project.version}-jar-with-dependencies</fileName>
@@ -222,6 +225,7 @@
 				<includes>
 					<include>device-dsk-partner.p12</include>
 					<include>device-dsk-partner-mosipid.p12</include>
+					<include>wallet-issuer.p12</include>
 					<include>ida-fir-released.cer</include>
 				</includes>
 			</resource>
@@ -317,8 +321,17 @@
 				<artifactId>maven-surefire-plugin</artifactId>
 				<version>${surefire.plugin.version}</version>
 				<configuration>
-					<skipTests>true</skipTests>
+					<skipTests>${skipTests}</skipTests>
 				</configuration>
+				<dependencies>
+					<!-- The unit tests are TestNG. Without this, surefire auto-detects the JUnit Platform provider
+					     (JUnit is on the classpath through Cucumber) and runs zero tests. -->
+					<dependency>
+						<groupId>org.apache.maven.surefire</groupId>
+						<artifactId>surefire-testng</artifactId>
+						<version>${surefire.plugin.version}</version>
+					</dependency>
+				</dependencies>
 			</plugin>
 			<!-- Maven Shade Plugin for Creating an Executable JAR -->
 			<plugin>

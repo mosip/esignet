@@ -172,10 +172,24 @@ public class BasePage {
 		stableElement.click();
 	}
 
+	/** True when the captcha on the page already holds a token, so it does not have to be solved again. */
+	public boolean isCaptchaSolved() {
+		try {
+			Object tokenLength = ((JavascriptExecutor) driver).executeScript(
+					"var el = document.querySelector('[name=g-recaptcha-response], [name=h-captcha-response]');"
+							+ " return el ? el.value.length : 0;");
+			return tokenLength instanceof Long && (Long) tokenLength > 0;
+		} catch (Exception e) {
+			// Treated as "not solved" so the caller goes on to solve it; the token itself is never logged.
+			LOGGER.debug("Could not inspect the captcha token state: {}", e.getMessage());
+			return false;
+		}
+	}
+
 	public void solveRecaptchaIfPresent() {
 		List<WebElement> frames = driver.findElements(
 				By.cssSelector("iframe[title*='captcha' i], iframe[src*='hcaptcha'], iframe[src*='recaptcha']"));
-		if (frames.isEmpty()) {
+		if (frames.isEmpty() || isCaptchaSolved()) {
 			return;
 		}
 		try {

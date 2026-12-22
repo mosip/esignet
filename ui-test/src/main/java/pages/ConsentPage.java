@@ -82,9 +82,6 @@ public class ConsentPage extends BasePage {
 	@FindBy(xpath = "//button[@role='option' and normalize-space()='العربية']")
 	WebElement arabicLanguage;
 
-	@FindBy(tagName = "html")
-	WebElement rootContainer;
-
 	@FindBy(id = "consent_opt__all")
 	WebElement voluntaryClaimsMasterToggle;
 
@@ -1014,7 +1011,15 @@ public class ConsentPage extends BasePage {
 
 	public boolean isUserProfilePageDisplayed() {
 		String currentUrl = driver.getCurrentUrl();
-		return currentUrl != null && currentUrl.contains("userprofile") && currentUrl.contains("code=");
+		if (currentUrl == null || !currentUrl.contains("code=")) {
+			return false;
+		}
+		if (currentUrl.contains("userprofile")) {
+			return true;
+		}
+		// A client whose redirect URI is not <baseurl>userprofile: authorizeRedirectUri names the callback to expect.
+		String configuredCallback = EsignetConfigManager.getProperty("authorizeRedirectUri", "").trim();
+		return !configuredCallback.isEmpty() && currentUrl.startsWith(configuredCallback);
 	}
 
 	public boolean isLanguageDropdownDisplayed() {
@@ -1029,10 +1034,37 @@ public class ConsentPage extends BasePage {
 		clickOnElement(arabicLanguage, "Selected arabic language from dropdown");
 	}
 
+	/**
+	 * The direction the page is shown in. The UI sets {@code dir} on the root {@code html} element when the language
+	 * changes (App.tsx, LanguageDirectionSync); what the user sees is the rendered direction, so the page counts as
+	 * right to left when either the root {@code dir} attribute or the body's computed direction says so. When it never
+	 * does, the failure says what the page holds instead (dir, lang, computed direction), which tells a wrong locator
+	 * from a language that never switched.
+	 */
 	public String getPageDirection() {
-		WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(15));
-		wait.until(ExpectedConditions.attributeToBe(rootContainer, "dir", "rtl"));
-		return rootContainer.getAttribute("dir");
+		try {
+			new WebDriverWait(driver, Duration.ofSeconds(15)).until(webDriver -> isRenderedRightToLeft());
+		} catch (TimeoutException e) {
+			throw new AssertionError("The page did not turn right to left within 15s of selecting Arabic. Page state: "
+					+ describeDirectionState(), e);
+		}
+		return "rtl";
+	}
+
+	private boolean isRenderedRightToLeft() {
+		Object result = ((JavascriptExecutor) driver).executeScript(
+				"return document.documentElement.dir === 'rtl' || getComputedStyle(document.body).direction === 'rtl';");
+		return Boolean.TRUE.equals(result);
+	}
+
+	private String describeDirectionState() {
+		try {
+			return String.valueOf(((JavascriptExecutor) driver).executeScript(
+					"return 'html dir=\"' + document.documentElement.dir + '\", html lang=\"' + document.documentElement.lang"
+							+ " + '\", body computed direction=\"' + getComputedStyle(document.body).direction + '\"';"));
+		} catch (Exception e) {
+			return "could not be read: " + e.getMessage();
+		}
 	}
 
 	public int getConsentTimerSeconds() {
