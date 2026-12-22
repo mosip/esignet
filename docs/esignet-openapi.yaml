@@ -512,6 +512,8 @@ paths:
         Each relying party can associate with one or more client ids.
 
         On create, client status will be by default set to "**ACTIVE**".
+
+        The stored JSON form of "redirectUris" and the "additionalConfig" object are each limited to 2048 characters. Requests exceeding the limit are rejected with "invalid_redirect_uri" / "invalid_additional_config".
       operationId: post-client-mgmt-client
       requestBody:
         description: ''
@@ -1208,6 +1210,8 @@ paths:
       description: |-
         API to update existing OAuth/Open ID Connect (OIDC) client, it can be invoked by other modules which manages the relying parties / partners when there any updates on the fields accepted in this API.
 
+        The stored JSON form of "redirectUris" and the "additionalConfig" object are each limited to 2048 characters. Requests exceeding the limit are rejected with "invalid_redirect_uri" / "invalid_additional_config".
+
         **Authentication and authorization** is based on a valid JWT issued by a trusted IAM system including "**update_oidc_client**" scope.
       operationId: put-client-client_id
       parameters:
@@ -1474,6 +1478,7 @@ paths:
         The request object must contain at least one accepted field. An empty request object is rejected with "invalid_request".
         Supplied values and affected dependencies are validated. Omitted attributes are not revalidated or rewritten.
         Supplied replacement lists must contain at least one item. The additionalConfig object is replaced as a whole.
+        The stored JSON form of "redirectUris" and the "additionalConfig" object are each limited to 2048 characters. Requests exceeding the limit are rejected with "invalid_redirect_uri" / "invalid_additional_config".
         
         **Special handling for encPublicKey:**
         - When set/updated: validates format (including a mandatory non-empty "kid") and computes enc_public_key_hash

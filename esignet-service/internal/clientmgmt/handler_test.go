@@ -14,6 +14,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -202,6 +204,24 @@ func (ts *HandlerTestSuite) TestCreateClientHandler() {
 		require.Len(t, errs, 1)
 		errObj := errs[0].(map[string]any)
 		require.Equal(t, "invalid_client_id", errObj["errorCode"])
+	})
+
+	t.Run("oversized redirect uris return validation error not 500", func(t *testing.T) {
+		h := newTestHandler(&fakeQuerier{})
+		reqObj := validCreateRequest()
+		for i := 1; i <= 3; i++ {
+			reqObj.RedirectURIs = append(reqObj.RedirectURIs, "https://rp.example.com/"+strconv.Itoa(i)+strings.Repeat("a", 976))
+		}
+		reqJSON, err := json.Marshal(reqObj)
+		require.NoError(t, err)
+		body := []byte(`{"requestTime":"2026-07-27T00:00:00.000Z","request":` + string(reqJSON) + `}`)
+		req := httptest.NewRequest(http.MethodPost, "/client-mgmt/oidc-client", bytes.NewReader(body))
+		rec := httptest.NewRecorder()
+		h.createClient(ProfileOIDC).ServeHTTP(rec, req)
+
+		require.Equal(t, http.StatusOK, rec.Code)
+		errObj := decodeEnvelope(t, rec.Body.Bytes())["errors"].([]any)[0].(map[string]any)
+		require.Equal(t, "invalid_redirect_uri", errObj["errorCode"])
 	})
 
 	t.Run("duplicate client id", func(t *testing.T) {
