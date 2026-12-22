@@ -10,8 +10,16 @@ import (
 	"encoding/json"
 	"net/url"
 	"strings"
+	"unicode/utf8"
 
 	"golang.org/x/text/language"
+)
+
+// Character limits of client_detail.redirect_uris and additional_config
+// (varchar(2048) in db_scripts/{postgresql,mysql}/mosip_esignet/ddl/esignet-client_detail.sql).
+const (
+	maxStoredRedirectURIsChars     = 2048
+	maxStoredAdditionalConfigChars = 2048
 )
 
 var allowedClaims = map[string]struct{}{
@@ -385,6 +393,11 @@ func validateRedirectURIs(uris []string, minItems, maxItems int) error {
 			return validationErr("invalid_redirect_uri")
 		}
 	}
+	// Measured on the JSON text that marshalStringSlice stores, not on the URI lengths.
+	encoded, err := marshalStringSlice(uris)
+	if err != nil || utf8.RuneCountInString(encoded) > maxStoredRedirectURIsChars {
+		return validationErr("invalid_redirect_uri")
+	}
 	return nil
 }
 
@@ -555,6 +568,10 @@ func validateBoolConfigFields(cfg map[string]json.RawMessage) error {
 // the client permanently unable to complete userinfo/id_token decryption, so
 // it is rejected here rather than accepted and left broken.
 func validateAdditionalConfig(raw json.RawMessage, hasEncPublicKey bool) error {
+	// The config is stored exactly as submitted, so the raw text is what must fit.
+	if !utf8.Valid(raw) || utf8.RuneCount(raw) > maxStoredAdditionalConfigChars {
+		return validationErr("invalid_additional_config")
+	}
 	var cfg map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &cfg); err != nil {
 		return validationErr("invalid_additional_config")

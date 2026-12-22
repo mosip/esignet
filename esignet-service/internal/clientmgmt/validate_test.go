@@ -9,6 +9,7 @@ package clientmgmt
 import (
 	"encoding/json"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -770,6 +771,63 @@ func (ts *ValidateTestSuite) TestValidateRedirectURIsBounds() {
 	assert.Equal(t, "invalid_redirect_uri",
 		errCode(t, validateRedirectURIs([]string{"https://a.com", "https://a.com"}, 0, 0)))
 	assert.NoError(t, validateRedirectURIs(nil, 0, 0))
+}
+
+// redirectURIsOfStoredLength returns two URIs whose JSON array is exactly n characters.
+func redirectURIsOfStoredLength(n int) []string {
+	first := "https://rp.example.com/1" + strings.Repeat("a", 996)
+	// array overhead: [ "first" , "second" ] = 7 characters
+	secondLen := n - 7 - len(first)
+	return []string{first, "https://rp.example.com/2" + strings.Repeat("a", secondLen-len("https://rp.example.com/2"))}
+}
+
+func (ts *ValidateTestSuite) TestValidateRedirectURIsStoredLength() {
+	t := ts.T()
+	for _, n := range []int{2047, 2048} {
+		uris := redirectURIsOfStoredLength(n)
+		encoded, err := marshalStringSlice(uris)
+		require.NoError(t, err)
+		require.Equal(t, n, len(encoded))
+		assert.NoError(t, validateRedirectURIs(uris, 1, 0), "stored length %d", n)
+	}
+
+	uris := redirectURIsOfStoredLength(2049)
+	assert.Equal(t, "invalid_redirect_uri", errCode(t, validateRedirectURIs(uris, 1, 0)))
+
+	// Each URI fits 1024, but the three together do not.
+	long := func(n int) string { return "https://rp.example.com/" + strconv.Itoa(n) + strings.Repeat("a", 976) }
+	assert.Equal(t, "invalid_redirect_uri", errCode(t, validateRedirectURIs([]string{long(1), long(2), long(3)}, 1, 0)))
+
+	// '&' is stored as \u0026, so the escaped list is what must fit.
+	escaped := redirectURIsOfStoredLength(2048)
+	escaped[0] = escaped[0][:len(escaped[0])-1] + "&"
+	assert.Equal(t, "invalid_redirect_uri", errCode(t, validateRedirectURIs(escaped, 1, 0)))
+}
+
+func (ts *ValidateTestSuite) TestValidateAdditionalConfigStoredLength() {
+	t := ts.T()
+	// {"purpose":{"type":"verify","title":{"@none":"..."}}} has 50 characters around the title.
+	config := func(titleLen int) json.RawMessage {
+		return json.RawMessage(`{"purpose":{"type":"verify","title":{"@none":"` + strings.Repeat("t", titleLen) + `"}}}`)
+	}
+	const overhead = 50
+	assert.NoError(t, validateAdditionalConfig(config(2048-overhead), false))
+	assert.Equal(t, "invalid_additional_config", errCode(t, validateAdditionalConfig(config(2049-overhead), false)))
+
+	// Multi-byte characters count once: over 2048 bytes, within 2048 characters.
+	multi := json.RawMessage(`{"purpose":{"type":"verify","title":{"@none":"` + strings.Repeat("é", 1500) + `"}}}`)
+	assert.Greater(t, len(multi), 2048)
+	assert.NoError(t, validateAdditionalConfig(multi, false))
+
+	assert.Equal(t, "invalid_additional_config",
+		errCode(t, validateAdditionalConfig(json.RawMessage("{\"purpose\":\"\xff\"}"), false)))
+
+	_, patchErr := ValidatePatch(PatchClientRequest{AdditionalConfig: config(2100)},
+		PatchFields{AdditionalConfig: true}, nil, false, nil)
+	assert.Equal(t, "invalid_additional_config", errCode(t, patchErr))
+	_, patchErr = ValidatePatch(PatchClientRequest{RedirectURIs: redirectURIsOfStoredLength(2049)},
+		PatchFields{RedirectURIs: true}, nil, false, nil)
+	assert.Equal(t, "invalid_redirect_uri", errCode(t, patchErr))
 }
 
 func (ts *ValidateTestSuite) TestValidateClaimsBounds() {

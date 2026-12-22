@@ -61,6 +61,33 @@ Feature: Client additionalConfig — protocol switches and allowlist validation
 
   # ------------------------------------------------------- allowlist rejects --
 
+  # additionalConfig is stored verbatim in a 2048-character column, so a config
+  # that passes every key check but is longer than that must be refused as an
+  # invalid config rather than failing at the database with a server error.
+  Scenario: Create rejects an additionalConfig longer than the storage limit
+    When I send a "POST" request to "/client-mgmt/client" with body:
+      """
+      {
+        "requestTime": "{{now}}",
+        "request": {
+          "clientId": "{{cid}}",
+          "clientName": "api addlcfg long",
+          "clientNameLangMap": { "eng": "api addlcfg long" },
+          "relyingPartyId": "api-e2e-rp",
+          "logoUri": "https://example.org/logo.png",
+          "redirectUris": ["https://example.org/cb"],
+          "publicKey": {{pubjwk}},
+          "userClaims": ["name"],
+          "authContextRefs": ["mosip:idp:acr:static-code"],
+          "grantTypes": ["authorization_code"],
+          "clientAuthMethods": ["private_key_jwt"],
+          "additionalConfig": {"purpose":{"type":"verify","title":{"@none":"tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt"}}}
+        }
+      }
+      """
+    Then the response status should be 200
+    And the JSON value at "errors.0.errorCode" should be "invalid_additional_config"
+
   # validate.go keys additionalConfig against a fixed allowlist, so a plausible
   # misspelling of a real switch is rejected outright rather than silently
   # stored and never enforced — the failure mode that would make a client look
