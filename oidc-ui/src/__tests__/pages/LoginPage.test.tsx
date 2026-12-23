@@ -75,4 +75,49 @@ describe("LoginPage", () => {
 
     expect(window.onbeforeunload).toBeNull();
   });
+
+  it("shows max-attempts exit screen with Retry button on max_auth_attempts_reached", async () => {
+    renderLoginPage();
+    await waitFor(() => screen.getByTestId("sign-in"));
+
+    act(() => {
+      (signInPropsCapture.current.onError as (err: unknown) => void)({
+        code: "max_auth_attempts_reached",
+        message: "Max Attempts reached. Please try to sign in again.",
+      });
+    });
+
+    expect(screen.getByTestId("max-attempts-card")).toBeDefined();
+    expect(
+      screen.getByText("Max Attempts reached. Please try to sign in again."),
+    ).toBeDefined();
+    expect(screen.getByTestId("max-attempts-retry-button")).toBeDefined();
+  });
+
+  it("shows max-attempts exit screen on Maximum OTP attempts reached message", async () => {
+    renderLoginPage();
+    await waitFor(() => screen.getByTestId("sign-in"));
+
+    act(() => {
+      (signInPropsCapture.current.onError as (err: unknown) => void)(
+        new Error("Maximum OTP attempts reached"),
+      );
+    });
+
+    expect(screen.getByTestId("max-attempts-card")).toBeDefined();
+  });
+
+  it("keeps SignIn rendered for non-exhaustion errors", async () => {
+    renderLoginPage();
+    await waitFor(() => screen.getByTestId("sign-in"));
+
+    act(() => {
+      (signInPropsCapture.current.onError as (err: unknown) => void)(
+        new Error("Invalid credentials"),
+      );
+    });
+
+    expect(screen.getByTestId("sign-in")).toBeDefined();
+    expect(screen.queryByTestId("max-attempts-card")).toBeNull();
+  });
 });

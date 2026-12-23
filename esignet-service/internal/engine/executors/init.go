@@ -22,6 +22,7 @@ func Initialize(
 	resourceSvc providers.ResourceServerProvider,
 ) map[string]providers.Executor {
 	executors := map[string]providers.Executor{
+		ExecutorNameEsignetAuthAttempts:       NewAuthAttemptsExecutor(),
 		ExecutorNameEsignetClearInputs:        NewClearInputsExecutor(),
 		ExecutorNameEsignetOTP:                NewOtpExecutor(authnProvider, appConfig.OTPValidityMins),
 		ExecutorNameEsignetRestoreOtpUsername: NewRestoreOtpUsernameExecutor(),

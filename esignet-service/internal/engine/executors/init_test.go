@@ -19,8 +19,16 @@ func (ts *InitTestSuite) TestInitializeRegistersAllExecutors() {
 	clientSvc := newTestClientService(&stubClientQuerier{}, nil, 0, nil)
 	registered := Initialize(&config.AppConfig{}, &fakeAuthnProvider{}, clientSvc, passthroughResourceServerProvider())
 
-	if len(registered) != 5 {
-		t.Fatalf("len(registered) = %d, want 5", len(registered))
+	if len(registered) != 6 {
+		t.Fatalf("len(registered) = %d, want 6", len(registered))
+	}
+
+	authAttempts, ok := registered[ExecutorNameEsignetAuthAttempts]
+	if !ok {
+		t.Fatal("expected auth-attempts executor to be registered")
+	}
+	if authAttempts.GetName() != ExecutorNameEsignetAuthAttempts {
+		t.Errorf("GetName() = %q, want %q", authAttempts.GetName(), ExecutorNameEsignetAuthAttempts)
 	}
 
 	restore, ok := registered[ExecutorNameEsignetRestoreOtpUsername]
