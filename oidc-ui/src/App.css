@@ -483,9 +483,9 @@ input[type="password"]::-ms-clear {
   margin: 0.75rem auto;
   border-radius: 0.5rem;
   background: var(--resend-panel-bg-color);
-  color: var(--resend-panel-link-color);
+  color: var(--resend-panel-text-color);
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: 400;
   text-align: center;
 }
 
