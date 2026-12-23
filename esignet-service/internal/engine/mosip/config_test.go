@@ -114,6 +114,45 @@ func (ts *ConfigTestSuite) TestLoadConfigFailsWithoutClientSecret() {
 	require.Error(t, err)
 }
 
+func (ts *ConfigTestSuite) TestLoadConfigNormalizesBareHost() {
+	tests := []struct {
+		name string
+		raw  string
+		want string
+	}{
+		{name: "bare hostname", raw: "api-internal.released.mosip.net", want: "https://api-internal.released.mosip.net"},
+		{name: "bare hostname with trailing slashes", raw: "api-internal.released.mosip.net///", want: "https://api-internal.released.mosip.net"},
+		{name: "bare hostname with whitespace", raw: "  api-internal.released.mosip.net/  ", want: "https://api-internal.released.mosip.net"},
+		{name: "explicit https preserved", raw: "https://api-internal.released.mosip.net/", want: "https://api-internal.released.mosip.net"},
+		{name: "explicit http preserved", raw: "http://internal.example.org/", want: "http://internal.example.org"},
+		{name: "uppercase scheme preserved", raw: "HTTPS://api-internal.released.mosip.net/", want: "HTTPS://api-internal.released.mosip.net"},
+	}
+
+	for _, tc := range tests {
+		ts.Run(tc.name, func() {
+			t := ts.T()
+			t.Setenv("MOSIP_API_INTERNAL_HOST", tc.raw)
+			t.Setenv("MOSIP_ESIGNET_MISP_KEY", "misp-key-1")
+			t.Setenv("MOSIP_IDA_CLIENT_SECRET", "shh")
+			t.Setenv("MOSIP_ESIGNET_AUTHENTICATOR_IDA_CERT_URL", "")
+			t.Setenv("MOSIP_ESIGNET_AUTHENTICATOR_IDA_SEND_OTP_URL", "")
+			t.Setenv("MOSIP_ESIGNET_AUTHENTICATOR_IDA_KYC_AUTH_URL", "")
+			t.Setenv("MOSIP_ESIGNET_AUTHENTICATOR_IDA_KYC_EXCHANGE_URL", "")
+			t.Setenv("MOSIP_ESIGNET_AUTHENTICATOR_IDA_GET_CERTIFICATES_URL", "")
+			t.Setenv("MOSIP_ESIGNET_AUTHENTICATOR_IDA_AUTH_TOKEN_URL", "")
+			t.Setenv("MOSIP_ESIGNET_AUTHENTICATOR_IDA_AUDIT_MANAGER_URL", "")
+			t.Setenv("MOSIP_ESIGNET_DOMAIN_URL", "")
+
+			cfg, err := LoadConfig()
+
+			require.NoError(t, err)
+			require.Equal(t, tc.want, cfg.DomainURI)
+			require.Equal(t, tc.want+"/v1/authmanager/authenticate/clientidsecretkey", cfg.AuthTokenURL)
+			require.Equal(t, tc.want+"/mosip-certs/ida-partner.cer", cfg.IDAPartnerCertificateURL)
+		})
+	}
+}
+
 type ConfigTestSuite struct {
 	suite.Suite
 }

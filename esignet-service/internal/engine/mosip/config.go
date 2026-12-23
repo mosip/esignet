@@ -10,6 +10,7 @@ package mosip
 import (
 	"errors"
 	"os"
+	"strings"
 )
 
 const (
@@ -38,7 +39,7 @@ type Config struct {
 // LoadConfig reads MOSIP auth settings from environment variables.
 func LoadConfig() (Config, error) {
 	licenseKey := envOrDefault("MOSIP_ESIGNET_MISP_KEY", "")
-	apiBase := trimTrailingSlash(envOrDefault("MOSIP_API_INTERNAL_HOST", ""))
+	apiBase := normalizeAPIBaseURL(envOrDefault("MOSIP_API_INTERNAL_HOST", ""))
 	clientSecret := envOrDefault("MOSIP_IDA_CLIENT_SECRET", "")
 
 	if clientSecret == "" {
@@ -94,6 +95,17 @@ func envOrDefault(key, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+func normalizeAPIBaseURL(value string) string {
+	value = trimTrailingSlash(strings.TrimSpace(value))
+	if value == "" {
+		return ""
+	}
+	if !strings.Contains(value, "://") {
+		return "https://" + value
+	}
+	return value
 }
 
 func trimTrailingSlash(value string) string {
