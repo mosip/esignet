@@ -572,6 +572,15 @@ nodes:
     type: TASK_EXECUTION
     executor:
       name: eSignetRestoreOtpUsernameExecutor
+    onSuccess: check_otp_auth_attempts
+
+  - id: check_otp_auth_attempts
+    type: TASK_EXECUTION
+    executor:
+      name: eSignetAuthAttemptsExecutor
+    properties:
+      counterKey: otpAuthAttemptCount
+      maxAttempts: ${MOSIP_ESIGNET_OTP_MAX_ATTEMPTS}
     onSuccess: basic_auth
 
   - id: basic_auth
@@ -612,7 +621,7 @@ nodes:
       - inputs: *password_inputs
         action:
           ref: password_authenticate
-          nextNode: basic_cred_auth_uin
+          nextNode: check_pwd_auth_attempts_uin
       - action:
           ref: login_id_mobile
           nextNode: prompt_mobile_credentials
@@ -645,7 +654,7 @@ nodes:
       - inputs: *password_inputs
         action:
           ref: password_authenticate
-          nextNode: basic_cred_auth_mobile
+          nextNode: check_pwd_auth_attempts_mobile
       - action:
           ref: login_id_uin
           nextNode: prompt_uin_credentials
@@ -678,7 +687,7 @@ nodes:
       - inputs: *password_inputs
         action:
           ref: password_authenticate
-          nextNode: basic_cred_auth_email
+          nextNode: check_pwd_auth_attempts_email
       - action:
           ref: login_id_uin
           nextNode: prompt_uin_credentials
@@ -688,6 +697,14 @@ nodes:
       - action:
           ref: BACK_BUTTON
           nextNode: prompt_acr
+
+  - id: check_pwd_auth_attempts_uin
+    type: TASK_EXECUTION
+    executor:
+      name: eSignetAuthAttemptsExecutor
+    properties:
+      counterKey: passwordAuthAttemptCount
+    onSuccess: basic_cred_auth_uin
 
   - id: basic_cred_auth_uin
     type: TASK_EXECUTION
@@ -709,6 +726,14 @@ nodes:
     onSuccess: authorization_check
     onIncomplete: prompt_uin_credentials
 
+  - id: check_pwd_auth_attempts_mobile
+    type: TASK_EXECUTION
+    executor:
+      name: eSignetAuthAttemptsExecutor
+    properties:
+      counterKey: passwordAuthAttemptCount
+    onSuccess: basic_cred_auth_mobile
+
   - id: basic_cred_auth_mobile
     type: TASK_EXECUTION
     executor:
@@ -728,6 +753,14 @@ nodes:
           required: true
     onSuccess: authorization_check
     onIncomplete: prompt_mobile_credentials
+
+  - id: check_pwd_auth_attempts_email
+    type: TASK_EXECUTION
+    executor:
+      name: eSignetAuthAttemptsExecutor
+    properties:
+      counterKey: passwordAuthAttemptCount
+    onSuccess: basic_cred_auth_email
 
   - id: basic_cred_auth_email
     type: TASK_EXECUTION
@@ -963,10 +996,18 @@ nodes:
             required: true
         action:
           ref: submit_kbi_details
-          nextNode: basic_kbi_auth
+          nextNode: check_kbi_auth_attempts
       - action:
           ref: BACK_BUTTON
           nextNode: prompt_acr
+
+  - id: check_kbi_auth_attempts
+    type: TASK_EXECUTION
+    executor:
+      name: eSignetAuthAttemptsExecutor
+    properties:
+      counterKey: kbiAuthAttemptCount
+    onSuccess: basic_kbi_auth
 
   - id: basic_kbi_auth
     type: TASK_EXECUTION

@@ -107,6 +107,21 @@ var SendOTPFailedError = &common.ServiceError{
 	},
 }
 
+// MaxAuthAttemptsReachedError is returned when the maximum number of authentication
+// verification attempts (OTP, password, PIN, KBI) has been reached for a flow session.
+var MaxAuthAttemptsReachedError = &common.ServiceError{
+	Code: "max_auth_attempts_reached",
+	Type: common.ClientErrorType,
+	Error: common.I18nMessage{
+		Key:          "flows.executor.errors.max_auth_attempts_reached",
+		DefaultValue: "Max Attempts reached. Please try to sign in again.",
+	},
+	ErrorDescription: common.I18nMessage{
+		Key:          "flows.executor.errors.max_auth_attempts_reached_desc",
+		DefaultValue: "Max Attempts reached. Please try to sign in again.",
+	},
+}
+
 // MaxOTPAttemptsReachedError is returned when the maximum number of OTP generation/resend
 // attempts has been reached for a flow session.
 var MaxOTPAttemptsReachedError = &common.ServiceError{
