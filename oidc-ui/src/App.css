@@ -1121,6 +1121,149 @@ form:has(.user-code-field__expired) [data-testid="thunderid-signin-submit"] {
   border-color: color-mix(in srgb, var(--primary-button-border-color) 85%, #ffffff);
 }
 
+.user-code-page__completed {
+  padding: 0 1.25rem 1rem;
+}
+
+.user-code-page--completed {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: none;
+  min-height: calc(100vh - var(--header-height) - var(--footer-height));
+  padding: 2rem 1rem;
+}
+
+.user-code-page__card--completed {
+  overflow: hidden;
+  border-radius: 0.75rem;
+  box-shadow:
+    0 2px 4px rgba(16, 24, 40, 0.06),
+    0 8px 18px rgba(16, 24, 40, 0.08);
+  padding: 0;
+}
+
+.user-code-page__identity {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 7rem;
+  margin-bottom: 1.5rem;
+  background: linear-gradient(
+    to bottom,
+    #ffffff 0%,
+    #ffffff 82%,
+    color-mix(in srgb, var(--primary-color) 5%, #ffffff) 100%
+  );
+}
+
+.user-code-page__esignet-logo {
+  content: var(--brand-only-logo-url);
+  display: block;
+  width: 3.75rem;
+  height: 3.75rem;
+  object-fit: contain;
+}
+
+.user-code-page__decoration {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--primary-color);
+  mask-repeat: no-repeat;
+  mask-size: contain;
+  opacity: 0.9;
+}
+
+.user-code-page__decoration--top {
+  top: 0;
+  left: 0;
+  width: 14rem;
+  height: 14rem;
+  mask-image: var(--top-left-bg-logo-url);
+}
+
+.user-code-page__decoration--bottom {
+  right: 0;
+  bottom: 0;
+  width: 17rem;
+  height: 17rem;
+  mask-image: var(--bottom-right-bg-logo-url);
+}
+
+.user-code-page__success-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: #2fa44f;
+  color: #ffffff;
+}
+
+.user-code-page__success-icon .ui-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.user-code-page__close-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+  color: var(--login-text-color);
+}
+
+.user-code-page__close-count {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 2px solid var(--primary-color);
+  border-radius: 50%;
+  color: var(--login-text-color);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.user-code-page__close-status p {
+  max-width: 20rem;
+}
+
+@media screen and (max-width: 768px) {
+  .user-code-page__decoration {
+    display: none;
+  }
+}
+
+@media screen and (max-width: 767px) {
+  .user-code-page--completed {
+    align-items: flex-start;
+    min-height: calc(100vh - var(--header-height) - var(--footer-height));
+    padding: 1.25rem 0.875rem;
+  }
+
+  .user-code-page__card--completed {
+    border-radius: 0.75rem;
+  }
+
+  .user-code-page__identity {
+    min-height: 7rem;
+  }
+
+  .user-code-page__completed {
+    padding-right: 1.125rem;
+    padding-left: 1.125rem;
+  }
+}
+
 /* Code Page (Figma "User Code"): bigger title, "Copied" in green, how-to list. */
 .user-code-page__title {
   font-size: 1.375rem;

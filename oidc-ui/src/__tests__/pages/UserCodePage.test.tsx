@@ -164,4 +164,64 @@ describe("UserCodePage (Code Page)", () => {
       ),
     );
   });
+
+  it("shows the translated completion page and attempts to close after three seconds", async () => {
+    vi.useFakeTimers();
+    const close = vi.spyOn(window, "close").mockImplementation(() => {});
+    mockedFetch.mockResolvedValue({ completed: true, userCode: "" });
+
+    renderPage();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(screen.getByTestId("user-code-page-completed")).toHaveTextContent(
+      "VC Verification Completed",
+    );
+    expect(
+      screen.getByTestId("user-code-page-completed").closest(".user-code-page__card"),
+    ).toHaveClass("user-code-page__card--completed");
+    expect(
+      document.querySelector(".user-code-page__decoration--top"),
+    ).toBeInTheDocument();
+    expect(
+      document.querySelector(".user-code-page__esignet-logo"),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("user-code-page-completed")).toHaveTextContent(
+      "Please go back to the eSignet tab where you started the transaction to provide your consent and complete the transaction.",
+    );
+    expect(screen.getByTestId("user-code-page-completed")).toHaveTextContent(
+      "This tab will automatically close in 3",
+    );
+
+    await act(async () => {
+      vi.advanceTimersByTime(3000);
+    });
+
+    expect(close).toHaveBeenCalledOnce();
+    expect(screen.getByTestId("user-code-page-completed")).toHaveTextContent(
+      "If this tab does not close automatically, close it and return to the eSignet tab.",
+    );
+    close.mockRestore();
+  });
+
+  it("does not start the auto-close countdown for the cross-device code page", async () => {
+    vi.useFakeTimers();
+    const close = vi.spyOn(window, "close").mockImplementation(() => {});
+    mockedFetch.mockResolvedValue({ completed: false, userCode: "K7M4QX" });
+
+    renderPage();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(5000);
+    });
+
+    expect(screen.getByTestId("user-code-page-code")).toBeInTheDocument();
+    expect(close).not.toHaveBeenCalled();
+    close.mockRestore();
+  });
 });
