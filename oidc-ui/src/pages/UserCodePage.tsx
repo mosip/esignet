@@ -1,9 +1,13 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import LoadingIndicator from "../components/LoadingIndicator";
 import UserCodeInput from "../components/UserCodeComponent/UserCodeInput";
 import { USER_CODE_LENGTHS } from "../components/UserCodeComponent/userCode";
-import { CheckIcon, CopyIcon, LockIcon } from "../components/common/Icons";
+import {
+  CheckIcon,
+  CopyIcon,
+  LockIcon,
+} from "../components/common/Icons";
 import { useAppTranslation } from "../hooks/useAppTranslation";
 import {
   InvalidResponseCodeError,
@@ -31,9 +35,12 @@ const I18N = {
   inputLabel: "user_code.input_label",
   completeTitle: "code_page.complete_title",
   completeDesc: "code_page.complete_desc",
+  closeCountdown: "code_page.close_countdown",
+  closeFallback: "code_page.close_fallback",
 } as const;
 
 const COPIED_FEEDBACK_MS = 2000;
+const COMPLETION_CLOSE_DELAY_SEC = 3;
 
 /**
  * "Code Page" (eSignet UXD): the page the wallet opens on the phone after a
@@ -49,6 +56,10 @@ export default function UserCodePage() {
   const responseCode = useMemo(() => readResponseCode(), []);
   const state = useMemo(() => readState(), []);
   const [copied, setCopied] = useState(false);
+  const [closeCountdown, setCloseCountdown] = useState(
+    COMPLETION_CLOSE_DELAY_SEC,
+  );
+  const [closeAttempted, setCloseAttempted] = useState(false);
 
   const query = useQuery({
     queryKey: ["user-code", responseCode],
@@ -58,6 +69,25 @@ export default function UserCodePage() {
     staleTime: Infinity,
     refetchOnWindowFocus: false,
   });
+
+  useEffect(() => {
+    if (!query.data?.completed) return;
+
+    const countdownId = window.setInterval(() => {
+      setCloseCountdown((seconds) => Math.max(seconds - 1, 0));
+    }, 1000);
+    const closeId = window.setTimeout(() => {
+      window.clearInterval(countdownId);
+      setCloseCountdown(0);
+      window.close();
+      setCloseAttempted(true);
+    }, COMPLETION_CLOSE_DELAY_SEC * 1000);
+
+    return () => {
+      window.clearInterval(countdownId);
+      window.clearTimeout(closeId);
+    };
+  }, [query.data?.completed]);
 
   const copy = async (code: string) => {
     try {
@@ -98,11 +128,38 @@ export default function UserCodePage() {
     );
   } else if (query.data.completed) {
     body = (
-      <Message
-        testId="user-code-page-completed"
-        title={t(I18N.completeTitle)}
-        description={t(I18N.completeDesc)}
-      />
+      <>
+        <div className="user-code-page__identity" aria-hidden="true">
+          <img className="user-code-page__esignet-logo" alt="" />
+        </div>
+        <div
+          className="user-code-page__completed flex flex-col items-center gap-3 text-center"
+          data-testid="user-code-page-completed"
+          role="status"
+          aria-live="polite"
+        >
+          <span className="user-code-page__success-icon" aria-hidden="true">
+            <CheckIcon />
+          </span>
+          <h1 className="user-code-page__title">{t(I18N.completeTitle)}</h1>
+          <p className="user-code-page__desc">{t(I18N.completeDesc)}</p>
+          <hr className="user-code-page__divider" />
+          <div className="user-code-page__close-status">
+            {!closeAttempted && (
+              <span className="user-code-page__close-count">
+                {closeCountdown}
+              </span>
+            )}
+            <p>
+              {closeAttempted
+                ? t(I18N.closeFallback)
+                : t(I18N.closeCountdown, {
+                    seconds: closeCountdown,
+                  })}
+            </p>
+          </div>
+        </div>
+      </>
     );
   } else {
     const code = query.data.userCode;
@@ -176,9 +233,33 @@ export default function UserCodePage() {
   }
 
   return (
-    <div className="user-code-page w-full max-w-[420px] mx-auto my-auto px-4 py-6 md:z-10">
-      <div className="multipurpose-login-card user-code-page__card w-full shadow-lg px-6 pb-8">
-        <div className="user-code-page__strip" aria-hidden="true" />
+    <div
+      className={`user-code-page w-full mx-auto my-auto px-4 py-6 md:z-10${
+        query.data?.completed ? " user-code-page--completed" : ""
+      }`}
+    >
+      {query.data?.completed && (
+        <>
+          <span
+            className="user-code-page__decoration user-code-page__decoration--top"
+            aria-hidden="true"
+          />
+          <span
+            className="user-code-page__decoration user-code-page__decoration--bottom"
+            aria-hidden="true"
+          />
+        </>
+      )}
+      <div
+        className={`multipurpose-login-card user-code-page__card w-full shadow-lg px-6 pb-8${
+          query.data?.completed
+            ? " user-code-page__card--completed max-w-[464px] mx-auto"
+            : ""
+        }`}
+      >
+        {!query.data?.completed && (
+          <div className="user-code-page__strip" aria-hidden="true" />
+        )}
         {body}
       </div>
     </div>
