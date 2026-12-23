@@ -59,13 +59,13 @@ _Figure 2 – esignet-service component composition_
 
 ### 2.2 Authentication Flow Engine
 
-Login and consent screens are not hard-coded; they are driven by declarative YAML flow definitions under `data/flows/` (`flow-esignet.yaml` is the default, `otp-flow.yaml` a simpler variant). `flow_provider.go` loads the file named after the configured `AuthFlowID`, parses it into a `CompleteFlowDefinition`, and caches it in the shared runtime store.
+Login and consent screens are not hard-coded; they are driven by declarative YAML flow definitions under `data/flows/` (`flow-esignet.yaml` is the default). `flow_provider.go` loads the file named after the configured `AuthFlowID`, parses it into a `CompleteFlowDefinition`, and caches it in the shared runtime store.
 
 A flow is a state machine of nodes:
 
 - **START / END** – flow entry and exit points.
 - **PROMPT** – renders a UI screen, described as a tree of components (blocks, text, text/OTP inputs, consent widgets, custom elements) with i18n keys resolved by the i18n provider.
-- **TASK_EXECUTION** – invokes a named executor (built into the engine, e.g. `CredentialsAuthExecutor`, `AuthAssertExecutor`, `ConsentExecutor`, `OpenID4VPVerifyExecutor`; or MOSIP-specific, e.g. `eSignetOtpExecutor`, `eSignetAuthorizationExecutor`) and branches on `onSuccess` / `onIncomplete`.
+- **TASK_EXECUTION** – invokes a named executor (built into the engine, e.g. `AuthAssertExecutor`, `ConsentExecutor`, `OpenID4VPVerifyExecutor`; MOSIP-specific, e.g. `eSignetOtpExecutor`, `eSignetAuthorizationExecutor`; or an extended executor — an instance of the engine's `CredentialsAuthExecutor` pinned to one credential type: `eSignetOTPAuthExecutor`, `eSignetPasswordAuthExecutor`, `eSignetBiometricAuthExecutor`, `eSignetKBIAuthExecutor`) and branches on `onSuccess` / `onIncomplete`. The pinned type reaches the authn provider as `AuthnMetadata.CredentialType`, so a node authenticates only its own factor; the plain `CredentialsAuthExecutor` is not registered.
 
 `flow-esignet.yaml` implements a multi-ACR login: a mode selector branches into OTP, password, biometric, or KBI sub-flows (each collecting a UIN/mobile/email identifier plus a CAPTCHA; OTP-send nodes are capped at 3 attempts before the step fails), converging on `authorization_check` → `consent_check` (looping back to the consent screen if incomplete) → `auth_assert` → `end`. A CAPTCHA interceptor is applied selectively to OTP-send and credential/KBI-auth nodes.
 

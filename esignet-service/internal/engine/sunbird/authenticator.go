@@ -82,7 +82,12 @@ func NewSunbirdAuthnProvider(httpClient *http.Client) (shared.ConsolidatedAuthnP
 }
 
 func (p *sunbirdAuthnProvider) Authenticate(ctx context.Context, identifiers, credentials map[string]interface{},
-	_ *providers.AuthnMetadata) (*providers.AuthnResult, *common.ServiceError) {
+	metadata *providers.AuthnMetadata) (*providers.AuthnResult, *common.ServiceError) {
+
+	// SunbirdRC supports KBI only: reject a node pinned to any other credential type.
+	if metadata != nil && metadata.CredentialType != "" && metadata.CredentialType != shared.CredentialTypeKBI {
+		return nil, shared.InvalidRequestError
+	}
 
 	individualID, ok := identifiers[sunbirdIndividualIDKey].(string)
 	if !ok || individualID == "" {

@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/mosip/esignet/internal/config"
+	"github.com/mosip/esignet/internal/engine/shared"
 )
 
 func (ts *InitTestSuite) TestInitializeRegistersAllExecutors() {
@@ -61,6 +62,25 @@ func (ts *InitTestSuite) TestInitializeRegistersAllExecutors() {
 	}
 	if transactionID.GetName() != ExecutorNameEsignetTransactionID {
 		t.Errorf("GetName() = %q, want %q", transactionID.GetName(), ExecutorNameEsignetTransactionID)
+	}
+}
+
+func (ts *InitTestSuite) TestExtendedExecutorsPinACredentialTypeEach() {
+	want := map[string]string{
+		ExecutorNameEsignetOTPAuth:       shared.CredentialTypeOTP,
+		ExecutorNameEsignetPasswordAuth:  shared.CredentialTypePassword,
+		ExecutorNameEsignetBiometricAuth: shared.CredentialTypeBiometric,
+		ExecutorNameEsignetKBIAuth:       shared.CredentialTypeKBI,
+	}
+
+	extended := ExtendedExecutors()
+	ts.Require().Len(extended, len(want))
+	for _, ex := range extended {
+		credentialType, ok := want[ex.Name]
+		ts.Require().True(ok, "unexpected extended executor %q", ex.Name)
+		ts.Equal("CredentialsAuthExecutor", ex.Extends, ex.Name)
+		ts.Equal(credentialType, ex.Config.CredentialType, ex.Name)
+		delete(want, ex.Name)
 	}
 }
 

@@ -26,7 +26,8 @@ var _ providers.Executor = (*transactionIDExecutor)(nil)
 // NewTransactionIDExecutor creates an executor that seeds provider_ext_TransactionID in
 // RuntimeData from the flow's execution id, before any authentication node runs. This is
 // the only reliable hook for authentication methods handled by the engine's built-in
-// CredentialsAuthExecutor (password, biometric, KBI, etc.): that executor builds its own
+// CredentialsAuthExecutor and its credential-typed instances (eSignetOTPAuthExecutor,
+// eSignetPasswordAuthExecutor, etc. — see ExtendedExecutors): that executor builds its own
 // provider metadata internally, bypassing BuildProviderMetadata in this package, but it
 // still forwards any provider_ext_* key already present in RuntimeData. Placing this
 // executor once at the start of every flow (before the branch into OTP/credentials/
