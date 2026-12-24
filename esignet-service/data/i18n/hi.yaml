@@ -1046,8 +1046,8 @@ system:
   "flows.executor.errors.no_valid_user_types_desc": इस फ़्लो के लिए कोई मान्य उपयोगकर्ता प्रकार कॉन्फ़िगर नहीं है
   "flows.executor.errors.nonce_mismatch": ID token में nonce बेमेल
   "flows.executor.errors.nonce_mismatch_desc": ID token क्लेम में nonce अपेक्षित मान से मेल नहीं खाता
-  "flows.executor.errors.openid4vp_expired": प्रतिक्रिया प्राप्त होने से पहले OpenID4VP अनुरोध समाप्त हो गया
-  "flows.executor.errors.openid4vp_expired_desc": वॉलेट द्वारा प्रतिक्रिया सबमिट करने से पहले OpenID4VP प्रस्तुति अनुरोध समाप्त हो गया
+  "flows.executor.errors.openid4vp_expired": साइन-इन अनुरोध की समय सीमा समाप्त हो गई
+  "flows.executor.errors.openid4vp_expired_desc": हमें आपके वॉलेट से समय पर जवाब नहीं मिला। कृपया फिर से साइन इन करने का प्रयास करें।
   "flows.executor.errors.invalid_user_code": "गलत कोड"
   "flows.executor.errors.invalid_user_code_desc": "गलत कोड, {{param(attemptsLeft)}} प्रयास शेष"
   "flows.executor.errors.user_code_too_many_attempts": "बहुत अधिक प्रयास"
@@ -1060,18 +1060,18 @@ system:
   "flows.executor.errors.mock_wallet_individual_id_missing_desc": "MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID को उस पहचान पर सेट करें जिससे मॉक वॉलेट लॉग इन करता है"
   "flows.executor.errors.mock_wallet_no_request": "कोई वॉलेट लॉगिन प्रगति पर नहीं है"
   "flows.executor.errors.mock_wallet_no_request_desc": "पहले अपने वॉलेट से क्यूआर (QR) कोड स्कैन करें, फिर अपने फ़ोन पर दिखाई देने वाला कोड दर्ज करें"
-  "flows.executor.errors.openid4vp_initiate_failed": OpenID4VP अनुरोध आरंभ करने में विफल
-  "flows.executor.errors.openid4vp_initiate_failed_desc": OpenID4VP प्रस्तुति अनुरोध आरंभ करते समय एक त्रुटि हुई
-  "flows.executor.errors.openid4vp_not_configured": OpenID4VP वेरिफायर कॉन्फ़िगर नहीं है
-  "flows.executor.errors.openid4vp_not_configured_desc": OpenID4VP वेरिफायर सेवा कॉन्फ़िगर नहीं की गई है
-  "flows.executor.errors.openid4vp_verification_failed": OpenID4VP प्रस्तुति सत्यापन विफल
-  "flows.executor.errors.openid4vp_verification_failed_desc": OpenID4VP प्रस्तुति सत्यापन विफल हो गया
-  "flows.executor.errors.openid4vp_definition_not_configured": "OpenID4VP प्रस्तुति परिभाषा कॉन्फ़िगर नहीं है"
-  "flows.executor.errors.openid4vp_definition_not_configured_desc": "OpenID4VP नोड में presentation_definition_id प्रॉपर्टी नहीं है"
-  "flows.executor.errors.openid4vp_invalid_user_code": "अमान्य उपयोगकर्ता कोड"
-  "flows.executor.errors.openid4vp_invalid_user_code_desc": "कोड आपके वॉलेट डिवाइस पर दिखाए गए कोड से मेल नहीं खाता"
-  "flows.executor.errors.openid4vp_user_code_rejected": "उपयोगकर्ता कोड की पुष्टि विफल रही"
-  "flows.executor.errors.openid4vp_user_code_rejected_desc": "उपयोगकर्ता कोड की समय सीमा समाप्त हो गई या बहुत अधिक गलत कोड दर्ज किए गए। फिर से शुरू करें"
+  "flows.executor.errors.openid4vp_initiate_failed": साइन इन शुरू नहीं हो सका
+  "flows.executor.errors.openid4vp_initiate_failed_desc": हमारी ओर से कुछ समस्या हुई। कृपया फिर से साइन इन करने का प्रयास करें।
+  "flows.executor.errors.openid4vp_not_configured": वॉलेट से साइन-इन उपलब्ध नहीं
+  "flows.executor.errors.openid4vp_not_configured_desc": वॉलेट से साइन-इन अभी उपलब्ध नहीं है। कृपया साइन-इन का कोई अन्य तरीका इस्तेमाल करें।
+  "flows.executor.errors.openid4vp_verification_failed": क्रेडेंशियल सत्यापन विफल
+  "flows.executor.errors.openid4vp_verification_failed_desc": कृपया फिर से साइन इन करने का प्रयास करें।
+  "flows.executor.errors.openid4vp_definition_not_configured": "वॉलेट से साइन-इन उपलब्ध नहीं"
+  "flows.executor.errors.openid4vp_definition_not_configured_desc": "वॉलेट से साइन-इन अभी उपलब्ध नहीं है। कृपया साइन-इन का कोई अन्य तरीका इस्तेमाल करें।"
+  "flows.executor.errors.openid4vp_invalid_user_code": "गलत कोड"
+  "flows.executor.errors.openid4vp_invalid_user_code_desc": "आपके द्वारा दर्ज किया गया कोड आपके वॉलेट में दिखाए गए कोड से मेल नहीं खाता। कृपया कोड जाँचें और फिर से प्रयास करें।"
+  "flows.executor.errors.openid4vp_user_code_rejected": "कोड सत्यापित नहीं हो सका"
+  "flows.executor.errors.openid4vp_user_code_rejected_desc": "कोड की समय सीमा समाप्त हो गई है या इसे बहुत बार गलत दर्ज किया गया है। नया कोड पाने के लिए कृपया फिर से साइन इन करें।"
   "flows.executor.errors.ou_creation_failed": संगठन इकाई निर्माण विफल
   "flows.executor.errors.ou_creation_failed_desc": संगठन इकाई बनाते समय एक त्रुटि हुई
   "flows.executor.errors.ou_creation_prereq_failed": OU निर्माण के लिए पूर्वापेक्षा सत्यापन विफल
@@ -1369,7 +1369,7 @@ wallet:
   error_desc: "अपना इंटरनेट कनेक्शन जाँचें, फिर पुनः प्रयास करें।"
   try_again: "पुनः प्रयास करें"
   retry: "पुनः प्रयास करें"
-  expired_title: "यह QR कोड समाप्त हो गया है। दोबारा साइन इन करने के लिए कृपया पुनः प्रयास करें।"
+  expired_title: "QR कोड की समय सीमा समाप्त हो गई है। कृपया फिर से साइन इन करें।"
   offline_title: "आप ऑफ़लाइन हैं।"
   offline_desc: "हम आपके लॉगिन की स्थिति नहीं जाँच पा रहे हैं। हम प्रयास करते रहेंगे।"
   status.pending: "आपके स्कैन करने की प्रतीक्षा है…"
@@ -1377,7 +1377,7 @@ wallet:
   status.started: "अपने वॉलेट ऐप में जारी रखें। इस पेज को बंद या रीफ़्रेश न करें।"
   status.received_subtitle: "आपने अपने वॉलेट में अनुरोध स्वीकृत कर दिया है।"
   status.received: "आपके क्रेडेंशियल की जाँच हो रही है। कृपया इस पेज को बंद या रीफ़्रेश न करें।"
-  status.failed: "क्रेडेंशियल सत्यापन विफल रहा। दोबारा साइन इन करने के लिए कृपया पुनः प्रयास करें।"
+  status.failed: "क्रेडेंशियल सत्यापन विफल। कृपया फिर से साइन इन करें।"
   status.verified: "क्रेडेंशियल सत्यापित हो गया।"
   status.verified_desc: "आपको अगले चरण पर ले जाया जा रहा है…"
 
