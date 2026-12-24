@@ -1046,8 +1046,8 @@ system:
   "flows.executor.errors.no_valid_user_types_desc": There are no valid user types configured for this flow
   "flows.executor.errors.nonce_mismatch": Nonce mismatch in ID token
   "flows.executor.errors.nonce_mismatch_desc": The nonce in the ID token claims does not match the expected value
-  "flows.executor.errors.openid4vp_expired": The OpenID4VP request expired before a response was received
-  "flows.executor.errors.openid4vp_expired_desc": The OpenID4VP presentation request expired before the wallet submitted a response
+  "flows.executor.errors.openid4vp_expired": Sign-in request expired
+  "flows.executor.errors.openid4vp_expired_desc": We didn't receive a response from your wallet in time. Please try to sign in again.
   "flows.executor.errors.invalid_user_code": "Incorrect code"
   "flows.executor.errors.invalid_user_code_desc": "Incorrect code, {{param(attemptsLeft)}} attempt(s) left"
   "flows.executor.errors.user_code_too_many_attempts": "Too many attempts"
@@ -1060,18 +1060,18 @@ system:
   "flows.executor.errors.mock_wallet_individual_id_missing_desc": "Set MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID to the identity the mock wallet logs in"
   "flows.executor.errors.mock_wallet_no_request": "No wallet login in progress"
   "flows.executor.errors.mock_wallet_no_request_desc": "Scan the QR code with your wallet first, then enter the code shown on your phone"
-  "flows.executor.errors.openid4vp_initiate_failed": Failed to initiate the OpenID4VP request
-  "flows.executor.errors.openid4vp_initiate_failed_desc": An error occurred while initiating the OpenID4VP presentation request
-  "flows.executor.errors.openid4vp_not_configured": OpenID4VP verifier is not configured
-  "flows.executor.errors.openid4vp_not_configured_desc": The OpenID4VP verifier service has not been configured
-  "flows.executor.errors.openid4vp_verification_failed": OpenID4VP presentation verification failed
-  "flows.executor.errors.openid4vp_verification_failed_desc": The OpenID4VP presentation verification failed
-  "flows.executor.errors.openid4vp_definition_not_configured": "OpenID4VP presentation definition is not configured"
-  "flows.executor.errors.openid4vp_definition_not_configured_desc": "The OpenID4VP node is missing the presentation_definition_id property"
-  "flows.executor.errors.openid4vp_invalid_user_code": "Invalid user code"
-  "flows.executor.errors.openid4vp_invalid_user_code_desc": "The code does not match the code shown on your wallet device"
-  "flows.executor.errors.openid4vp_user_code_rejected": "User code confirmation failed"
-  "flows.executor.errors.openid4vp_user_code_rejected_desc": "The user code expired or too many wrong codes were entered. Start again"
+  "flows.executor.errors.openid4vp_initiate_failed": Unable to start sign-in
+  "flows.executor.errors.openid4vp_initiate_failed_desc": Something went wrong on our end. Please try to sign in again.
+  "flows.executor.errors.openid4vp_not_configured": Wallet sign-in unavailable
+  "flows.executor.errors.openid4vp_not_configured_desc": Wallet sign-in is not available right now. Please use another sign-in method.
+  "flows.executor.errors.openid4vp_verification_failed": Credential verification failed
+  "flows.executor.errors.openid4vp_verification_failed_desc": Please try to sign in again.
+  "flows.executor.errors.openid4vp_definition_not_configured": "Wallet sign-in unavailable"
+  "flows.executor.errors.openid4vp_definition_not_configured_desc": "Wallet sign-in is not available right now. Please use another sign-in method."
+  "flows.executor.errors.openid4vp_invalid_user_code": "Incorrect code"
+  "flows.executor.errors.openid4vp_invalid_user_code_desc": "The code you entered doesn't match the one shown in your wallet. Please check the code and try again."
+  "flows.executor.errors.openid4vp_user_code_rejected": "Unable to verify code"
+  "flows.executor.errors.openid4vp_user_code_rejected_desc": "The code has expired or was entered incorrectly too many times. Please try to sign in again to get a new code."
   "flows.executor.errors.ou_creation_failed": Organization unit creation failed
   "flows.executor.errors.ou_creation_failed_desc": An error occurred while creating the organization unit
   "flows.executor.errors.ou_creation_prereq_failed": Prerequisites validation failed for OU creation
@@ -1369,7 +1369,7 @@ wallet:
   error_desc: "Check your internet connection, then try again."
   try_again: "Try again"
   retry: "Retry"
-  expired_title: "This QR code has expired. Please retry to sign in again."
+  expired_title: "QR code expired. Please try to sign in again."
   offline_title: "You're offline."
   offline_desc: "We can't check the status of your login. We'll keep trying."
   status.pending: "Waiting for you to scan…"
@@ -1377,7 +1377,7 @@ wallet:
   status.started: "Continue in your wallet app. Don't close or refresh this page."
   status.received_subtitle: "You approved the request on your wallet."
   status.received: "Verifying your credentials. Please don't close or refresh this page."
-  status.failed: "Credential verification failed. Please retry to sign in again."
+  status.failed: "Credential verification failed. Please try to sign in again."
   status.verified: "Credential verified."
   status.verified_desc: "Taking you to the next step…"
 

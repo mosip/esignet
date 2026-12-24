@@ -1046,8 +1046,8 @@ system:
   "flows.executor.errors.no_valid_user_types_desc": គ្មានប្រភេទអ្នកប្រើប្រាស់ត្រឹមត្រូវដែលបានកំណត់សម្រាប់ flow នេះ
   "flows.executor.errors.nonce_mismatch": nonce មិនត្រូវគ្នានៅក្នុង ID token
   "flows.executor.errors.nonce_mismatch_desc": nonce នៅក្នុង claims ID token មិនត្រូវនឹងតម្លៃដែលរំពឹងទុក
-  "flows.executor.errors.openid4vp_expired": សំណើ OpenID4VP ផុតកំណត់មុនពេលទទួលបានការឆ្លើយតប
-  "flows.executor.errors.openid4vp_expired_desc": សំណើបង្ហាញ OpenID4VP ផុតកំណត់មុនពេល wallet បញ្ជូនការឆ្លើយតប
+  "flows.executor.errors.openid4vp_expired": សំណើចូលបានផុតកំណត់
+  "flows.executor.errors.openid4vp_expired_desc": យើងមិនបានទទួលការឆ្លើយតបពីកាបូបរបស់អ្នកទាន់ពេលទេ។ សូមព្យាយាមចូលម្តងទៀត។
   "flows.executor.errors.invalid_user_code": "កូដមិនត្រឹមត្រូវ"
   "flows.executor.errors.invalid_user_code_desc": "កូដមិនត្រឹមត្រូវ នៅសល់ {{param(attemptsLeft)}} ដង"
   "flows.executor.errors.user_code_too_many_attempts": "ព្យាយាមច្រើនដងពេក"
@@ -1060,18 +1060,18 @@ system:
   "flows.executor.errors.mock_wallet_individual_id_missing_desc": "កំណត់ MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID ទៅជាអត្តសញ្ញាណដែលកាបូបឌីជីថលសាកល្បងប្រើដើម្បីចូល"
   "flows.executor.errors.mock_wallet_no_request": "មិនមានការចូលប្រើប្រាស់តាមរយៈកាបូបឌីជីថលកំពុងដំណើរការទេ"
   "flows.executor.errors.mock_wallet_no_request_desc": "ស្កេនកូដ QR ជាមួយកាបូបឌីជីថលរបស់អ្នកជាមុនសិន បន្ទាប់មកបញ្ចូលកូដដែលបង្ហាញនៅលើទូរស័ព្ទរបស់អ្នក"
-  "flows.executor.errors.openid4vp_initiate_failed": បរាជ័យក្នុងការចាប់ផ្តើមសំណើ OpenID4VP
-  "flows.executor.errors.openid4vp_initiate_failed_desc": មានកំហុសកើតឡើងក្នុងពេលចាប់ផ្តើមសំណើបង្ហាញ OpenID4VP
-  "flows.executor.errors.openid4vp_not_configured": OpenID4VP verifier មិនត្រូវបានកំណត់រចនាសម្ព័ន្ធ
-  "flows.executor.errors.openid4vp_not_configured_desc": សេវា OpenID4VP verifier មិនត្រូវបានកំណត់រចនាសម្ព័ន្ធ
-  "flows.executor.errors.openid4vp_verification_failed": ការផ្ទៀងផ្ទាត់ការបង្ហាញ OpenID4VP បរាជ័យ
-  "flows.executor.errors.openid4vp_verification_failed_desc": ការផ្ទៀងផ្ទាត់ការបង្ហាញ OpenID4VP បរាជ័យ
-  "flows.executor.errors.openid4vp_definition_not_configured": "និយមន័យការបង្ហាញ OpenID4VP មិនត្រូវបានកំណត់រចនាសម្ព័ន្ធ"
-  "flows.executor.errors.openid4vp_definition_not_configured_desc": "ថ្នាំង OpenID4VP ខ្វះលក្ខណៈ presentation_definition_id"
-  "flows.executor.errors.openid4vp_invalid_user_code": "កូដអ្នកប្រើមិនត្រឹមត្រូវ"
-  "flows.executor.errors.openid4vp_invalid_user_code_desc": "កូដមិនត្រូវគ្នានឹងកូដដែលបង្ហាញលើឧបករណ៍កាបូបរបស់អ្នក"
-  "flows.executor.errors.openid4vp_user_code_rejected": "ការបញ្ជាក់កូដអ្នកប្រើបរាជ័យ"
-  "flows.executor.errors.openid4vp_user_code_rejected_desc": "កូដអ្នកប្រើផុតកំណត់ ឬបានបញ្ចូលកូដខុសច្រើនដងពេក។ សូមចាប់ផ្តើមម្តងទៀត"
+  "flows.executor.errors.openid4vp_initiate_failed": មិនអាចចាប់ផ្តើមការចូលបានទេ
+  "flows.executor.errors.openid4vp_initiate_failed_desc": មានបញ្ហាកើតឡើងពីខាងយើង។ សូមព្យាយាមចូលម្តងទៀត។
+  "flows.executor.errors.openid4vp_not_configured": ការចូលដោយកាបូបមិនអាចប្រើបាន
+  "flows.executor.errors.openid4vp_not_configured_desc": ការចូលដោយកាបូបមិនអាចប្រើបាននៅពេលនេះទេ។ សូមប្រើវិធីចូលផ្សេងទៀត។
+  "flows.executor.errors.openid4vp_verification_failed": ការផ្ទៀងផ្ទាត់ព័ត៌មានសម្គាល់បានបរាជ័យ
+  "flows.executor.errors.openid4vp_verification_failed_desc": សូមព្យាយាមចូលម្តងទៀត។
+  "flows.executor.errors.openid4vp_definition_not_configured": "ការចូលដោយកាបូបមិនអាចប្រើបាន"
+  "flows.executor.errors.openid4vp_definition_not_configured_desc": "ការចូលដោយកាបូបមិនអាចប្រើបាននៅពេលនេះទេ។ សូមប្រើវិធីចូលផ្សេងទៀត។"
+  "flows.executor.errors.openid4vp_invalid_user_code": "លេខកូដមិនត្រឹមត្រូវ"
+  "flows.executor.errors.openid4vp_invalid_user_code_desc": "លេខកូដដែលអ្នកបានបញ្ចូលមិនត្រូវគ្នានឹងលេខកូដដែលបង្ហាញក្នុងកាបូបរបស់អ្នកទេ។ សូមពិនិត្យលេខកូដ ហើយព្យាយាមម្តងទៀត។"
+  "flows.executor.errors.openid4vp_user_code_rejected": "មិនអាចផ្ទៀងផ្ទាត់លេខកូដបានទេ"
+  "flows.executor.errors.openid4vp_user_code_rejected_desc": "លេខកូដបានផុតកំណត់ ឬត្រូវបានបញ្ចូលខុសច្រើនដងពេក។ សូមព្យាយាមចូលម្តងទៀតដើម្បីទទួលបានលេខកូដថ្មី។"
   "flows.executor.errors.ou_creation_failed": ការបង្កើតអង្គភាពស្ថាប័នបរាជ័យ
   "flows.executor.errors.ou_creation_failed_desc": មានកំហុសកើតឡើងក្នុងពេលបង្កើតអង្គភាពស្ថាប័ន
   "flows.executor.errors.ou_creation_prereq_failed": ការផ្ទៀងផ្ទាត់ Prerequisites បរាជ័យសម្រាប់ការបង្កើត OU
@@ -1369,7 +1369,7 @@ wallet:
   error_desc: "ពិនិត្យការតភ្ជាប់អ៊ីនធឺណិតរបស់អ្នក រួចព្យាយាមម្ដងទៀត។"
   try_again: "ព្យាយាមម្ដងទៀត"
   retry: "ព្យាយាមម្ដងទៀត"
-  expired_title: "កូដ QR នេះបានផុតកំណត់។ សូមព្យាយាមម្ដងទៀតដើម្បីចូលម្ដងទៀត។"
+  expired_title: "កូដ QR បានផុតកំណត់។ សូមព្យាយាមចូលម្តងទៀត។"
   offline_title: "អ្នកនៅក្រៅបណ្ដាញ។"
   offline_desc: "យើងមិនអាចពិនិត្យស្ថានភាពនៃការចូលរបស់អ្នកបានទេ។ យើងនឹងបន្តព្យាយាម។"
   status.pending: "កំពុងរង់ចាំអ្នកស្កេន…"
@@ -1377,7 +1377,7 @@ wallet:
   status.started: "បន្តនៅក្នុងកម្មវិធីកាបូបរបស់អ្នក។ កុំបិទ ឬផ្ទុកទំព័រនេះឡើងវិញ។"
   status.received_subtitle: "អ្នកបានអនុម័តសំណើនៅក្នុងកាបូបរបស់អ្នក។"
   status.received: "កំពុងផ្ទៀងផ្ទាត់លិខិតសម្គាល់របស់អ្នក។ សូមកុំបិទ ឬផ្ទុកទំព័រនេះឡើងវិញ។"
-  status.failed: "ការផ្ទៀងផ្ទាត់លិខិតសម្គាល់បានបរាជ័យ។ សូមព្យាយាមម្ដងទៀតដើម្បីចូលម្ដងទៀត។"
+  status.failed: "ការផ្ទៀងផ្ទាត់ព័ត៌មានសម្គាល់បានបរាជ័យ។ សូមព្យាយាមចូលម្តងទៀត។"
   status.verified: "លិខិតសម្គាល់ត្រូវបានផ្ទៀងផ្ទាត់។"
   status.verified_desc: "កំពុងនាំអ្នកទៅជំហានបន្ទាប់…"
 

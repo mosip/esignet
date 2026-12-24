@@ -1046,8 +1046,8 @@ system:
   "flows.executor.errors.no_valid_user_types_desc": لا توجد أنواع مستخدمين صالحة مكونة لهذا التدفق
   "flows.executor.errors.nonce_mismatch": عدم تطابق nonce في رمز ID
   "flows.executor.errors.nonce_mismatch_desc": nonce في مطالبات رمز ID لا يطابق القيمة المتوقعة
-  "flows.executor.errors.openid4vp_expired": انتهت صلاحية طلب OpenID4VP قبل استلام استجابة
-  "flows.executor.errors.openid4vp_expired_desc": انتهت صلاحية طلب العرض التقديمي OpenID4VP قبل أن يرسل المحفظة استجابة
+  "flows.executor.errors.openid4vp_expired": انتهت صلاحية طلب تسجيل الدخول
+  "flows.executor.errors.openid4vp_expired_desc": لم نتلقَّ ردًا من محفظتك في الوقت المحدد. يرجى محاولة تسجيل الدخول مرة أخرى.
   "flows.executor.errors.invalid_user_code": "رمز غير صحيح"
   "flows.executor.errors.invalid_user_code_desc": "رمز غير صحيح، تبقّى {{param(attemptsLeft)}} محاولة"
   "flows.executor.errors.user_code_too_many_attempts": "محاولات كثيرة جدًا"
@@ -1060,18 +1060,18 @@ system:
   "flows.executor.errors.mock_wallet_individual_id_missing_desc": "اضبط MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID على الهوية التي تسجل بها المحفظة التجريبية الدخول"
   "flows.executor.errors.mock_wallet_no_request": "لا توجد عملية تسجيل دخول عبر المحفظة قيد التقدم"
   "flows.executor.errors.mock_wallet_no_request_desc": "امسح رمز الاستجابة السريعة (QR) باستخدام محفظتك أولاً، ثم أدخل الرمز الظاهر على هاتفك"
-  "flows.executor.errors.openid4vp_initiate_failed": فشل في بدء طلب OpenID4VP
-  "flows.executor.errors.openid4vp_initiate_failed_desc": حدث خطأ أثناء بدء طلب العرض التقديمي OpenID4VP
-  "flows.executor.errors.openid4vp_not_configured": مُحقِّق OpenID4VP غير مكوّن
-  "flows.executor.errors.openid4vp_not_configured_desc": لم يتم تكوين خدمة مُحقِّق OpenID4VP
-  "flows.executor.errors.openid4vp_verification_failed": فشل التحقق من عرض OpenID4VP التقديمي
-  "flows.executor.errors.openid4vp_verification_failed_desc": فشل التحقق من عرض OpenID4VP التقديمي
-  "flows.executor.errors.openid4vp_definition_not_configured": "تعريف عرض OpenID4VP غير مُهيأ"
-  "flows.executor.errors.openid4vp_definition_not_configured_desc": "عقدة OpenID4VP تفتقد الخاصية presentation_definition_id"
-  "flows.executor.errors.openid4vp_invalid_user_code": "رمز المستخدم غير صالح"
-  "flows.executor.errors.openid4vp_invalid_user_code_desc": "الرمز لا يطابق الرمز الظاهر على جهاز المحفظة"
-  "flows.executor.errors.openid4vp_user_code_rejected": "فشل تأكيد رمز المستخدم"
-  "flows.executor.errors.openid4vp_user_code_rejected_desc": "انتهت صلاحية رمز المستخدم أو تم إدخال رموز خاطئة كثيرة. ابدأ من جديد"
+  "flows.executor.errors.openid4vp_initiate_failed": تعذّر بدء تسجيل الدخول
+  "flows.executor.errors.openid4vp_initiate_failed_desc": حدث خطأ من جانبنا. يرجى محاولة تسجيل الدخول مرة أخرى.
+  "flows.executor.errors.openid4vp_not_configured": تسجيل الدخول بالمحفظة غير متاح
+  "flows.executor.errors.openid4vp_not_configured_desc": تسجيل الدخول بالمحفظة غير متاح الآن. يرجى استخدام طريقة أخرى لتسجيل الدخول.
+  "flows.executor.errors.openid4vp_verification_failed": فشل التحقق من بيانات الاعتماد
+  "flows.executor.errors.openid4vp_verification_failed_desc": يرجى محاولة تسجيل الدخول مرة أخرى.
+  "flows.executor.errors.openid4vp_definition_not_configured": "تسجيل الدخول بالمحفظة غير متاح"
+  "flows.executor.errors.openid4vp_definition_not_configured_desc": "تسجيل الدخول بالمحفظة غير متاح الآن. يرجى استخدام طريقة أخرى لتسجيل الدخول."
+  "flows.executor.errors.openid4vp_invalid_user_code": "رمز غير صحيح"
+  "flows.executor.errors.openid4vp_invalid_user_code_desc": "الرمز الذي أدخلته لا يطابق الرمز المعروض في محفظتك. يرجى التحقق من الرمز والمحاولة مرة أخرى."
+  "flows.executor.errors.openid4vp_user_code_rejected": "تعذّر التحقق من الرمز"
+  "flows.executor.errors.openid4vp_user_code_rejected_desc": "انتهت صلاحية الرمز أو أُدخل بشكل غير صحيح مرات كثيرة. يرجى محاولة تسجيل الدخول مرة أخرى للحصول على رمز جديد."
   "flows.executor.errors.ou_creation_failed": فشل إنشاء وحدة المؤسسة
   "flows.executor.errors.ou_creation_failed_desc": حدث خطأ أثناء إنشاء وحدة المؤسسة
   "flows.executor.errors.ou_creation_prereq_failed": فشل التحقق من الشروط المسبقة لإنشاء OU
@@ -1369,7 +1369,7 @@ wallet:
   error_desc: "تحقق من اتصالك بالإنترنت ثم حاول مرة أخرى."
   try_again: "حاول مرة أخرى"
   retry: "إعادة المحاولة"
-  expired_title: "انتهت صلاحية رمز QR هذا. يرجى إعادة المحاولة لتسجيل الدخول مجددًا."
+  expired_title: "انتهت صلاحية رمز QR. يرجى محاولة تسجيل الدخول مرة أخرى."
   offline_title: "أنت غير متصل بالإنترنت."
   offline_desc: "لا يمكننا التحقق من حالة تسجيل دخولك. سنواصل المحاولة."
   status.pending: "في انتظار المسح…"
@@ -1377,7 +1377,7 @@ wallet:
   status.started: "تابع في تطبيق المحفظة. لا تغلق هذه الصفحة أو تحدّثها."
   status.received_subtitle: "لقد وافقت على الطلب في محفظتك."
   status.received: "جارٍ التحقق من بيانات اعتمادك. يرجى عدم إغلاق هذه الصفحة أو تحديثها."
-  status.failed: "فشل التحقق من بيانات الاعتماد. يرجى إعادة المحاولة لتسجيل الدخول مجددًا."
+  status.failed: "فشل التحقق من بيانات الاعتماد. يرجى محاولة تسجيل الدخول مرة أخرى."
   status.verified: "تم التحقق من بيانات الاعتماد."
   status.verified_desc: "جارٍ نقلك إلى الخطوة التالية…"
 

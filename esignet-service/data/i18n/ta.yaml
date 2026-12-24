@@ -1046,8 +1046,8 @@ system:
   "flows.executor.errors.no_valid_user_types_desc": இந்த ஓட்டத்திற்கு செல்லுபடியான பயனர் வகைகள் கட்டமைக்கப்படவில்லை
   "flows.executor.errors.nonce_mismatch": ID டோக்கனில் nonce பொருத்தமின்மை
   "flows.executor.errors.nonce_mismatch_desc": ID டோக்கன் கோரிக்கைகளில் உள்ள nonce எதிர்பார்க்கப்பட்ட மதிப்புடன் பொருந்தவில்லை
-  "flows.executor.errors.openid4vp_expired": பதில் பெறப்படுவதற்கு முன் OpenID4VP கோரிக்கை காலாவதியானது
-  "flows.executor.errors.openid4vp_expired_desc": பணப்பை பதில் சமர்ப்பிப்பதற்கு முன் OpenID4VP வழங்கல் கோரிக்கை காலாவதியானது
+  "flows.executor.errors.openid4vp_expired": உள்நுழைவு கோரிக்கை காலாவதியானது
+  "flows.executor.errors.openid4vp_expired_desc": உங்கள் பணப்பையிடமிருந்து சரியான நேரத்தில் பதிலைப் பெறவில்லை. மீண்டும் உள்நுழைய முயற்சிக்கவும்.
   "flows.executor.errors.invalid_user_code": "தவறான குறியீடு"
   "flows.executor.errors.invalid_user_code_desc": "தவறான குறியீடு, {{param(attemptsLeft)}} முயற்சி மீதமுள்ளது"
   "flows.executor.errors.user_code_too_many_attempts": "அதிக முயற்சிகள்"
@@ -1060,18 +1060,18 @@ system:
   "flows.executor.errors.mock_wallet_individual_id_missing_desc": "மாதிரி வாலட் உள்நுழையும் அடையாளத்திற்கு MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID ஐ அமைக்கவும்"
   "flows.executor.errors.mock_wallet_no_request": "வாலட் உள்நுழைவு எதுவும் செயலில் இல்லை"
   "flows.executor.errors.mock_wallet_no_request_desc": "முதலில் உங்கள் வாலட் மூலம் QR குறியீட்டை ஸ்கேன் செய்து, பின்னர் உங்கள் தொலைபேசியில் காட்டப்படும் குறியீட்டை உள்ளிடவும்"
-  "flows.executor.errors.openid4vp_initiate_failed": OpenID4VP கோரிக்கையை தொடங்குவதில் தோல்வி
-  "flows.executor.errors.openid4vp_initiate_failed_desc": OpenID4VP வழங்கல் கோரிக்கையை தொடங்கும் போது பிழை ஏற்பட்டது
-  "flows.executor.errors.openid4vp_not_configured": OpenID4VP சரிபார்ப்பாளர் கட்டமைக்கப்படவில்லை
-  "flows.executor.errors.openid4vp_not_configured_desc": OpenID4VP சரிபார்ப்பாளர் சேவை கட்டமைக்கப்படவில்லை
-  "flows.executor.errors.openid4vp_verification_failed": OpenID4VP வழங்கல் சரிபார்ப்பு தோல்வியடைந்தது
-  "flows.executor.errors.openid4vp_verification_failed_desc": OpenID4VP வழங்கல் சரிபார்ப்பு தோல்வியடைந்தது
-  "flows.executor.errors.openid4vp_definition_not_configured": "OpenID4VP வழங்கல் வரையறை கட்டமைக்கப்படவில்லை"
-  "flows.executor.errors.openid4vp_definition_not_configured_desc": "OpenID4VP கணுவில் presentation_definition_id பண்பு இல்லை"
-  "flows.executor.errors.openid4vp_invalid_user_code": "தவறான பயனர் குறியீடு"
-  "flows.executor.errors.openid4vp_invalid_user_code_desc": "குறியீடு உங்கள் வாலட் சாதனத்தில் காட்டப்படும் குறியீட்டுடன் பொருந்தவில்லை"
-  "flows.executor.errors.openid4vp_user_code_rejected": "பயனர் குறியீடு உறுதிப்படுத்தல் தோல்வியடைந்தது"
-  "flows.executor.errors.openid4vp_user_code_rejected_desc": "பயனர் குறியீடு காலாவதியானது அல்லது பல தவறான குறியீடுகள் உள்ளிடப்பட்டன. மீண்டும் தொடங்கவும்"
+  "flows.executor.errors.openid4vp_initiate_failed": உள்நுழைவைத் தொடங்க முடியவில்லை
+  "flows.executor.errors.openid4vp_initiate_failed_desc": எங்கள் தரப்பில் ஒரு சிக்கல் ஏற்பட்டது. மீண்டும் உள்நுழைய முயற்சிக்கவும்.
+  "flows.executor.errors.openid4vp_not_configured": வாலட் உள்நுழைவு கிடைக்கவில்லை
+  "flows.executor.errors.openid4vp_not_configured_desc": வாலட் உள்நுழைவு தற்போது கிடைக்கவில்லை. வேறு உள்நுழைவு முறையைப் பயன்படுத்தவும்.
+  "flows.executor.errors.openid4vp_verification_failed": சான்று சரிபார்ப்பு தோல்வியடைந்தது
+  "flows.executor.errors.openid4vp_verification_failed_desc": மீண்டும் உள்நுழைய முயற்சிக்கவும்.
+  "flows.executor.errors.openid4vp_definition_not_configured": "வாலட் உள்நுழைவு கிடைக்கவில்லை"
+  "flows.executor.errors.openid4vp_definition_not_configured_desc": "வாலட் உள்நுழைவு தற்போது கிடைக்கவில்லை. வேறு உள்நுழைவு முறையைப் பயன்படுத்தவும்."
+  "flows.executor.errors.openid4vp_invalid_user_code": "தவறான குறியீடு"
+  "flows.executor.errors.openid4vp_invalid_user_code_desc": "நீங்கள் உள்ளிட்ட குறியீடு உங்கள் வாலட்டில் காட்டப்பட்ட குறியீட்டுடன் பொருந்தவில்லை. குறியீட்டைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்."
+  "flows.executor.errors.openid4vp_user_code_rejected": "குறியீட்டைச் சரிபார்க்க முடியவில்லை"
+  "flows.executor.errors.openid4vp_user_code_rejected_desc": "குறியீடு காலாவதியானது அல்லது பல முறை தவறாக உள்ளிடப்பட்டது. புதிய குறியீட்டைப் பெற மீண்டும் உள்நுழைய முயற்சிக்கவும்."
   "flows.executor.errors.ou_creation_failed": நிறுவன அலகு உருவாக்கல் தோல்வியடைந்தது
   "flows.executor.errors.ou_creation_failed_desc": நிறுவன அலகை உருவாக்கும் போது பிழை ஏற்பட்டது
   "flows.executor.errors.ou_creation_prereq_failed": OU உருவாக்கலுக்கான முன்நிபந்தனை சரிபார்ப்பு தோல்வியடைந்தது
@@ -1369,7 +1369,7 @@ wallet:
   error_desc: "உங்கள் இணைய இணைப்பைச் சரிபார்த்து, மீண்டும் முயற்சிக்கவும்."
   try_again: "மீண்டும் முயற்சிக்கவும்"
   retry: "மீண்டும் முயற்சிக்கவும்"
-  expired_title: "இந்த QR குறியீடு காலாவதியானது. மீண்டும் உள்நுழைய மீண்டும் முயற்சிக்கவும்."
+  expired_title: "QR குறியீடு காலாவதியானது. மீண்டும் உள்நுழைய முயற்சிக்கவும்."
   offline_title: "நீங்கள் ஆஃப்லைனில் உள்ளீர்கள்."
   offline_desc: "உங்கள் உள்நுழைவின் நிலையைச் சரிபார்க்க முடியவில்லை. நாங்கள் தொடர்ந்து முயற்சிப்போம்."
   status.pending: "நீங்கள் ஸ்கேன் செய்யக் காத்திருக்கிறோம்…"
@@ -1377,7 +1377,7 @@ wallet:
   status.started: "உங்கள் வாலட் ஆப்பில் தொடரவும். இந்தப் பக்கத்தை மூடவோ ரீஃப்ரெஷ் செய்யவோ வேண்டாம்."
   status.received_subtitle: "உங்கள் வாலட்டில் கோரிக்கையை அனுமதித்துவிட்டீர்கள்."
   status.received: "உங்கள் சான்றுகள் சரிபார்க்கப்படுகின்றன. இந்தப் பக்கத்தை மூடவோ ரீஃப்ரெஷ் செய்யவோ வேண்டாம்."
-  status.failed: "சான்று சரிபார்ப்பு தோல்வியடைந்தது. மீண்டும் உள்நுழைய மீண்டும் முயற்சிக்கவும்."
+  status.failed: "சான்று சரிபார்ப்பு தோல்வியடைந்தது. மீண்டும் உள்நுழைய முயற்சிக்கவும்."
   status.verified: "சான்று சரிபார்க்கப்பட்டது."
   status.verified_desc: "அடுத்த படிக்கு அழைத்துச் செல்கிறோம்…"
 

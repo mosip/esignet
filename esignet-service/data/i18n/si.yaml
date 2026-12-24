@@ -1046,8 +1046,8 @@ system:
   "flows.executor.errors.no_valid_user_types_desc": මෙම ප්‍රවාහය සඳහා වින්‍යාස කළ වලංගු පරිශීලක වර්ග නොමැත
   "flows.executor.errors.nonce_mismatch": ID ටෝකනයේ nonce නොගැලපීම
   "flows.executor.errors.nonce_mismatch_desc": ID ටෝකන ප්‍රකාශනවල ඇති nonce අපේක්ෂිත අගයට නොගැලපේ
-  "flows.executor.errors.openid4vp_expired": ප්‍රතිචාරයක් ලැබීමට පෙර OpenID4VP ඉල්ලීම කල් ඉකුත්වී ඇත
-  "flows.executor.errors.openid4vp_expired_desc": වොලට් එකෙන් ප්‍රතිචාරයක් ඉදිරිපත් කිරීමට පෙර OpenID4VP ඉදිරිපත් කිරීමේ ඉල්ලීම කල් ඉකුත්වී ඇත
+  "flows.executor.errors.openid4vp_expired": පිවිසුම් ඉල්ලීම කල් ඉකුත් වී ඇත
+  "flows.executor.errors.openid4vp_expired_desc": ඔබගේ පසුම්බියෙන් නියමිත වේලාවට ප්‍රතිචාරයක් නොලැබුණි. කරුණාකර නැවත පිවිසීමට උත්සාහ කරන්න.
   "flows.executor.errors.invalid_user_code": "වැරදි කේතයකි"
   "flows.executor.errors.invalid_user_code_desc": "වැරදි කේතයකි, උත්සාහ {{param(attemptsLeft)}} ක් ඉතිරිය"
   "flows.executor.errors.user_code_too_many_attempts": "උත්සාහයන් වැඩියි"
@@ -1060,18 +1060,18 @@ system:
   "flows.executor.errors.mock_wallet_individual_id_missing_desc": "ආදර්ශ පසුම්බිය පිවිසෙන අනන්‍යතාවයට MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID සකසන්න"
   "flows.executor.errors.mock_wallet_no_request": "පසුම්බි පිවිසුමක් සිදු වෙමින් නොමැත"
   "flows.executor.errors.mock_wallet_no_request_desc": "පළමුව ඔබගේ පසුම්බිය සමඟ QR කේතය ස්කෑන් කරන්න, ඉන්පසු ඔබගේ දුරකථනයේ පෙන්වන කේතය ඇතුළත් කරන්න"
-  "flows.executor.errors.openid4vp_initiate_failed": OpenID4VP ඉල්ලීම ආරම්භ කිරීම අසාර්ථක විය
-  "flows.executor.errors.openid4vp_initiate_failed_desc": OpenID4VP ඉදිරිපත් කිරීමේ ඉල්ලීම ආරම්භ කිරීමේදී දෝෂයක් සිදු විය
-  "flows.executor.errors.openid4vp_not_configured": OpenID4VP සත්‍යාපකය වින්‍යාස කර නොමැත
-  "flows.executor.errors.openid4vp_not_configured_desc": OpenID4VP සත්‍යාපක සේවාව වින්‍යාස කර නොමැත
-  "flows.executor.errors.openid4vp_verification_failed": OpenID4VP ඉදිරිපත් කිරීමේ සත්‍යාපනය අසාර්ථක විය
-  "flows.executor.errors.openid4vp_verification_failed_desc": OpenID4VP ඉදිරිපත් කිරීමේ සත්‍යාපනය අසාර්ථක විය
-  "flows.executor.errors.openid4vp_definition_not_configured": "OpenID4VP ඉදිරිපත් කිරීමේ නිර්වචනය වින්‍යාස කර නැත"
-  "flows.executor.errors.openid4vp_definition_not_configured_desc": "OpenID4VP නෝඩයේ presentation_definition_id ගුණාංගය නැත"
-  "flows.executor.errors.openid4vp_invalid_user_code": "අවලංගු පරිශීලක කේතය"
-  "flows.executor.errors.openid4vp_invalid_user_code_desc": "කේතය ඔබගේ පසුම්බි උපාංගයේ පෙන්වා ඇති කේතයට නොගැලපේ"
-  "flows.executor.errors.openid4vp_user_code_rejected": "පරිශීලක කේත තහවුරු කිරීම අසාර්ථක විය"
-  "flows.executor.errors.openid4vp_user_code_rejected_desc": "පරිශීලක කේතය කල් ඉකුත් වී ඇත හෝ වැරදි කේත බොහොමයක් ඇතුළත් කර ඇත. නැවත ආරම්භ කරන්න"
+  "flows.executor.errors.openid4vp_initiate_failed": පිවිසුම ආරම්භ කළ නොහැක
+  "flows.executor.errors.openid4vp_initiate_failed_desc": අපගේ පැත්තෙන් යම් ගැටලුවක් ඇති විය. කරුණාකර නැවත පිවිසීමට උත්සාහ කරන්න.
+  "flows.executor.errors.openid4vp_not_configured": පසුම්බියෙන් පිවිසීම ලබා ගත නොහැක
+  "flows.executor.errors.openid4vp_not_configured_desc": පසුම්බියෙන් පිවිසීම දැනට ලබා ගත නොහැක. කරුණාකර වෙනත් පිවිසුම් ක්‍රමයක් භාවිතා කරන්න.
+  "flows.executor.errors.openid4vp_verification_failed": අක්තපත්‍ර සත්‍යාපනය අසාර්ථක විය
+  "flows.executor.errors.openid4vp_verification_failed_desc": කරුණාකර නැවත පිවිසීමට උත්සාහ කරන්න.
+  "flows.executor.errors.openid4vp_definition_not_configured": "පසුම්බියෙන් පිවිසීම ලබා ගත නොහැක"
+  "flows.executor.errors.openid4vp_definition_not_configured_desc": "පසුම්බියෙන් පිවිසීම දැනට ලබා ගත නොහැක. කරුණාකර වෙනත් පිවිසුම් ක්‍රමයක් භාවිතා කරන්න."
+  "flows.executor.errors.openid4vp_invalid_user_code": "වැරදි කේතය"
+  "flows.executor.errors.openid4vp_invalid_user_code_desc": "ඔබ ඇතුළත් කළ කේතය ඔබගේ පසුම්බියේ පෙන්වා ඇති කේතයට නොගැලපේ. කේතය පරීක්ෂා කර නැවත උත්සාහ කරන්න."
+  "flows.executor.errors.openid4vp_user_code_rejected": "කේතය සත්‍යාපනය කළ නොහැකි විය"
+  "flows.executor.errors.openid4vp_user_code_rejected_desc": "කේතය කල් ඉකුත් වී ඇත හෝ බොහෝ වාරයක් වැරදි ලෙස ඇතුළත් කර ඇත. නව කේතයක් ලබා ගැනීමට කරුණාකර නැවත පිවිසෙන්න."
   "flows.executor.errors.ou_creation_failed": සංවිධාන ඒකක නිර්මාණය අසාර්ථක විය
   "flows.executor.errors.ou_creation_failed_desc": සංවිධාන ඒකකය නිර්මාණය කිරීමේදී දෝෂයක් සිදු විය
   "flows.executor.errors.ou_creation_prereq_failed": OU නිර්මාණය සඳහා පූර්ව අවශ්‍යතා වැලිඩේෂන් අසාර්ථක විය
@@ -1369,7 +1369,7 @@ wallet:
   error_desc: "ඔබේ අන්තර්ජාල සම්බන්ධතාවය පරීක්ෂා කර නැවත උත්සාහ කරන්න."
   try_again: "නැවත උත්සාහ කරන්න"
   retry: "නැවත උත්සාහ කරන්න"
-  expired_title: "මෙම QR කේතය කල් ඉකුත් වී ඇත. නැවත පුරනය වීමට කරුණාකර නැවත උත්සාහ කරන්න."
+  expired_title: "QR කේතය කල් ඉකුත් වී ඇත. කරුණාකර නැවත පිවිසෙන්න."
   offline_title: "ඔබ නොබැඳිව සිටී."
   offline_desc: "ඔබේ පිවිසුමේ තත්ත්වය පරීක්ෂා කළ නොහැක. අපි දිගටම උත්සාහ කරන්නෙමු."
   status.pending: "ඔබ ස්කෑන් කරන තෙක් රැඳී සිටිමින්…"
@@ -1377,7 +1377,7 @@ wallet:
   status.started: "ඔබේ wallet යෙදුමේ ඉදිරියට යන්න. මෙම පිටුව වසා නොදමන්න හෝ නැවත පූරණය නොකරන්න."
   status.received_subtitle: "ඔබ ඔබේ wallet එකෙන් ඉල්ලීම අනුමත කර ඇත."
   status.received: "ඔබේ අක්තපත්‍ර සත්‍යාපනය කරමින්. කරුණාකර මෙම පිටුව වසා නොදමන්න හෝ නැවත පූරණය නොකරන්න."
-  status.failed: "අක්තපත්‍ර සත්‍යාපනය අසාර්ථක විය. නැවත පුරනය වීමට කරුණාකර නැවත උත්සාහ කරන්න."
+  status.failed: "අක්තපත්‍ර සත්‍යාපනය අසාර්ථක විය. කරුණාකර නැවත පිවිසෙන්න."
   status.verified: "අක්තපත්‍රය සත්‍යාපනය විය."
   status.verified_desc: "ඊළඟ පියවරට ගෙන යමින්…"
 

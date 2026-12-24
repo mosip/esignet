@@ -1046,8 +1046,8 @@ system:
   "flows.executor.errors.no_valid_user_types_desc": No hay tipos de usuario válidos configurados para este flujo
   "flows.executor.errors.nonce_mismatch": El nonce no coincide en el ID token
   "flows.executor.errors.nonce_mismatch_desc": El nonce en las reclamaciones del ID token no coincide con el valor esperado
-  "flows.executor.errors.openid4vp_expired": La solicitud OpenID4VP expiró antes de recibir una respuesta
-  "flows.executor.errors.openid4vp_expired_desc": La solicitud de presentación OpenID4VP expiró antes de que la billetera enviara una respuesta
+  "flows.executor.errors.openid4vp_expired": La solicitud de inicio de sesión ha caducado
+  "flows.executor.errors.openid4vp_expired_desc": No recibimos una respuesta de su billetera a tiempo. Intente iniciar sesión de nuevo.
   "flows.executor.errors.invalid_user_code": "Código incorrecto"
   "flows.executor.errors.invalid_user_code_desc": "Código incorrecto, queda(n) {{param(attemptsLeft)}} intento(s)"
   "flows.executor.errors.user_code_too_many_attempts": "Demasiados intentos"
@@ -1060,18 +1060,18 @@ system:
   "flows.executor.errors.mock_wallet_individual_id_missing_desc": "Configure MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID con la identidad con la que inicia sesión la billetera simulada"
   "flows.executor.errors.mock_wallet_no_request": "No hay ningún inicio de sesión con billetera en curso"
   "flows.executor.errors.mock_wallet_no_request_desc": "Escanee primero el código QR con su billetera y luego ingrese el código que se muestra en su teléfono"
-  "flows.executor.errors.openid4vp_initiate_failed": Error al iniciar la solicitud OpenID4VP
-  "flows.executor.errors.openid4vp_initiate_failed_desc": Se produjo un error al iniciar la solicitud de presentación OpenID4VP
-  "flows.executor.errors.openid4vp_not_configured": El verificador OpenID4VP no está configurado
-  "flows.executor.errors.openid4vp_not_configured_desc": El servicio verificador OpenID4VP no ha sido configurado
-  "flows.executor.errors.openid4vp_verification_failed": Error en la verificación de presentación OpenID4VP
-  "flows.executor.errors.openid4vp_verification_failed_desc": La verificación de la presentación OpenID4VP falló
-  "flows.executor.errors.openid4vp_definition_not_configured": "La definición de presentación OpenID4VP no está configurada"
-  "flows.executor.errors.openid4vp_definition_not_configured_desc": "Al nodo OpenID4VP le falta la propiedad presentation_definition_id"
-  "flows.executor.errors.openid4vp_invalid_user_code": "Código de usuario no válido"
-  "flows.executor.errors.openid4vp_invalid_user_code_desc": "El código no coincide con el que se muestra en su dispositivo de billetera"
-  "flows.executor.errors.openid4vp_user_code_rejected": "Falló la confirmación del código de usuario"
-  "flows.executor.errors.openid4vp_user_code_rejected_desc": "El código de usuario caducó o se introdujeron demasiados códigos incorrectos. Vuelva a empezar"
+  "flows.executor.errors.openid4vp_initiate_failed": No se pudo iniciar sesión
+  "flows.executor.errors.openid4vp_initiate_failed_desc": Ocurrió un problema de nuestro lado. Intente iniciar sesión de nuevo.
+  "flows.executor.errors.openid4vp_not_configured": Inicio de sesión con billetera no disponible
+  "flows.executor.errors.openid4vp_not_configured_desc": El inicio de sesión con billetera no está disponible ahora. Use otro método de inicio de sesión.
+  "flows.executor.errors.openid4vp_verification_failed": Falló la verificación de la credencial
+  "flows.executor.errors.openid4vp_verification_failed_desc": Intente iniciar sesión de nuevo.
+  "flows.executor.errors.openid4vp_definition_not_configured": "Inicio de sesión con billetera no disponible"
+  "flows.executor.errors.openid4vp_definition_not_configured_desc": "El inicio de sesión con billetera no está disponible ahora. Use otro método de inicio de sesión."
+  "flows.executor.errors.openid4vp_invalid_user_code": "Código incorrecto"
+  "flows.executor.errors.openid4vp_invalid_user_code_desc": "El código que ingresó no coincide con el que aparece en su billetera. Compruebe el código e inténtelo de nuevo."
+  "flows.executor.errors.openid4vp_user_code_rejected": "No se pudo verificar el código"
+  "flows.executor.errors.openid4vp_user_code_rejected_desc": "El código ha caducado o se introdujo incorrectamente demasiadas veces. Intente iniciar sesión de nuevo para obtener un código nuevo."
   "flows.executor.errors.ou_creation_failed": Error en la creación de la unidad organizacional
   "flows.executor.errors.ou_creation_failed_desc": Se produjo un error al crear la unidad organizacional
   "flows.executor.errors.ou_creation_prereq_failed": Error en la validación de requisitos previos para la creación de UO
@@ -1369,7 +1369,7 @@ wallet:
   error_desc: "Comprueba tu conexión a internet e inténtalo de nuevo."
   try_again: "Reintentar"
   retry: "Reintentar"
-  expired_title: "Este código QR ha caducado. Reintenta para iniciar sesión de nuevo."
+  expired_title: "El código QR ha caducado. Intente iniciar sesión de nuevo."
   offline_title: "Sin conexión."
   offline_desc: "No podemos comprobar el estado de tu inicio de sesión. Seguiremos intentándolo."
   status.pending: "Esperando a que escanees…"
@@ -1377,7 +1377,7 @@ wallet:
   status.started: "Continúa en tu aplicación de billetera. No cierres ni actualices esta página."
   status.received_subtitle: "Aprobaste la solicitud en tu billetera."
   status.received: "Verificando tus credenciales. No cierres ni actualices esta página."
-  status.failed: "La verificación de la credencial falló. Reintenta para iniciar sesión de nuevo."
+  status.failed: "Falló la verificación de la credencial. Intente iniciar sesión de nuevo."
   status.verified: "Credencial verificada."
   status.verified_desc: "Llevándote al siguiente paso…"
 

@@ -1046,8 +1046,8 @@ system:
   "flows.executor.errors.no_valid_user_types_desc": Aucun type d'utilisateur valide n'est configuré pour ce flux
   "flows.executor.errors.nonce_mismatch": Non-concordance du nonce dans le jeton d'identité
   "flows.executor.errors.nonce_mismatch_desc": Le nonce dans les revendications du jeton d'identité ne correspond pas à la valeur attendue
-  "flows.executor.errors.openid4vp_expired": La requête OpenID4VP a expiré avant qu'une réponse ne soit reçue
-  "flows.executor.errors.openid4vp_expired_desc": La requête de présentation OpenID4VP a expiré avant que le portefeuille ne soumette une réponse
+  "flows.executor.errors.openid4vp_expired": La demande de connexion a expiré
+  "flows.executor.errors.openid4vp_expired_desc": Nous n'avons pas reçu de réponse de votre portefeuille à temps. Veuillez réessayer de vous connecter.
   "flows.executor.errors.invalid_user_code": "Code incorrect"
   "flows.executor.errors.invalid_user_code_desc": "Code incorrect, {{param(attemptsLeft)}} tentative(s) restante(s)"
   "flows.executor.errors.user_code_too_many_attempts": "Trop de tentatives"
@@ -1060,18 +1060,18 @@ system:
   "flows.executor.errors.mock_wallet_individual_id_missing_desc": "Définissez MOSIP_ESIGNET_MOCK_WALLET_INDIVIDUAL_ID sur l'identité avec laquelle le portefeuille simulé se connecte"
   "flows.executor.errors.mock_wallet_no_request": "Aucune connexion par portefeuille en cours"
   "flows.executor.errors.mock_wallet_no_request_desc": "Scannez d'abord le code QR avec votre portefeuille, puis saisissez le code affiché sur votre téléphone"
-  "flows.executor.errors.openid4vp_initiate_failed": Échec de l'initiation de la requête OpenID4VP
-  "flows.executor.errors.openid4vp_initiate_failed_desc": Une erreur s'est produite lors de l'initiation de la requête de présentation OpenID4VP
-  "flows.executor.errors.openid4vp_not_configured": Le vérificateur OpenID4VP n'est pas configuré
-  "flows.executor.errors.openid4vp_not_configured_desc": Le service de vérification OpenID4VP n'a pas été configuré
-  "flows.executor.errors.openid4vp_verification_failed": Échec de la vérification de la présentation OpenID4VP
-  "flows.executor.errors.openid4vp_verification_failed_desc": La vérification de la présentation OpenID4VP a échoué
-  "flows.executor.errors.openid4vp_definition_not_configured": "La définition de présentation OpenID4VP n'est pas configurée"
-  "flows.executor.errors.openid4vp_definition_not_configured_desc": "La propriété presentation_definition_id est absente du nœud OpenID4VP"
-  "flows.executor.errors.openid4vp_invalid_user_code": "Code utilisateur invalide"
-  "flows.executor.errors.openid4vp_invalid_user_code_desc": "Le code ne correspond pas à celui affiché sur votre appareil de portefeuille"
-  "flows.executor.errors.openid4vp_user_code_rejected": "La confirmation du code utilisateur a échoué"
-  "flows.executor.errors.openid4vp_user_code_rejected_desc": "Le code utilisateur a expiré ou trop de codes erronés ont été saisis. Recommencez"
+  "flows.executor.errors.openid4vp_initiate_failed": Impossible de démarrer la connexion
+  "flows.executor.errors.openid4vp_initiate_failed_desc": Un problème est survenu de notre côté. Veuillez réessayer de vous connecter.
+  "flows.executor.errors.openid4vp_not_configured": Connexion par portefeuille indisponible
+  "flows.executor.errors.openid4vp_not_configured_desc": La connexion par portefeuille n'est pas disponible pour le moment. Veuillez utiliser une autre méthode de connexion.
+  "flows.executor.errors.openid4vp_verification_failed": Échec de la vérification du justificatif
+  "flows.executor.errors.openid4vp_verification_failed_desc": Veuillez réessayer de vous connecter.
+  "flows.executor.errors.openid4vp_definition_not_configured": "Connexion par portefeuille indisponible"
+  "flows.executor.errors.openid4vp_definition_not_configured_desc": "La connexion par portefeuille n'est pas disponible pour le moment. Veuillez utiliser une autre méthode de connexion."
+  "flows.executor.errors.openid4vp_invalid_user_code": "Code incorrect"
+  "flows.executor.errors.openid4vp_invalid_user_code_desc": "Le code saisi ne correspond pas à celui affiché dans votre portefeuille. Vérifiez le code et réessayez."
+  "flows.executor.errors.openid4vp_user_code_rejected": "Impossible de vérifier le code"
+  "flows.executor.errors.openid4vp_user_code_rejected_desc": "Le code a expiré ou a été saisi incorrectement trop de fois. Veuillez réessayer de vous connecter pour obtenir un nouveau code."
   "flows.executor.errors.ou_creation_failed": Échec de la création de l'unité organisationnelle
   "flows.executor.errors.ou_creation_failed_desc": Une erreur s'est produite lors de la création de l'unité organisationnelle
   "flows.executor.errors.ou_creation_prereq_failed": Échec de la validation des prérequis pour la création de l'unité organisationnelle
@@ -1369,7 +1369,7 @@ wallet:
   error_desc: "Vérifiez votre connexion internet, puis réessayez."
   try_again: "Réessayer"
   retry: "Réessayer"
-  expired_title: "Ce code QR a expiré. Veuillez réessayer pour vous reconnecter."
+  expired_title: "Le code QR a expiré. Veuillez réessayer de vous connecter."
   offline_title: "Vous êtes hors ligne."
   offline_desc: "Nous ne pouvons pas vérifier l'état de votre connexion. Nous continuons d'essayer."
   status.pending: "En attente de votre scan…"
@@ -1377,7 +1377,7 @@ wallet:
   status.started: "Continuez dans votre application portefeuille. Ne fermez pas et n'actualisez pas cette page."
   status.received_subtitle: "Vous avez approuvé la demande dans votre portefeuille."
   status.received: "Vérification de vos attestations. Veuillez ne pas fermer ni actualiser cette page."
-  status.failed: "La vérification de l'attestation a échoué. Veuillez réessayer pour vous reconnecter."
+  status.failed: "Échec de la vérification du justificatif. Veuillez réessayer de vous connecter."
   status.verified: "Attestation vérifiée."
   status.verified_desc: "Passage à l'étape suivante…"
 
