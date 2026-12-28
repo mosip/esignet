@@ -1,6 +1,4 @@
-import { useEffect, useState } from 'react';
-import { LoadingStates } from '../constants/states';
-import type { LoadingState } from '../constants/states';
+import { useState } from 'react';
 import { useAppTranslation } from '../hooks/useAppTranslation';
 
 interface WellKnownDetail {
@@ -9,26 +7,21 @@ interface WellKnownDetail {
   icon?: string;
 }
 
+function parseWellKnownDetails(): WellKnownDetail[] {
+  try {
+    const parsed: unknown = JSON.parse(
+      decodeURIComponent(window._env_.DEFAULT_WELLKNOWN),
+    );
+    return Array.isArray(parsed) ? (parsed as WellKnownDetail[]) : [];
+  } catch {
+    console.error('Default Wellknown Endpoint is not a valid JSON');
+    return [];
+  }
+}
+
 export default function EsignetDetailsPage() {
-  const [status, setStatus] = useState<LoadingState>(LoadingStates.LOADING);
-  const [details, setDetails] = useState<WellKnownDetail[]>([]);
+  const [details] = useState<WellKnownDetail[]>(() => parseWellKnownDetails());
   const { t } = useAppTranslation();
-
-  useEffect(() => {
-    setStatus(LoadingStates.LOADING);
-
-    let detailList: WellKnownDetail[] = [];
-    try {
-      detailList = JSON.parse(
-        decodeURIComponent(window._env_.DEFAULT_WELLKNOWN),
-      );
-    } catch {
-      console.error('Default Wellknown Endpoint is not a valid JSON');
-    }
-
-    setDetails(detailList);
-    setStatus(LoadingStates.LOADED);
-  }, []);
 
   const openWellKnownEndpoint = (endpoint: string) => {
     window.open(
@@ -49,7 +42,7 @@ export default function EsignetDetailsPage() {
         </h1>
       </div>
       <div className="w-full flex justify-center">
-        {status === LoadingStates.LOADED && details.length > 0 && (
+        {details.length > 0 && (
           <div className="w-3/4 h-min shadow-md rounded bg-[#F8F8F8]">
             <div className="py-3">
               <div className="divide-y-2 gap-2">
