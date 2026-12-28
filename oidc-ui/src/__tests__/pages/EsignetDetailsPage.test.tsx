@@ -111,4 +111,10 @@ describe("EsignetDetailsPage", () => {
     render(<EsignetDetailsPage />);
     expect(screen.queryByRole("button")).toBeNull();
   });
+
+  it("renders nothing in the details panel when wellknown is non-array JSON", () => {
+    window._env_.DEFAULT_WELLKNOWN = encodeURIComponent("{}");
+    render(<EsignetDetailsPage />);
+    expect(screen.queryByRole("button")).toBeNull();
+  });
 });
