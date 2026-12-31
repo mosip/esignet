@@ -14,9 +14,12 @@ export default function useCountdown(
 
   useEffect(() => {
     if (!active || expiresAtMs === null) return undefined;
-    setNow(Date.now());
+    const syncId = setTimeout(() => setNow(Date.now()), 0);
     const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
+    return () => {
+      clearTimeout(syncId);
+      clearInterval(id);
+    };
   }, [active, expiresAtMs]);
 
   return secondsUntil(expiresAtMs, now);
