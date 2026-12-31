@@ -50,6 +50,22 @@ describe("useCountdown", () => {
     act(() => vi.advanceTimersByTime(3_000));
     expect(result.current).toBe(5);
   });
+
+  it("resyncs immediately when re-activated after time has elapsed", () => {
+    vi.useFakeTimers();
+    const target = Date.now() + 5_000;
+    const { result, rerender } = renderHook(
+      ({ active }) => useCountdown(target, active),
+      { initialProps: { active: false } },
+    );
+    expect(result.current).toBe(5);
+    act(() => vi.advanceTimersByTime(3_000));
+    expect(result.current).toBe(5);
+
+    rerender({ active: true });
+    act(() => vi.advanceTimersByTime(0));
+    expect(result.current).toBe(2);
+  });
 });
 
 describe("useOnlineStatus", () => {
