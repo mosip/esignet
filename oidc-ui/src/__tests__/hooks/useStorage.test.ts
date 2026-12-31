@@ -48,6 +48,18 @@ describe("useStorage binding key helpers", () => {
 
     storage.setItem("binding_key", JSON.stringify({ bindingKey: 42 }));
     expect(getBindingKey()).toBe("");
+
+    storage.setItem(
+      "binding_key",
+      JSON.stringify({ bindingKey: "example-key", expiresAt: "1" }),
+    );
+    expect(getBindingKey()).toBe("");
+
+    storage.setItem(
+      "binding_key",
+      JSON.stringify({ bindingKey: "bk-null-exp", expiresAt: null }),
+    );
+    expect(getBindingKey()).toBe("bk-null-exp");
   });
 
   it("returns empty string when localStorage is unavailable or throws", () => {

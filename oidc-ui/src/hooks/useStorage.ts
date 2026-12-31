@@ -32,6 +32,12 @@ export function getBindingKey(): string {
     }
 
     const { bindingKey, expiresAt } = parsed as Partial<StorageOptions>;
+    if (
+      expiresAt !== null &&
+      (typeof expiresAt !== "number" || !Number.isFinite(expiresAt))
+    ) {
+      return "";
+    }
     if (typeof expiresAt === "number" && Date.now() > expiresAt) {
       return "";
     }
