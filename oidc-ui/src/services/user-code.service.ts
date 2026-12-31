@@ -1,6 +1,6 @@
 import { ApiService, HttpError } from "./api.service";
 import { USER_CODE_API } from "../constants/routes";
-import { useGetStorage } from "../hooks/useStorage";
+import { getBindingKey } from "../hooks/useStorage";
 
 /** Query parameter (or URL-fragment parameter) carrying the wallet's response code. */
 export const RESPONSE_CODE_PARAM = "response_code";
@@ -74,7 +74,7 @@ export async function fetchUserCode(
   try {
     const hasBindingData = (data: string | null | undefined): boolean =>
       data !== undefined && data !== null && data !== "";
-    const binding = useGetStorage();
+    const binding = getBindingKey();
     const { data } = await ApiService.post<Record<string, unknown>>(
       USER_CODE_API,
       {

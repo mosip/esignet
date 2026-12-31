@@ -1,36 +1,49 @@
 interface StorageOptions {
   bindingKey: string | null;
-
   expiresAt: number | null;
 }
 
-function useSetStorage({ bindingKey, expiresAt }: StorageOptions) {
-  if (bindingKey) {
-    const key = `binding_key`;
-    const payload = { bindingKey, expiresAt };
-    try {
-      localStorage.setItem(key, JSON.stringify(payload));
-    } catch {
-      // Continue without same-device binding persistence.
-    }
+const BINDING_STORAGE_KEY = "binding_key";
+
+export function setBindingKey({ bindingKey, expiresAt }: StorageOptions) {
+  if (!bindingKey) {
+    return;
+  }
+  const payload = { bindingKey, expiresAt };
+  try {
+    localStorage.setItem(BINDING_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // Continue without same-device binding persistence.
   }
 }
 
-function useGetStorage(): string {
-  const key = `binding_key`;
-  const rawData = localStorage.getItem(key);
+export function getBindingKey(): string {
+  try {
+    const rawData = localStorage.getItem(BINDING_STORAGE_KEY);
+    localStorage.removeItem(BINDING_STORAGE_KEY);
 
-  localStorage.removeItem(key);
+    if (!rawData) {
+      return "";
+    }
 
-  if (!rawData) return "";
+    const parsed: unknown = JSON.parse(rawData);
+    if (!parsed || typeof parsed !== "object") {
+      return "";
+    }
 
-  const parsed: StorageOptions = JSON.parse(rawData);
+    const { bindingKey, expiresAt } = parsed as Partial<StorageOptions>;
+    if (
+      expiresAt !== null &&
+      (typeof expiresAt !== "number" || !Number.isFinite(expiresAt))
+    ) {
+      return "";
+    }
+    if (typeof expiresAt === "number" && Date.now() > expiresAt) {
+      return "";
+    }
 
-  if (parsed.expiresAt && Date.now() > parsed.expiresAt) {
+    return typeof bindingKey === "string" ? bindingKey : "";
+  } catch {
     return "";
   }
-
-  return parsed.bindingKey as string;
 }
-
-export { useGetStorage, useSetStorage };

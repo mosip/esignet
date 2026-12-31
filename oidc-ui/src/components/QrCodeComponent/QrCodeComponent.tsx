@@ -4,7 +4,7 @@ import { useTranslation, type ComponentRenderContext } from "@thunderid/react";
 import useStepPolling from "../../hooks/useStepPolling";
 import useCountdown from "../../hooks/useCountdown";
 import useOnlineStatus from "../../hooks/useOnlineStatus";
-import { useSetStorage } from "../../hooks/useStorage";
+import { setBindingKey } from "../../hooks/useStorage";
 import { EXPIRY_WARNING_SEC } from "../../utils/expiry";
 import {
   AlertIcon,
@@ -97,10 +97,12 @@ export default function QrCodeComponent({ component, context }: QrCodeProps) {
     [component, additionalData],
   );
 
-  useSetStorage({
-    bindingKey: view.bindingKey ?? null,
-    expiresAt: view.expiresAtMs,
-  });
+  useEffect(() => {
+    setBindingKey({
+      bindingKey: view.bindingKey ?? null,
+      expiresAt: view.expiresAtMs,
+    });
+  }, [view.bindingKey, view.expiresAtMs]);
 
   const walletName = view.walletName ?? t(I18N.defaultName);
   const size = component.size ?? DEFAULT_QR_SIZE;
